@@ -1,11 +1,11 @@
-import { createHash } from 'node:crypto';
 import { FieldValue, getFirestore, type Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import {
-  resolveReviewerSeedBaseDate,
+  resolveClientLocalDate,
   type EnsureReviewerTripsResponse,
 } from '../../shared/flight-info.schema';
 import { buildSeedTrips } from '../../shared/trip-fixtures';
+import { hashEmail } from './emailHash';
 
 interface ReviewerClaimDoc {
   claimedUid: string | null;
@@ -32,11 +32,8 @@ export const ensureReviewerTrips = onCall(
         ? (request.data as Record<string, unknown>)
         : {};
 
-    const normalizedEmail = rawEmail.trim().toLowerCase();
-    const emailHash = createHash('sha256').update(normalizedEmail, 'utf8').digest('hex');
-
     const db = getFirestore();
-    const claimRef = db.collection('reviewerClaims').doc(emailHash);
+    const claimRef = db.collection('reviewerClaims').doc(hashEmail(rawEmail));
     const userRef = db.collection('users').doc(uid);
 
     const provisioned = await db.runTransaction<boolean>(async (tx) => {
@@ -73,7 +70,7 @@ export const ensureReviewerTrips = onCall(
       }
 
       const now = new Date();
-      const baseIsoDate = resolveReviewerSeedBaseDate(rawData['clientLocalDate'], now);
+      const baseIsoDate = resolveClientLocalDate(rawData['clientLocalDate'], now);
       const seedTrips = buildSeedTrips(baseIsoDate, now.toISOString());
       for (const trip of seedTrips) {
         tx.set(userRef.collection('trips').doc(trip.legID), trip);

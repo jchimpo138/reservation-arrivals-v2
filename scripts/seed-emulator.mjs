@@ -16,7 +16,10 @@ const { formatLocalIsoDate } = await tsImport(
   '../shared/flight-info.schema.ts',
   import.meta.url
 );
-const { buildSeedTrips } = await tsImport('../shared/trip-fixtures.ts', import.meta.url);
+const { buildDemoGuestTrips, buildSeedTrips, DEMO_STAFF_RESORT } = await tsImport(
+  '../shared/trip-fixtures.ts',
+  import.meta.url
+);
 
 const PROJECT_ID = 'demo-flight-info';
 const EMULATOR_HOST = '127.0.0.1';
@@ -30,6 +33,7 @@ process.env.GCLOUD_PROJECT = PROJECT_ID;
 export const SEEDED_TRAVELER_UID = 'demo-traveler-uid';
 export const SEEDED_NO_TRIPS_UID = 'demo-notrips-uid';
 export const SEEDED_REVIEWER_UID = 'demo-reviewer-uid';
+export const SEEDED_STAFF_UID = 'demo-resort-uid';
 
 function probePort(host, port, timeoutMs = 1500) {
   return new Promise((resolveProbe) => {
@@ -126,6 +130,20 @@ async function main() {
         },
       ],
     },
+    {
+      uid: SEEDED_STAFF_UID,
+      email: 'resort@example.com',
+      emailVerified: true,
+      displayName: 'Demo Resort Staff',
+      providerData: [
+        {
+          uid: 'google-demo-resort',
+          email: 'resort@example.com',
+          displayName: 'Demo Resort Staff',
+          providerId: 'google.com',
+        },
+      ],
+    },
   ]);
 
   if (importResult.errors.length > 0) {
@@ -164,6 +182,17 @@ async function main() {
     seededAt: adminFirestoreModule.FieldValue.serverTimestamp(),
   });
 
+  // 4. resort@example.com -> staff access to one resort, which other demo guests have booked too
+  batch.set(db.collection('resortStaff').doc(sha256Hex('resort@example.com')), {
+    resortName: DEMO_STAFF_RESORT,
+    seededAt: adminFirestoreModule.FieldValue.serverTimestamp(),
+  });
+  buildDemoGuestTrips(localToday, nowIso).forEach((trip, index) => {
+    const guestRef = db.collection('users').doc(`demo-guest-${index + 1}`);
+    batch.set(guestRef, { seededAt: adminFirestoreModule.FieldValue.serverTimestamp() });
+    batch.set(guestRef.collection('trips').doc(trip.legID), trip);
+  });
+
   await batch.commit();
 
   console.log(
@@ -172,6 +201,7 @@ async function main() {
       `  - traveler@example.com (${trips.length} trips checking in 7 to 77 days after ${localToday}, Cancun already confirmed)`,
       '  - notrips@example.com  (0 trips -> /no-trips gate)',
       '  - reviewer@example.com (SHA-256 reviewerClaims entry -> first-sign-in JIT provisioning)',
+      `  - resort@example.com   (staff of ${DEMO_STAFF_RESORT} -> /resort)`,
     ].join('\n')
   );
 

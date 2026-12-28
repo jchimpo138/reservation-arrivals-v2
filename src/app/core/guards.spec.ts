@@ -8,7 +8,7 @@ import {
 } from '@angular/router';
 import type { User } from 'firebase/auth';
 import { AuthService } from './auth.service';
-import { authGuard, guestOnlyGuard } from './guards';
+import { authGuard, guestOnlyGuard, resortGuard } from './guards';
 
 describe('route guards', () => {
   const routeStub = {} as ActivatedRouteSnapshot;
@@ -38,6 +38,17 @@ describe('route guards', () => {
     TestBed.resetTestingModule();
     configureWithUser({ uid: 'u-1' } as User);
     const allowed = await TestBed.runInInjectionContext(() => authGuard(routeStub, stateStub));
+    expect(allowed).toBe(true);
+  });
+
+  it('resortGuard sends signed-out staff to a sign-in page that brings them back', async () => {
+    const router = configureWithUser(null);
+    const denied = await TestBed.runInInjectionContext(() => resortGuard(routeStub, stateStub));
+    expect(router.serializeUrl(denied as UrlTree)).toBe('/login?for=resort');
+
+    TestBed.resetTestingModule();
+    configureWithUser({ uid: 'u-1' } as User);
+    const allowed = await TestBed.runInInjectionContext(() => resortGuard(routeStub, stateStub));
     expect(allowed).toBe(true);
   });
 

@@ -50,6 +50,11 @@ describe('seed-reviewers.ts input checks', () => {
       readFileSync(join(rootDir, 'scripts/seed-reviewers.example.json'), 'utf8'),
       /Entry 1 .*example address/,
     ],
+    [
+      'a staff entry with an unknown resort',
+      '[{ "email": "a@secret-company.test", "resort": "Vila Del Palmar Cabo" }]',
+      /Entry 1 .*needs a "resort": Villa Del Palmar Cabo, /,
+    ],
   ];
   for (const [label, content, message] of cases) {
     it(`rejects ${label} without printing any address`, () => {

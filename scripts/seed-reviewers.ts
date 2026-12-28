@@ -3,6 +3,9 @@
  * Their trips are created by `ensureReviewerTrips` when they first sign in. Safe to run again:
  * for reviewers who have already signed in, it rolls their trip dates forward.
  *
+ * An entry such as { "email": "...", "resort": "Villa Del Palmar Cabo" } is a resort's staff member
+ * instead: they can see that resort's arrivals. A `null` resort takes their access away.
+ *
  *   npm run seed:prod -- --project <project-id>
  *   npm run seed:prod -- --project <project-id> --reset   Discard claimed reviewers' submissions
  *   npm run seed:prod -- --project <project-id> --file <path>
@@ -33,7 +36,16 @@ const adminFirestore = functionsRequire(
   'firebase-admin/firestore',
 ) as typeof import('firebase-admin/firestore');
 
-function loadReviewerEmails(path: string, allowExampleDomains: boolean): string[] {
+interface StaffEntry {
+  readonly email: string;
+  readonly resort: string | null;
+}
+
+function loadAccessList(
+  path: string,
+  allowExampleDomains: boolean,
+  resorts: ReadonlySet<string>,
+): { reviewers: string[]; staff: StaffEntry[] } {
   if (!existsSync(path)) {
     throw new Error(
       `${path} does not exist. Copy scripts/seed-reviewers.example.json to ${DEFAULT_LIST} and ` +
@@ -52,18 +64,37 @@ function loadReviewerEmails(path: string, allowExampleDomains: boolean): string[
     throw new Error(`${path} must be a non-empty JSON array of email addresses.`);
   }
 
-  const emails = list.map((entry, index) => {
-    // Must match the normalization in functions/src/ensureReviewerTrips.ts
-    const email = typeof entry === 'string' ? entry.trim().toLowerCase() : '';
+  const reviewers = new Set<string>();
+  const staff: StaffEntry[] = [];
+  list.forEach((entry: unknown, index) => {
+    const staffEntry =
+      typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>) : null;
+    const rawEmail = staffEntry ? staffEntry['email'] : entry;
+    // Must match the normalization in functions/src/emailHash.ts
+    const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : '';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       throw new Error(`Entry ${index + 1} in ${path} is not an email address.`);
     }
     if (!allowExampleDomains && /@example\.(com|org|net)$/.test(email)) {
       throw new Error(`Entry ${index + 1} in ${path} is still an example address.`);
     }
-    return email;
+    if (!staffEntry) {
+      reviewers.add(email);
+      return;
+    }
+    const resort = staffEntry['resort'];
+    if (resort !== null && !(typeof resort === 'string' && resorts.has(resort))) {
+      throw new Error(
+        `Entry ${index + 1} in ${path} needs a "resort": ${[...resorts].join(', ')}, or null.`,
+      );
+    }
+    staff.push({ email, resort: resort as string | null });
   });
-  return [...new Set(emails)];
+  return { reviewers: [...reviewers], staff };
+}
+
+function hashEmail(normalizedEmail: string): string {
+  return createHash('sha256').update(normalizedEmail, 'utf8').digest('hex');
 }
 
 function hasSubmissionInFlight(trip: InternationalTripDoc): boolean {
@@ -81,8 +112,7 @@ async function seedReviewer(
   freshTrips: readonly InternationalTripDoc[],
   reset: boolean,
 ): Promise<string | null> {
-  const emailHash = createHash('sha256').update(email, 'utf8').digest('hex');
-  const claimRef = db.collection('reviewerClaims').doc(emailHash);
+  const claimRef = db.collection('reviewerClaims').doc(hashEmail(email));
 
   // In a transaction so a reviewer signing in at the same moment cannot lose their claim.
   return db.runTransaction(async (tx) => {
@@ -141,15 +171,16 @@ async function main(): Promise<void> {
     );
   }
 
-  const emails = loadReviewerEmails(
-    resolve(rootDir, values.file ?? DEFAULT_LIST),
-    Boolean(emulatorHost),
-  );
   const now = new Date();
   const freshTrips = buildSeedTrips(formatLocalIsoDate(now), now.toISOString());
+  const { reviewers, staff } = loadAccessList(
+    resolve(rootDir, values.file ?? DEFAULT_LIST),
+    Boolean(emulatorHost),
+    new Set(freshTrips.map((trip) => trip.resortName)),
+  );
 
   console.log(
-    `Seeding ${emails.length} reviewer(s) in ${projectId}` +
+    `Seeding ${reviewers.length} reviewer(s) and ${staff.length} resort staff in ${projectId}` +
       `${emulatorHost ? ` (Firestore emulator at ${emulatorHost})` : ''}` +
       `${values.reset ? ', resetting trips of reviewers who have signed in' : ''}...`,
   );
@@ -168,7 +199,7 @@ async function main(): Promise<void> {
   const app = adminApp.initializeApp({ projectId });
   try {
     const db = adminFirestore.getFirestore(app);
-    for (const [index, email] of emails.entries()) {
+    for (const [index, email] of reviewers.entries()) {
       const label = `Reviewer ${index + 1}`;
       try {
         const result = await seedReviewer(db, email, freshTrips, values.reset);
@@ -181,6 +212,18 @@ async function main(): Promise<void> {
       } catch (error: unknown) {
         throw new Error(`${label}: ${(error as Error).message}`);
       }
+    }
+    for (const [index, { email, resort }] of staff.entries()) {
+      const staffRef = db.collection('resortStaff').doc(hashEmail(email));
+      await (resort === null
+        ? staffRef.delete()
+        : staffRef.set({
+            resortName: resort,
+            seededAt: adminFirestore.FieldValue.serverTimestamp(),
+          }));
+      console.log(
+        `  Staff ${index + 1}: ${resort ? `can see arrivals at ${resort}` : 'access removed'}`,
+      );
     }
   } finally {
     await adminApp.deleteApp(app);

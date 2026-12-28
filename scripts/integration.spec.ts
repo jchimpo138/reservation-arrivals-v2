@@ -12,11 +12,14 @@ import { deleteApp, initializeApp, type FirebaseApp } from 'firebase/app';
 import {
   connectAuthEmulator,
   getAuth,
+  GoogleAuthProvider,
+  signInWithCredential,
   signInWithCustomToken,
   type Auth,
 } from 'firebase/auth';
 import {
   collection,
+  collectionGroup,
   connectFirestoreEmulator,
   doc,
   getDoc,
@@ -44,9 +47,11 @@ import {
   type EnsureReviewerTripsRequest,
   type EnsureReviewerTripsResponse,
   type FlightInfoPayload,
+  type GetResortArrivalsRequest,
   type InternationalTripDoc,
   type RedeemMagicLinkRequest,
   type RedeemMagicLinkResponse,
+  type ResortArrivals,
   type SubmitFlightInfoRequest,
   type SubmitFlightInfoResponse,
 } from '../shared/flight-info.schema';
@@ -103,6 +108,21 @@ function createTestClient(name: string): TestClient {
 
 function sha256Hex(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
+}
+
+/** Signs in the way the "Sign in with Google" button does, creating the account if needed. */
+async function signInWithGoogle(client: TestClient, email: string): Promise<string> {
+  const idToken = JSON.stringify({ sub: `google-${sha256Hex(email)}`, email, email_verified: true });
+  const credential = GoogleAuthProvider.credential(idToken);
+  return (await signInWithCredential(client.auth, credential)).user.uid;
+}
+
+async function getResortArrivals(client: TestClient): Promise<ResortArrivals> {
+  const callable = httpsCallable<GetResortArrivalsRequest, ResortArrivals>(
+    client.functions,
+    'getResortArrivals'
+  );
+  return (await callable({ clientLocalDate: formatUtcIsoDate(new Date()) })).data;
 }
 
 async function expectPermissionDenied(operation: () => Promise<unknown>): Promise<void> {
@@ -1082,6 +1102,12 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       assert.equal(seededReviewer.uid, 'demo-reviewer-uid');
       assert.equal(seededReviewer.providerData[0]?.providerId, 'google.com');
 
+      const staffClient = createTestClient('seeded-demo-staff-client');
+      await signInWithGoogle(staffClient, 'resort@example.com');
+      const board = await getResortArrivals(staffClient);
+      assert.equal(board.resortName, 'Villa Del Palmar Cabo');
+      assert.ok(board.pickups.length >= 3 && board.awaitingDetails.length >= 2);
+
       const seededClient = createTestClient('seeded-demo-traveler-client');
       await signInWithCustomToken(
         seededClient.auth,
@@ -1213,6 +1239,112 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         list.map((t) => ({ ...t, submittedAt: null, updatedAt: null }));
       assert.deepEqual(withoutTimestamps(await readTrips()), withoutTimestamps(baseline));
       assert.equal((await adminDb.doc(claimPath).get()).data()?.['claimedUid'], SEEDED_UID);
+    });
+
+    it('gives resort staff access by hash, and takes it away again', async () => {
+      const email = 'front.desk@example.com';
+      const staffDoc = adminDb.doc(`resortStaff/${sha256Hex(email)}`);
+      const client = createTestClient('seeded-staff-client');
+      await signInWithGoogle(client, email);
+
+      writeFileSync(
+        listPath,
+        JSON.stringify([{ email: ' Front.Desk@example.com ', resort: 'TRYP by Wyndham Dubai' }])
+      );
+      const granted = runSeeder();
+      assert.equal(granted.status, 0, granted.output);
+      assert.deepEqual(Object.keys((await staffDoc.get()).data()!).sort(), [
+        'resortName',
+        'seededAt',
+      ]);
+      assert.equal((await getResortArrivals(client)).resortName, 'TRYP by Wyndham Dubai');
+
+      writeFileSync(listPath, JSON.stringify([{ email, resort: null }]));
+      const removed = runSeeder();
+      assert.equal(removed.status, 0, removed.output);
+      assert.equal((await staffDoc.get()).exists, false);
+      await expectPermissionDenied(() => getResortArrivals(client));
+    });
+  });
+
+  describe('7. getResortArrivals staff-only, single-resort view', () => {
+    const STAFF_EMAIL = 'staff@example.com';
+    const RESORT = 'Integration Test Resort';
+
+    it('follows a booking from missing details to pickup, and shows only the staff member\'s resort', async () => {
+      const [trip] = buildSeedTrips(todayIso);
+      const booking = { ...trip, resortName: RESORT, legID: 'resort-test-leg' };
+      await adminDb.doc(`users/${OTHER_UID}/trips/${booking.legID}`).set(booking);
+      await adminDb.doc(`users/${NO_TRIPS_UID}/trips/other-resort`).set({
+        ...booking,
+        legID: 'other-resort',
+        resortName: 'Another Resort',
+      });
+      await adminDb.doc(`resortStaff/${sha256Hex(STAFF_EMAIL)}`).set({ resortName: RESORT });
+      const staff = createTestClient('staff-client');
+      await signInWithGoogle(staff, STAFF_EMAIL);
+
+      const base = {
+        confirmationNumber: booking.confirmationNumber,
+        checkInDate: booking.arrivalDate,
+        hasUnconfirmedDetails: false,
+      };
+      const empty = { resortName: RESORT, arrivalAirport: booking.arrivalAirport };
+      assert.deepEqual(await getResortArrivals(staff), {
+        ...empty,
+        pickups: [],
+        awaitingDetails: [{ ...base, numInParty: booking.numInParty }],
+      });
+
+      const submit = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
+        otherClient.functions,
+        'submitFlightInfo'
+      );
+      const flight: FlightInfoPayload = {
+        airline: 'Alaska Airlines',
+        flightNumber: 'AS204',
+        arrivalDate: booking.arrivalDate,
+        arrivalTime: '15:20',
+        numOfGuests: 3,
+        comments: 'Child car seat needed.',
+      };
+      const submitted = await submit({ legID: booking.legID, flightDetails: flight });
+      assert.equal(submitted.data.outcome, 'submitted');
+      assert.deepEqual(await getResortArrivals(staff), {
+        ...empty,
+        pickups: [{ ...base, flight }],
+        awaitingDetails: [],
+      });
+
+      // Staff get the function's answer only, never the database behind it
+      await expectPermissionDenied(() =>
+        getDocs(query(collectionGroup(staff.db, 'trips'), where('resortName', '==', RESORT)))
+      );
+      await expectPermissionDenied(() =>
+        getDoc(doc(staff.db, 'resortStaff', sha256Hex(STAFF_EMAIL)))
+      );
+      await expectPermissionDenied(() =>
+        setDoc(doc(staff.db, 'resortStaff', sha256Hex(STAFF_EMAIL)), { resortName: 'Any' })
+      );
+    });
+
+    it('refuses visitors, guests, and staff who came in through a magic link', async () => {
+      await assert.rejects(
+        () => getResortArrivals(unauthClient),
+        (err: unknown) => (err as { code?: string }).code === 'functions/unauthenticated'
+      );
+
+      const guest = createTestClient('google-guest-client');
+      await signInWithGoogle(guest, 'some.guest@example.com');
+      await expectPermissionDenied(() => getResortArrivals(guest));
+
+      // Magic links sign in with a custom token, here for a real staff member
+      const { uid } = await adminAuth.getUserByEmail(STAFF_EMAIL);
+      const viaLink = createTestClient('staff-magic-link-client');
+      await signInWithCustomToken(viaLink.auth, await adminAuth.createCustomToken(uid));
+      const { claims } = await viaLink.auth.currentUser!.getIdTokenResult();
+      assert.equal(claims['email'], STAFF_EMAIL);
+      await expectPermissionDenied(() => getResortArrivals(viaLink));
     });
   });
 });

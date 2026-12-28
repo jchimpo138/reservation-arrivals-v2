@@ -11,7 +11,7 @@ import {
   isValidIsoCalendarDate,
   isValidMagicLinkCode,
   normalizeFlightNumber,
-  resolveReviewerSeedBaseDate,
+  resolveClientLocalDate,
   sortInternationalTrips,
   validateFlightInfoInput,
   validateLegId,
@@ -348,32 +348,32 @@ describe('shared/flight-info.schema', () => {
     it('accepts browser clientLocalDate within [-1, +1] days of UTC and falls back outside that window', () => {
       const lateNightEasternUtc = new Date('2026-12-28T04:12:00.000Z'); // 11:12 PM EST on 2026-12-27
       assert.equal(
-        resolveReviewerSeedBaseDate('2026-12-27', lateNightEasternUtc),
+        resolveClientLocalDate('2026-12-27', lateNightEasternUtc),
         '2026-12-27'
       );
       assert.equal(
-        resolveReviewerSeedBaseDate('2026-12-28', lateNightEasternUtc),
+        resolveClientLocalDate('2026-12-28', lateNightEasternUtc),
         '2026-12-28'
       );
       assert.equal(
-        resolveReviewerSeedBaseDate('2026-12-29', lateNightEasternUtc),
+        resolveClientLocalDate('2026-12-29', lateNightEasternUtc),
         '2026-12-29'
       );
 
       // Spoofed or malformed client dates fall back to UTC-12 server date ('2026-12-27')
       assert.equal(
-        resolveReviewerSeedBaseDate('2027-03-01', lateNightEasternUtc),
+        resolveClientLocalDate('2027-03-01', lateNightEasternUtc),
         '2026-12-27'
       );
       assert.equal(
-        resolveReviewerSeedBaseDate('2026-12-20', lateNightEasternUtc),
+        resolveClientLocalDate('2026-12-20', lateNightEasternUtc),
         '2026-12-27'
       );
       assert.equal(
-        resolveReviewerSeedBaseDate('not-a-date', lateNightEasternUtc),
+        resolveClientLocalDate('not-a-date', lateNightEasternUtc),
         '2026-12-27'
       );
-      assert.equal(resolveReviewerSeedBaseDate(undefined, lateNightEasternUtc), '2026-12-27');
+      assert.equal(resolveClientLocalDate(undefined, lateNightEasternUtc), '2026-12-27');
     });
   });
 

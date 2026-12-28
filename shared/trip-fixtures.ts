@@ -77,8 +77,7 @@ export function buildSeedTrips(
       destination: 'Punta Cana, DR',
       developer: 'Sirenis Hotels & Resorts',
       resortName: 'Grand Sirenis Punta Cana Resort',
-      resortAddress:
-        'Carretera Uvero Alto, Punta Cana, La Altagracia, Dominican Republic 23000',
+      resortAddress: 'Carretera Uvero Alto, Punta Cana, La Altagracia, Dominican Republic 23000',
       arrivalAirport: 'Punta Cana International Airport (PUJ)',
       roomType: 'Deluxe Junior Suite - Sleeps (4)',
       ...stay(21, 5),
@@ -180,6 +179,116 @@ export function buildSeedTrips(
       numOfAdults: 2,
       numOfChildren: 0,
     },
+  ];
+}
+
+/** The resort whose arrivals the emulator's staff account can see. */
+export const DEMO_STAFF_RESORT = 'Villa Del Palmar Cabo';
+
+/** Other guests' made-up bookings at `DEMO_STAFF_RESORT`, used only in the emulator. */
+export function buildDemoGuestTrips(
+  baseIsoDate: string,
+  seededAtIso: string
+): InternationalTripDoc[] {
+  const resortTrip = buildSeedTrips(baseIsoDate).find((t) => t.resortName === DEMO_STAFF_RESORT)!;
+
+  const guest = (
+    daysUntilCheckIn: number,
+    booking: Pick<
+      InternationalTripDoc,
+      'resID' | 'legID' | 'confirmationNumber' | 'numOfAdults' | 'numOfChildren'
+    >,
+    flight?: Pick<FlightInfoPayload, 'airline' | 'flightNumber' | 'arrivalTime' | 'comments'>
+  ): InternationalTripDoc => {
+    const arrivalDate = addDaysToIsoDate(baseIsoDate, daysUntilCheckIn);
+    const numInParty = booking.numOfAdults + booking.numOfChildren;
+    return {
+      ...resortTrip,
+      ...booking,
+      numInParty,
+      arrivalDate,
+      departureDate: addDaysToIsoDate(arrivalDate, 5),
+      numOfNights: 5,
+      ...(flight && {
+        arrivalConfirmed: true,
+        flightDetails: { ...flight, arrivalDate, numOfGuests: numInParty },
+        submissionStatus: 'submitted',
+        lastSubmissionId: 'seed-initial',
+        submittedAt: seededAtIso,
+        updatedAt: seededAtIso,
+        lastMode: 'dry_run',
+      }),
+    };
+  };
+
+  const changingFlight = guest(
+    1,
+    {
+      resID: 670388,
+      legID: '908103',
+      confirmationNumber: 'INTL-951-2786',
+      numOfAdults: 2,
+      numOfChildren: 0,
+    },
+    {
+      airline: 'Delta Air Lines',
+      flightNumber: 'DL1845',
+      arrivalTime: '11:05',
+      comments: 'Wheelchair assistance needed.',
+    }
+  );
+
+  return [
+    guest(
+      0,
+      {
+        resID: 670114,
+        legID: '908101',
+        confirmationNumber: 'INTL-871-1204',
+        numOfAdults: 2,
+        numOfChildren: 0,
+      },
+      { airline: 'Alaska Airlines', flightNumber: 'AS1368', arrivalTime: '15:20' }
+    ),
+    guest(
+      0,
+      {
+        resID: 670251,
+        legID: '908102',
+        confirmationNumber: 'INTL-908-5530',
+        numOfAdults: 2,
+        numOfChildren: 2,
+      },
+      {
+        airline: 'United Airlines',
+        flightNumber: 'UA1079',
+        arrivalTime: '17:45',
+        comments: 'Child car seat needed.',
+      }
+    ),
+    {
+      ...changingFlight,
+      lastAttemptedFlightDetails: { ...changingFlight.flightDetails!, arrivalTime: '16:40' },
+      lastError: 'Upstream rejected submission',
+    },
+    guest(
+      3,
+      {
+        resID: 670419,
+        legID: '908104',
+        confirmationNumber: 'INTL-318-6647',
+        numOfAdults: 3,
+        numOfChildren: 0,
+      },
+      { airline: 'American Airlines', flightNumber: 'AA2477', arrivalTime: '13:10' }
+    ),
+    guest(2, {
+      resID: 670562,
+      legID: '908105',
+      confirmationNumber: 'INTL-427-9015',
+      numOfAdults: 2,
+      numOfChildren: 0,
+    }),
   ];
 }
 

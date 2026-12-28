@@ -2,7 +2,8 @@
 
 A web app where guests with an upcoming international resort stay submit their arrival flight, so the
 resort can plan the airport pickup. Guests sign in with Google or open a single-use link, see the
-trips that still need flight details first, and can edit what they sent.
+trips that still need flight details first, and can edit what they sent. Resort staff get their own page
+with the pickups coming up.
 
 Built with Angular 22, Firebase Authentication, Cloud Firestore and Cloud Functions (Node.js 22). All
 reservations are made up; there is no real guest data in this repository.
@@ -28,6 +29,10 @@ Choose **Sign in with Google** and pick a demo account from the emulator's list:
 | `traveler@example.com` | Six trips: five that need flight details and one already confirmed |
 | `reviewer@example.com` | A first sign-in, which creates the same six trips on demand |
 | `notrips@example.com` | The "no upcoming trips" page |
+| `resort@example.com` | Staff of Villa Del Palmar Cabo. Open <http://localhost:4200/resort> to see its arrivals |
+
+To follow one booking through, submit the traveler's Villa Del Palmar Cabo flight, then sign in as the
+resort: the booking has moved from "Waiting for Flight Details" to "Upcoming Pickups".
 
 Demo data is created fresh on every start, with dates relative to today.
 
@@ -74,6 +79,7 @@ flowchart LR
 | `submitFlightInfo` | Checks ownership and input, locks the trip, sends the details and records the result |
 | `createMagicLink`, `redeemMagicLink` | Create and redeem single-use sign-in links that expire after 15 minutes |
 | `ensureReviewerTrips` | Creates demo trips the first time an authorized reviewer signs in |
+| `getResortArrivals` | Returns one resort's upcoming pickups, and the guests still missing flight details, to its staff |
 
 `shared/` holds the validation rules and trip data used by both the browser and the functions.
 
@@ -87,7 +93,10 @@ flowchart LR
 - **One submission at a time per trip.** A 45-second lock stops double submissions, and each attempt has
   an ID, so a late reply can't overwrite a newer attempt.
 - **A failed edit keeps the confirmed flight.** The new values are saved as a draft beside it.
-- **Links and reviewer emails are stored only as SHA-256 hashes.**
+- **Resort staff see only what a pickup needs.** They get the flight, guest count, notes, check-in date and
+  confirmation number for their own resort, through a function instead of database access. It accepts only
+  Google sign-in, so a guest's magic link can't open it.
+- **Links and the emails of reviewers and staff are stored only as SHA-256 hashes.**
 - **A magic link signs the guest in to their whole account,** just like Google sign-in, not to a single
   trip.
 
@@ -176,7 +185,7 @@ npx firebase deploy --project <project-id>
 Every deploy type-checks and bundles the functions and rebuilds the site. It stops before uploading
 anything if the name or the web settings are missing, still placeholders or meant for another project.
 
-### 5. Authorize reviewers
+### 5. Authorize reviewers and resort staff
 
 Copy `scripts/seed-reviewers.example.json` to `scripts/seed-reviewers.local.json`, list the reviewers'
 Google account emails, then run:
@@ -188,6 +197,16 @@ npm run seed:prod -- --project <project-id>
 This stores only a hash of each email. A reviewer's trips are created when they first sign in; anyone
 not on the list sees the "no upcoming trips" page.
 
-Run it again at any time to add reviewers. It also moves the trips of reviewers who have already signed
+To give someone the resort page, add an entry like this to the same list. Use `null` as the resort to take
+the access away again.
+
+```json
+{ "email": "front.desk@example.com", "resort": "Villa Del Palmar Cabo" }
+```
+
+Staff see every account's bookings at their resort, notes included. Each reviewer gets the same six
+trips, so expect one copy of a booking per reviewer.
+
+Run it again at any time to add people. It also moves the trips of reviewers who have already signed
 in to new dates, keeping what they submitted. To put those trips back to their original state, add
 `--reset`. **This discards everything those reviewers submitted.**

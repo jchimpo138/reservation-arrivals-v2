@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { LoginPage } from './login.page';
 
 describe('LoginPage', () => {
-  function setup(signInImpl: () => Promise<unknown>) {
+  function setup(signInImpl: () => Promise<unknown>, queryParams = {}) {
     const signInWithGoogle = vi.fn(signInImpl);
     TestBed.configureTestingModule({
       imports: [LoginPage],
@@ -13,6 +13,10 @@ describe('LoginPage', () => {
         {
           provide: AuthService,
           useValue: { signInWithGoogle },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: convertToParamMap(queryParams) } },
         },
       ],
     });
@@ -37,6 +41,19 @@ describe('LoginPage', () => {
 
     expect(signInWithGoogle).toHaveBeenCalledOnce();
     expect(navigateSpy).toHaveBeenCalledWith(['/trips']);
+  });
+
+  it('speaks to resort staff and returns them to the resort page', async () => {
+    const { fixture, navigateSpy } = setup(() => Promise.resolve({ uid: 'u-1' }), {
+      for: 'resort',
+    });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('h2')?.textContent).toContain("your resort's arrivals");
+
+    (el.querySelector('button') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(navigateSpy).toHaveBeenCalledWith(['/resort']);
   });
 
   it('displays cancellation message when Google popup is closed by user', async () => {

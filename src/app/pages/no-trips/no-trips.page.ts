@@ -1,10 +1,11 @@
 import { Component, effect, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { TripsService } from '../../core/trips.service';
 
 @Component({
   selector: 'app-no-trips-page',
+  imports: [RouterLink],
   template: `
     <section class="card status-card" aria-labelledby="no-trips-heading">
       @switch (tripsService.status()) {
@@ -47,6 +48,9 @@ import { TripsService } from '../../core/trips.service';
           >
             {{ switching() ? 'Signing out…' : 'Sign Out / Switch Account' }}
           </button>
+          <p class="helper-copy">
+            Work at a resort? <a routerLink="/resort">See your resort's arrivals</a>
+          </p>
         }
         @default {
           <p role="status">Redirecting to your upcoming trips…</p>

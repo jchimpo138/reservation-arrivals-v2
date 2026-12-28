@@ -1,5 +1,5 @@
 import type { Routes } from '@angular/router';
-import { authGuard, guestOnlyGuard } from './core/guards';
+import { authGuard, guestOnlyGuard, resortGuard } from './core/guards';
 
 export const routes: Routes = [
   {
@@ -35,6 +35,12 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () =>
       import('./pages/trip-detail/trip-detail.page').then((m) => m.TripDetailPage),
+  },
+  {
+    path: 'resort',
+    canActivate: [resortGuard],
+    loadComponent: () =>
+      import('./pages/resort-arrivals/resort-arrivals.page').then((m) => m.ResortArrivalsPage),
   },
   {
     path: '**',

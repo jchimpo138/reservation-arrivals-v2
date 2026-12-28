@@ -131,6 +131,29 @@ export interface EnsureReviewerTripsResponse {
   provisioned: boolean;
 }
 
+export interface GetResortArrivalsRequest {
+  clientLocalDate?: string;
+}
+
+interface ResortBooking {
+  confirmationNumber: string;
+  checkInDate: string;
+  /** The guest entered details that the reservation service has not confirmed. */
+  hasUnconfirmedDetails: boolean;
+}
+
+export interface ResortPickup extends ResortBooking {
+  flight: FlightInfoPayload;
+}
+
+/** What a resort's staff see. Contains no account IDs, trip IDs or submission errors. */
+export interface ResortArrivals {
+  resortName: string;
+  arrivalAirport: string | null;
+  pickups: ResortPickup[];
+  awaitingDetails: Array<ResortBooking & { numInParty: number }>;
+}
+
 export type FlightInfoField =
   | 'airline'
   | 'flightNumber'
@@ -276,12 +299,12 @@ export function isValidHttpHeaderValue(trimmedValue: string): boolean {
 }
 
 /**
- * Resolves the base `YYYY-MM-DD` calendar date for just-in-time reviewer trip seeding.
+ * Resolves the caller's `YYYY-MM-DD` calendar date.
  * Accepts `clientLocalDate` from the browser only when it is a valid ISO calendar date within
  * [-1, +1] days of server UTC today (covering all real timezones UTC-12..UTC+14 without
  * permitting arbitrary date spoofing), falling back to `getUtcMinus12hToday(now)`.
  */
-export function resolveReviewerSeedBaseDate(
+export function resolveClientLocalDate(
   clientLocalDate: unknown,
   now: Date = new Date()
 ): string {
