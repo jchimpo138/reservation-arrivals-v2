@@ -1,26 +1,119 @@
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { App } from './app';
+import { provideRouter, Router } from '@angular/router';
+import type { User } from 'firebase/auth';
 import { APP_TITLE } from '../../shared/flight-info.schema';
+import { App } from './app';
+import { AuthService } from './core/auth.service';
+
+@Component({
+  selector: 'app-stub-magic',
+  template: `<p id="magic-stub">Magic Link Ready</p>`,
+})
+class StubMagicComponent {}
+
+@Component({
+  selector: 'app-stub-login',
+  template: `<p id="login-stub">Login Page</p>`,
+})
+class StubLoginComponent {}
 
 describe('App', () => {
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
+  const userSignal = signal<User | null>(null);
+  const authReadySignal = signal<boolean>(false);
+
+  function configureWithRoutes(extraRoutes: Parameters<typeof provideRouter>[0] = []) {
+    userSignal.set(null);
+    authReadySignal.set(false);
+    return TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([])],
+      providers: [
+        provideRouter(extraRoutes),
+        {
+          provide: AuthService,
+          useValue: {
+            user: userSignal.asReadonly(),
+            authReady: authReadySignal.asReadonly(),
+            signOut: vi.fn().mockResolvedValue(undefined),
+          },
+        },
+      ],
     }).compileComponents();
-  });
+  }
 
-  it('should create the app shell', () => {
-    const fixture = TestBed.createComponent(App);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
-  });
-
-  it('should render the application title from shared schema', async () => {
+  it('should create the app shell and render title while hiding Sign Out when signed out', async () => {
+    await configureWithRoutes();
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('h1')?.textContent?.trim()).toBe(APP_TITLE);
+    expect(compiled.querySelector('button')).toBeNull();
+  });
+
+  it('should display user email and Sign Out button when authenticated', async () => {
+    await configureWithRoutes();
+    userSignal.set({ email: 'traveler@example.com' } as User);
+    authReadySignal.set(true);
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('traveler@example.com');
+    expect(compiled.querySelector('button')?.textContent?.trim()).toBe('Sign Out');
+  });
+
+  it('does NOT redirect cold-start signed-out visitors opening a slow lazy /magic-link route to /login', async () => {
+    await configureWithRoutes([
+      { path: 'login', component: StubLoginComponent },
+      {
+        path: 'magic-link',
+        loadComponent: async () => {
+          await new Promise((resolve) => setTimeout(resolve, 60));
+          return StubMagicComponent;
+        },
+      },
+    ]);
+
+    const router = TestBed.inject(Router);
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+
+    // Start navigating to lazy /magic-link?code=... while router.url is still '/'
+    const navPromise = router.navigateByUrl('/magic-link?code=coldstart123');
+    // Auth finishes resolving as signed-out mid-chunk-load (while router.url is still '/')
+    authReadySignal.set(true);
+    await fixture.whenStable();
+
+    await navPromise;
+    await fixture.whenStable();
+
+    expect(router.url).toBe('/magic-link?code=coldstart123');
+    expect((fixture.nativeElement as HTMLElement).querySelector('#magic-stub')).not.toBeNull();
+  });
+
+  it('redirects protected routes to /login when another tab signs an active user out, while leaving /magic-link untouched', async () => {
+    await configureWithRoutes();
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/trips');
+
+    userSignal.set({ uid: 'u-1', email: 'traveler@example.com' } as User);
+    authReadySignal.set(true);
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    expect(navigateSpy).not.toHaveBeenCalled();
+
+    // Another browser tab signs out -> onAuthStateChanged sets user to null
+    userSignal.set(null);
+    await fixture.whenStable();
+    expect(navigateSpy).toHaveBeenCalledWith(['/login'], { replaceUrl: true });
+
+    // Confirm /magic-link?code=... is NOT redirected away on sign-out
+    navigateSpy.mockClear();
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/magic-link?code=abc');
+    userSignal.set({ uid: 'u-1' } as User);
+    await fixture.whenStable();
+    userSignal.set(null);
+    await fixture.whenStable();
+    expect(navigateSpy).not.toHaveBeenCalled();
   });
 });

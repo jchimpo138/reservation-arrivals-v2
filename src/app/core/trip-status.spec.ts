@@ -1,0 +1,88 @@
+import { buildSeedTrips } from '../../../shared/trip-fixtures';
+import { getTripCardStatusView, isPendingLockStale } from './trip-status';
+
+describe('trip-status badge & staleness derivation', () => {
+  const localToday = '2026-12-27';
+  const baseNowMs = Date.parse('2026-12-27T18:00:00.000Z');
+  const [trip1, trip2, trip3] = buildSeedTrips(localToday, '2026-12-27T12:00:00.000Z');
+
+  it('shows Action Needed + 7-day urgency chip on Trip 1 (+7d) and omits urgency chip on Trip 2 (+21d)', () => {
+    const view1 = getTripCardStatusView(trip1, baseNowMs, localToday);
+    expect(view1.primaryBadge).toEqual({
+      label: 'Action Needed — Flight Info Required',
+      tone: 'action',
+    });
+    expect(view1.showUrgencyChip).toBe(true);
+    expect(view1.showPersistentUncertaintyPill).toBe(false);
+
+    const view2 = getTripCardStatusView(trip2, baseNowMs, localToday);
+    expect(view2.showUrgencyChip).toBe(false);
+  });
+
+  it('automatically flips pending badge from Submitting… (<45s) to amber Delivery Uncertain (>=45s)', () => {
+    const startedIso = new Date(baseNowMs).toISOString();
+    const pendingTrip = {
+      ...trip1,
+      submissionStatus: 'pending' as const,
+      pendingStartedAt: startedIso,
+    };
+
+    const freshView = getTripCardStatusView(pendingTrip, baseNowMs + 44_999, localToday);
+    expect(freshView.primaryBadge).toEqual({ label: 'Submitting…', tone: 'pending' });
+    expect(isPendingLockStale(pendingTrip, baseNowMs + 44_999)).toBe(false);
+
+    const staleView = getTripCardStatusView(pendingTrip, baseNowMs + 45_000, localToday);
+    expect(staleView.primaryBadge).toEqual({ label: 'Delivery Uncertain', tone: 'warning' });
+    expect(staleView.isStalePending).toBe(true);
+  });
+
+  it('keeps persistent uncertainty pill visible on failed retries after a prior timeout', () => {
+    const failedAfterTimeout = {
+      ...trip2,
+      submissionStatus: 'failed' as const,
+      hasUncertainPriorAttempt: true,
+    };
+    const view = getTripCardStatusView(failedAfterTimeout, baseNowMs, localToday);
+    expect(view.primaryBadge).toEqual({
+      label: 'Submission Failed — Action Needed',
+      tone: 'danger',
+    });
+    expect(view.showPersistentUncertaintyPill).toBe(true);
+  });
+
+  it('keeps Group 2 Flight Confirmed green badge while showing secondary edit chips', () => {
+    const confirmedClean = getTripCardStatusView(trip3, baseNowMs, localToday);
+    expect(confirmedClean.primaryBadge).toEqual({ label: 'Flight Confirmed', tone: 'confirmed' });
+    expect(confirmedClean.secondaryChip).toBeNull();
+
+    const confirmedWithFailedEditDraft = {
+      ...trip3,
+      submissionStatus: 'submitted' as const,
+      lastAttemptedFlightDetails: {
+        airline: 'United',
+        flightNumber: 'ZZ422',
+        arrivalDate: trip3.arrivalDate,
+        arrivalTime: '18:00',
+        numOfGuests: 4,
+      },
+    };
+    const draftView = getTripCardStatusView(confirmedWithFailedEditDraft, baseNowMs, localToday);
+    expect(draftView.primaryBadge).toEqual({ label: 'Flight Confirmed', tone: 'confirmed' });
+    expect(draftView.secondaryChip).toEqual({
+      label: 'Draft edit saved — not yet confirmed',
+      tone: 'warning',
+    });
+
+    const confirmedWithActiveEdit = {
+      ...trip3,
+      submissionStatus: 'pending' as const,
+      pendingStartedAt: new Date(baseNowMs - 10_000).toISOString(),
+    };
+    const activeEditView = getTripCardStatusView(confirmedWithActiveEdit, baseNowMs, localToday);
+    expect(activeEditView.primaryBadge.label).toBe('Flight Confirmed');
+    expect(activeEditView.secondaryChip).toEqual({
+      label: 'Edit in progress…',
+      tone: 'pending',
+    });
+  });
+});

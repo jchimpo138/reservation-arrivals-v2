@@ -1,7 +1,25 @@
 <div class="app-shell">
   <header class="app-header">
-    <h1>{{ title() }}</h1>
+    <div class="app-header-inner">
+      <h1 class="app-title">
+        <a routerLink="/trips">{{ title() }}</a>
+      </h1>
+      @if (authService.user(); as currentUser) {
+        <nav class="app-user-nav" aria-label="Account controls">
+          <span class="user-label">{{ currentUser.email ?? currentUser.displayName ?? 'Signed in' }}</span>
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="signingOut()"
+            (click)="onSignOut()"
+          >
+            {{ signingOut() ? 'Signing out…' : 'Sign Out' }}
+          </button>
+        </nav>
+      }
+    </div>
   </header>
+
   <main class="app-main">
     <router-outlet />
   </main>
