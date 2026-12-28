@@ -1,0 +1,122 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// All writes in this database are performed exclusively by backend
+// Cloud Functions and server seeding scripts via the Firebase Admin SDK.
+// Client SDKs have read-only access strictly scoped to their own UID
+// and zero direct write access to any collection.
+//
+// Collection: users
+// Document ID: {uid} (Firebase Authentication UID)
+// Fields:
+//   - seededAt: timestamp (optional, immutable, server-written) - provisioning timestamp
+//
+// Collection: users/{uid}/trips
+// Document ID: {legId} (string, 1-64 chars matching /^[A-Za-z0-9_-]{1,64}$/)
+// Fields (InternationalTripDoc, server-written only):
+//   - resID: int (required, immutable) - simulated CRM reservation ID
+//   - legID: string (required, immutable) - matches document ID {legId}
+//   - confirmationNumber: string (required, immutable) - booking confirmation code
+//   - category: string (required, enum: ['international']) - trip category
+//   - reservationStatus: string (required, enum: ['Confirmed']) - booking status
+//   - salesOffice: string (required) - booking office code
+//   - arrivalConfirmed: bool (required) - true once flight details are confirmed
+//   - destination: string (required) - resort destination label
+//   - developer: string (required) - resort developer name
+//   - resortName: string (required) - resort property name
+//   - resortAddress: string (required) - resort physical pickup/check-in address
+//   - roomType: string (required) - reserved accommodation type
+//   - arrivalDate: string (required, YYYY-MM-DD) - scheduled resort check-in date
+//   - departureDate: string (required, YYYY-MM-DD) - scheduled resort check-out date
+//   - numOfNights: int (required, positive) - length of stay
+//   - numInParty: int (required, positive) - total party count on reservation
+//   - numOfAdults: int (required, >= 0) - adult count on reservation
+//   - numOfChildren: int (required, >= 0) - child count on reservation
+//   - flightDetails: map | null (required) - last confirmed FlightInfoPayload:
+//       { airline: string (2-100), arrivalDate: string (YYYY-MM-DD),
+//         arrivalTime: string (HH:mm), flightNumber: string,
+//         numOfGuests: int (1-20), comments?: string (1-500) }
+//   - lastAttemptedFlightDetails: map | null (required) - saved draft FlightInfoPayload
+//   - submissionStatus: string (required, enum: ['not_submitted', 'pending',
+//       'submitted', 'uncertain_timeout', 'failed'])
+//   - pendingStartedAt: string | null (required) - ISO-8601 lock start timestamp
+//   - lastSubmissionId: string | null (required) - UUID write-fencing token
+//   - hasUncertainPriorAttempt: bool (required) - sticky uncertain-delivery indicator
+//   - submittedAt: string | null (required) - ISO-8601 initial confirmation timestamp
+//   - updatedAt: string | null (required) - ISO-8601 latest confirmation timestamp
+//   - editCount: int (required, >= 0) - number of post-confirmation edits
+//   - lastError: string | null (required) - latest upstream error summary
+//   - lastMode: string | null (required, enum: ['live', 'dry_run', null])
+//
+// Collection: magicLinks (server-only)
+// Document ID: {tokenHash} (64-char hex SHA-256 hash of single-use magic link code)
+// Fields:
+//   - uid: string (required, immutable) - target Firebase Auth UID
+//   - legID: string (required, immutable) - target trip leg identifier
+//   - createdAt: timestamp (required, immutable) - creation timestamp
+//   - expiresAt: timestamp (required, immutable) - expiration timestamp (15m TTL)
+//   - used: bool (required) - single-use consumption flag
+//   - usedAt: timestamp (optional) - consumption timestamp
+//
+// Collection: reviewerClaims (server-only)
+// Document ID: {emailHash} (64-char hex SHA-256 hash of normalized reviewer email)
+// Fields:
+//   - claimedUid: string | null (required) - UID that claimed reviewer seed trips
+//   - claimedAt: timestamp | null (required) - first claim timestamp
+//   - seededAt: timestamp (optional) - hash seed timestamp
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // ===============================================================
+    // Default Deny Fallback
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // User Profiles & International Trips (Owner Read-Only; Admin SDK Writes Only)
+    // ===============================================================
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+
+      match /trips/{legId} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+    }
+
+    // ===============================================================
+    // Server-Only Collections (Admin SDK Only)
+    // ===============================================================
+
+    match /magicLinks/{tokenHash} {
+      allow read, write: if false;
+    }
+
+    match /reviewerClaims/{emailHash} {
+      allow read, write: if false;
+    }
+  }
+}

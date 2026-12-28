@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const rootDir = resolve(__dirname, '../..');
+
+function collectProductionTsFiles(dir: string): string[] {
+  const results: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...collectProductionTsFiles(fullPath));
+    } else if (entry.isFile() && entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts')) {
+      results.push(fullPath);
+    }
+  }
+  return results;
+}
+
+describe('automated backend & repository security/privacy hygiene audit', () => {
+  it('enforces zero console/logger statements across shared/ and functions/src/ production code (preventing PII/comment/token leaks)', () => {
+    const prodFiles = [
+      ...collectProductionTsFiles(resolve(rootDir, 'shared')),
+      ...collectProductionTsFiles(resolve(rootDir, 'functions/src')),
+    ];
+    assert.ok(prodFiles.length >= 7, 'Expected all shared and functions production TS files');
+
+    for (const filePath of prodFiles) {
+      const source = readFileSync(filePath, 'utf8');
+      assert.equal(
+        /\b(?:console|logger)\s*\./.test(source),
+        false,
+        `Disallowed console/logger call found in ${filePath}`
+      );
+    }
+  });
+
+  it('enforces explicit secrets binding on submitFlightInfo and manual redirect mode on upstreamClient', () => {
+    const submitSource = readFileSync(
+      resolve(rootDir, 'functions/src/submitFlightInfo.ts'),
+      'utf8'
+    );
+    assert.match(submitSource, /secrets:\s*\[\s*flightInfoToken\s*\]/);
+    assert.match(submitSource, /timeoutSeconds:\s*60\b/);
+
+    const upstreamSource = readFileSync(
+      resolve(rootDir, 'functions/src/upstreamClient.ts'),
+      'utf8'
+    );
+    assert.match(upstreamSource, /redirect:\s*['"]manual['"]/);
+  });
+
+  it('enforces .gitignore rules for HANDOVER.md, .secret.local, .env*, and *.local.json', () => {
+    const gitignore = readFileSync(resolve(rootDir, '.gitignore'), 'utf8');
+    for (const requiredPattern of [
+      'HANDOVER.md',
+      'functions/.secret.local',
+      'functions/.env*',
+      'scripts/*.local.json',
+    ]) {
+      assert.equal(
+        gitignore.includes(requiredPattern),
+        true,
+        `Missing required .gitignore pattern: ${requiredPattern}`
+      );
+    }
+  });
+});

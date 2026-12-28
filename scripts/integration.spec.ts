@@ -1,0 +1,1067 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { dirname, resolve } from 'node:path';
+import { after, before, describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { deleteApp, initializeApp, type FirebaseApp } from 'firebase/app';
+import {
+  connectAuthEmulator,
+  getAuth,
+  signInWithCustomToken,
+  type Auth,
+} from 'firebase/auth';
+import {
+  collection,
+  connectFirestoreEmulator,
+  doc,
+  getDoc,
+  getDocs,
+  getFirestore,
+  query,
+  setDoc,
+  terminate,
+  where,
+  type Firestore,
+} from 'firebase/firestore';
+import {
+  connectFunctionsEmulator,
+  getFunctions,
+  httpsCallable,
+  type Functions,
+} from 'firebase/functions';
+
+import {
+  addDaysToIsoDate,
+  formatUtcIsoDate,
+  type CreateMagicLinkRequest,
+  type CreateMagicLinkResponse,
+  type EnsureReviewerTripsRequest,
+  type EnsureReviewerTripsResponse,
+  type FlightInfoPayload,
+  type InternationalTripDoc,
+  type RedeemMagicLinkRequest,
+  type RedeemMagicLinkResponse,
+  type SubmitFlightInfoRequest,
+  type SubmitFlightInfoResponse,
+} from '../shared/flight-info.schema';
+import { buildSeedTrips } from '../shared/trip-fixtures';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const functionsRequire = createRequire(resolve(__dirname, '../functions/package.json'));
+
+// Load firebase-admin from functions/node_modules so root package.json stays lean
+const adminApp = functionsRequire('firebase-admin/app') as typeof import('firebase-admin/app');
+const adminAuthModule = functionsRequire(
+  'firebase-admin/auth'
+) as typeof import('firebase-admin/auth');
+const adminFirestoreModule = functionsRequire(
+  'firebase-admin/firestore'
+) as typeof import('firebase-admin/firestore');
+
+const PROJECT_ID = 'demo-flight-info';
+process.env['FIREBASE_AUTH_EMULATOR_HOST'] = '127.0.0.1:9099';
+process.env['FIRESTORE_EMULATOR_HOST'] = '127.0.0.1:8080';
+process.env['GCLOUD_PROJECT'] = PROJECT_ID;
+
+interface TestClient {
+  readonly app: FirebaseApp;
+  readonly auth: Auth;
+  readonly db: Firestore;
+  readonly functions: Functions;
+}
+
+const activeClients: TestClient[] = [];
+
+function createTestClient(name: string): TestClient {
+  const app = initializeApp(
+    {
+      projectId: PROJECT_ID,
+      apiKey: 'demo-emulator-api-key',
+      appId: '1:000000000000:web:integrationtest',
+    },
+    name
+  );
+  const auth = getAuth(app);
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+
+  const db = getFirestore(app);
+  connectFirestoreEmulator(db, '127.0.0.1', 8080);
+
+  const functions = getFunctions(app, 'us-central1');
+  connectFunctionsEmulator(functions, '127.0.0.1', 5001);
+
+  const client: TestClient = { app, auth, db, functions };
+  activeClients.push(client);
+  return client;
+}
+
+function sha256Hex(value: string): string {
+  return createHash('sha256').update(value, 'utf8').digest('hex');
+}
+
+async function expectPermissionDenied(operation: () => Promise<unknown>): Promise<void> {
+  await assert.rejects(operation, (err: unknown) => {
+    const code = (err as { code?: string })?.code ?? '';
+    assert.match(code, /permission-denied/i);
+    return true;
+  });
+}
+
+describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () => {
+  const TRAVELER_UID = 'uid-traveler-test';
+  const NO_TRIPS_UID = 'uid-notrips-test';
+  const OTHER_UID = 'uid-other-test';
+  const REVIEWER_UID = 'uid-reviewer-jit';
+  const UNVERIFIED_REVIEWER_UID = 'uid-reviewer-unverified';
+  const IMPOSTOR_UID = 'uid-reviewer-impostor';
+
+  const REVIEWER_EMAIL = 'authorized.reviewer@example.com';
+  const UNVERIFIED_EMAIL = 'unverified.reviewer@example.com';
+  const ALREADY_CLAIMED_EMAIL = 'already.claimed@example.com';
+
+  const todayIso = formatUtcIsoDate(new Date());
+
+  let adminDb: import('firebase-admin/firestore').Firestore;
+  let adminAuth: import('firebase-admin/auth').Auth;
+
+  let unauthClient: TestClient;
+  let travelerClient: TestClient;
+  let noTripsClient: TestClient;
+  let otherClient: TestClient;
+
+  before(async () => {
+    if (adminApp.getApps().length === 0) {
+      adminApp.initializeApp({ projectId: PROJECT_ID });
+    }
+    adminDb = adminFirestoreModule.getFirestore();
+    adminAuth = adminAuthModule.getAuth();
+
+    // Seed Auth accounts in Auth Emulator
+    const importResult = await adminAuth.importUsers([
+      {
+        uid: TRAVELER_UID,
+        email: 'it-traveler@example.com',
+        emailVerified: true,
+        providerData: [
+          {
+            uid: 'google-traveler',
+            email: 'it-traveler@example.com',
+            providerId: 'google.com',
+          },
+        ],
+      },
+      {
+        uid: NO_TRIPS_UID,
+        email: 'it-notrips@example.com',
+        emailVerified: true,
+        providerData: [
+          {
+            uid: 'google-notrips',
+            email: 'it-notrips@example.com',
+            providerId: 'google.com',
+          },
+        ],
+      },
+      {
+        uid: OTHER_UID,
+        email: 'other@example.com',
+        emailVerified: true,
+      },
+      {
+        uid: REVIEWER_UID,
+        email: REVIEWER_EMAIL,
+        emailVerified: true,
+        providerData: [
+          {
+            uid: 'google-reviewer',
+            email: REVIEWER_EMAIL,
+            providerId: 'google.com',
+          },
+        ],
+      },
+      {
+        uid: UNVERIFIED_REVIEWER_UID,
+        email: UNVERIFIED_EMAIL,
+        emailVerified: false,
+      },
+      {
+        uid: IMPOSTOR_UID,
+        email: ALREADY_CLAIMED_EMAIL,
+        emailVerified: true,
+      },
+    ]);
+    assert.equal(importResult.errors.length, 0, 'Expected zero Auth importUsers errors');
+
+    // Seed Firestore user + 3 trips for traveler
+    const nowIso = new Date().toISOString();
+    await adminDb.collection('users').doc(TRAVELER_UID).set({ seededAt: nowIso });
+    for (const trip of buildSeedTrips(todayIso, nowIso)) {
+      await adminDb
+        .collection('users')
+        .doc(TRAVELER_UID)
+        .collection('trips')
+        .doc(trip.legID)
+        .set(trip);
+    }
+
+    await adminDb.collection('users').doc(NO_TRIPS_UID).set({ seededAt: nowIso });
+
+    // Seed server-only reviewerClaims hashes
+    await adminDb
+      .collection('reviewerClaims')
+      .doc(sha256Hex(REVIEWER_EMAIL))
+      .set({
+        claimedUid: null,
+        claimedAt: null,
+        seededAt: adminFirestoreModule.FieldValue.serverTimestamp(),
+      });
+
+    await adminDb
+      .collection('reviewerClaims')
+      .doc(sha256Hex(UNVERIFIED_EMAIL))
+      .set({
+        claimedUid: null,
+        claimedAt: null,
+        seededAt: adminFirestoreModule.FieldValue.serverTimestamp(),
+      });
+
+    await adminDb
+      .collection('reviewerClaims')
+      .doc(sha256Hex(ALREADY_CLAIMED_EMAIL))
+      .set({
+        claimedUid: 'uid-some-earlier-reviewer',
+        claimedAt: adminFirestoreModule.FieldValue.serverTimestamp(),
+        seededAt: adminFirestoreModule.FieldValue.serverTimestamp(),
+      });
+
+    unauthClient = createTestClient('unauth-client');
+    travelerClient = createTestClient('traveler-client');
+    noTripsClient = createTestClient('notrips-client');
+    otherClient = createTestClient('other-client');
+
+    await signInWithCustomToken(
+      travelerClient.auth,
+      await adminAuth.createCustomToken(TRAVELER_UID)
+    );
+    await signInWithCustomToken(
+      noTripsClient.auth,
+      await adminAuth.createCustomToken(NO_TRIPS_UID)
+    );
+    await signInWithCustomToken(otherClient.auth, await adminAuth.createCustomToken(OTHER_UID));
+
+    // Pre-warm two concurrent submitFlightInfo workers with overlapping Firestore reads
+    // (rejected cleanly as permission-denied on nonexistent legIDs) so the ZZ409 lock test
+    // measures real in-flight locking rather than Windows worker cold-spawn latency.
+    const warmSubmit = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
+      noTripsClient.functions,
+      'submitFlightInfo'
+    );
+    const warmFlight: FlightInfoPayload = {
+      airline: 'Delta Air Lines',
+      flightNumber: 'DL100',
+      arrivalDate: addDaysToIsoDate(todayIso, 7),
+      arrivalTime: '12:00',
+      numOfGuests: 1,
+    };
+    await Promise.allSettled([
+      warmSubmit({ legID: 'warmup-worker-1', flightDetails: warmFlight }),
+      warmSubmit({ legID: 'warmup-worker-2', flightDetails: warmFlight }),
+    ]);
+  });
+
+  after(async () => {
+    for (const client of activeClients) {
+      await terminate(client.db);
+      await deleteApp(client.app);
+    }
+    for (const app of adminApp.getApps()) {
+      await adminApp.deleteApp(app);
+    }
+  });
+
+  describe('1. firestore.rules security enforcement', () => {
+    it('denies all unauthenticated reads and writes across users, trips, magicLinks, and reviewerClaims', async () => {
+      await expectPermissionDenied(() =>
+        getDoc(doc(unauthClient.db, 'users', TRAVELER_UID))
+      );
+      await expectPermissionDenied(() =>
+        getDoc(doc(unauthClient.db, 'users', TRAVELER_UID, 'trips', '904218'))
+      );
+      await expectPermissionDenied(() =>
+        setDoc(doc(unauthClient.db, 'users', TRAVELER_UID, 'trips', '904218'), {
+          hacked: true,
+        })
+      );
+      await expectPermissionDenied(() =>
+        getDoc(doc(unauthClient.db, 'magicLinks', 'some-token-hash'))
+      );
+      await expectPermissionDenied(() =>
+        getDoc(doc(unauthClient.db, 'reviewerClaims', sha256Hex(REVIEWER_EMAIL)))
+      );
+    });
+
+    it('allows authenticated user to read ONLY their own user/trips (single-field departureDate query) and blocks all client writes and cross-UID reads', async () => {
+      const ownUserSnap = await getDoc(doc(travelerClient.db, 'users', TRAVELER_UID));
+      assert.equal(ownUserSnap.exists(), true);
+
+      const tripsQuery = query(
+        collection(travelerClient.db, 'users', TRAVELER_UID, 'trips'),
+        where('departureDate', '>=', todayIso)
+      );
+      const tripsSnap = await getDocs(tripsQuery);
+      assert.equal(tripsSnap.size, 3);
+
+      // Client writes to own user or trip docs MUST fail
+      await expectPermissionDenied(() =>
+        setDoc(doc(travelerClient.db, 'users', TRAVELER_UID), { seededAt: 'tampered' })
+      );
+      await expectPermissionDenied(() =>
+        setDoc(
+          doc(travelerClient.db, 'users', TRAVELER_UID, 'trips', '904218'),
+          { arrivalConfirmed: true },
+          { merge: true }
+        )
+      );
+
+      // Server-only collections MUST deny even authenticated reads/writes
+      await expectPermissionDenied(() =>
+        getDoc(doc(travelerClient.db, 'magicLinks', 'any-hash'))
+      );
+      await expectPermissionDenied(() =>
+        setDoc(doc(travelerClient.db, 'magicLinks', 'any-hash'), { used: false })
+      );
+      await expectPermissionDenied(() =>
+        getDoc(doc(travelerClient.db, 'reviewerClaims', sha256Hex(REVIEWER_EMAIL)))
+      );
+      await expectPermissionDenied(() =>
+        setDoc(doc(travelerClient.db, 'reviewerClaims', 'forged'), { claimedUid: TRAVELER_UID })
+      );
+
+      // Cross-UID reads/writes MUST fail
+      await expectPermissionDenied(() =>
+        getDoc(doc(otherClient.db, 'users', TRAVELER_UID))
+      );
+      await expectPermissionDenied(() =>
+        getDoc(doc(otherClient.db, 'users', TRAVELER_UID, 'trips', '904218'))
+      );
+    });
+  });
+
+  describe('2. submitFlightInfo auth, validation, ownership & transactional state machine', () => {
+    const validTrip1Arrival = addDaysToIsoDate(todayIso, 7);
+
+    it('rejects unauthenticated requests with functions/unauthenticated', async () => {
+      const callUnauth = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
+        unauthClient.functions,
+        'submitFlightInfo'
+      );
+      await assert.rejects(
+        () =>
+          callUnauth({
+            legID: '904218',
+            flightDetails: {
+              airline: 'American Airlines',
+              flightNumber: 'AA100',
+              arrivalDate: validTrip1Arrival,
+              arrivalTime: '12:30',
+              numOfGuests: 3,
+            },
+          }),
+        (err: unknown) => {
+          assert.equal((err as { code?: string }).code, 'functions/unauthenticated');
+          return true;
+        }
+      );
+    });
+
+    it('rejects malformed legID, bad flight payload, and arrivalDate > trip.departureDate with functions/invalid-argument + fieldErrors', async () => {
+      const callTraveler = httpsCallable<unknown, SubmitFlightInfoResponse>(
+        travelerClient.functions,
+        'submitFlightInfo'
+      );
+
+      // Malformed legID with slash + bad flight number
+      await assert.rejects(
+        () =>
+          callTraveler({
+            legID: '../904218',
+            flightDetails: {
+              airline: 'A',
+              flightNumber: 'BA0000',
+              arrivalDate: '2027-02-31',
+              arrivalTime: '25:00',
+              numOfGuests: '3',
+            },
+          }),
+        (err: unknown) => {
+          const fnErr = err as {
+            code?: string;
+            details?: { fieldErrors?: Record<string, string> };
+          };
+          assert.equal(fnErr.code, 'functions/invalid-argument');
+          assert.equal(typeof fnErr.details?.fieldErrors?.['legID'], 'string');
+          assert.equal(typeof fnErr.details?.fieldErrors?.['airline'], 'string');
+          assert.equal(typeof fnErr.details?.fieldErrors?.['flightNumber'], 'string');
+          assert.equal(typeof fnErr.details?.fieldErrors?.['arrivalDate'], 'string');
+          assert.equal(typeof fnErr.details?.fieldErrors?.['arrivalTime'], 'string');
+          assert.equal(typeof fnErr.details?.fieldErrors?.['numOfGuests'], 'string');
+          return true;
+        }
+      );
+
+      // arrivalDate after trip.departureDate (today + 11d) MUST return invalid-argument (not permission-denied)
+      const postCheckoutDate = addDaysToIsoDate(todayIso, 15);
+      await assert.rejects(
+        () =>
+          callTraveler({
+            legID: '904218',
+            flightDetails: {
+              airline: 'American Airlines',
+              flightNumber: 'AA100',
+              arrivalDate: postCheckoutDate,
+              arrivalTime: '15:00',
+              numOfGuests: 3,
+            },
+          }),
+        (err: unknown) => {
+          const fnErr = err as {
+            code?: string;
+            details?: { fieldErrors?: Record<string, string> };
+          };
+          assert.equal(fnErr.code, 'functions/invalid-argument');
+          assert.match(fnErr.details?.fieldErrors?.['arrivalDate'] ?? '', /check-out date/);
+          return true;
+        }
+      );
+    });
+
+    it('rejects 0-trip user and expired trips with functions/permission-denied', async () => {
+      const callNoTrips = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
+        noTripsClient.functions,
+        'submitFlightInfo'
+      );
+
+      await assert.rejects(
+        () =>
+          callNoTrips({
+            legID: '904218',
+            flightDetails: {
+              airline: 'American Airlines',
+              flightNumber: 'AA100',
+              arrivalDate: validTrip1Arrival,
+              arrivalTime: '12:00',
+              numOfGuests: 2,
+            },
+          }),
+        (err: unknown) => {
+          assert.equal((err as { code?: string }).code, 'functions/permission-denied');
+          return true;
+        }
+      );
+
+      // Expired trip (departureDate < today) under traveler
+      const expiredLegId = 'expired_leg_1';
+      await adminDb
+        .collection('users')
+        .doc(TRAVELER_UID)
+        .collection('trips')
+        .doc(expiredLegId)
+        .set({
+          ...buildSeedTrips(todayIso)[0],
+          legID: expiredLegId,
+          arrivalDate: addDaysToIsoDate(todayIso, -10),
+          departureDate: addDaysToIsoDate(todayIso, -5),
+        });
+
+      const callTraveler = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
+        travelerClient.functions,
+        'submitFlightInfo'
+      );
+      await assert.rejects(
+        () =>
+          callTraveler({
+            legID: expiredLegId,
+            flightDetails: {
+              airline: 'American Airlines',
+              flightNumber: 'AA100',
+              arrivalDate: validTrip1Arrival,
+              arrivalTime: '12:00',
+              numOfGuests: 2,
+            },
+          }),
+        (err: unknown) => {
+          assert.equal((err as { code?: string }).code, 'functions/permission-denied');
+          return true;
+        }
+      );
+    });
+
+    it('completes happy-path submission on Trip 1 (omitting blank comments, editCount=0, lastMode=dry_run)', async () => {
+      const callTraveler = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
+        travelerClient.functions,
+        'submitFlightInfo'
+      );
+
+      const res = await callTraveler({
+        legID: '904218',
+        flightDetails: {
+          airline: '  Aeroméxico  ',
+          flightNumber: 'am 418',
+          arrivalDate: validTrip1Arrival,
+          arrivalTime: '13:45',
+          numOfGuests: 3,
+          comments: '   ',
+        },
+      });
+
+      assert.deepEqual(res.data, { outcome: 'submitted', mode: 'dry_run' });
+
+      const snap = await adminDb
+        .collection('users')
+        .doc(TRAVELER_UID)
+        .collection('trips')
+        .doc('904218')
+        .get();
+      const docData = snap.data() as InternationalTripDoc;
+      assert.equal(docData.arrivalConfirmed, true);
+      assert.equal(docData.submissionStatus, 'submitted');
+      assert.equal(docData.editCount, 0);
+      assert.equal(docData.lastMode, 'dry_run');
+      assert.equal(docData.lastAttemptedFlightDetails, null);
+      assert.equal(docData.pendingStartedAt, null);
+      assert.equal(docData.hasUncertainPriorAttempt, false);
+      assert.deepEqual(docData.flightDetails, {
+        airline: 'Aeroméxico',
+        flightNumber: 'AM418',
+        arrivalDate: validTrip1Arrival,
+        arrivalTime: '13:45',
+        numOfGuests: 3,
+      });
+      assert.equal(
+        Object.prototype.hasOwnProperty.call(docData.flightDetails, 'comments'),
+        false
+      );
+
+      // Verify explicit `{ comments: undefined }` (serialized as `null` over httpsCallable) also succeeds and omits comments
+      const undefCommentsRes = await callTraveler({
+        legID: '904218',
+        flightDetails: {
+          airline: 'Aeroméxico',
+          flightNumber: 'AM419',
+          arrivalDate: validTrip1Arrival,
+          arrivalTime: '14:00',
+          numOfGuests: 3,
+          comments: undefined,
+        },
+      });
+      assert.deepEqual(undefCommentsRes.data, { outcome: 'submitted', mode: 'dry_run' });
+
+      const snapAfterUndef = await adminDb
+        .collection('users')
+        .doc(TRAVELER_UID)
+        .collection('trips')
+        .doc('904218')
+        .get();
+      const docAfterUndef = snapAfterUndef.data() as InternationalTripDoc;
+      assert.equal(docAfterUndef.editCount, 1);
+      assert.equal(
+        Object.prototype.hasOwnProperty.call(docAfterUndef.flightDetails, 'comments'),
+        false
+      );
+    });
+
+    it('keeps hasUncertainPriorAttempt sticky across ZZ9999 -> ZZ422 -> ZZ401 and clears only on clean submitted', async () => {
+      const callTraveler = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
+        travelerClient.functions,
+        'submitFlightInfo'
+      );
+      const trip2Arrival = addDaysToIsoDate(todayIso, 21);
+      const trip2Ref = adminDb
+        .collection('users')
+        .doc(TRAVELER_UID)
+        .collection('trips')
+        .doc('904295');
+
+      // 1. ZZ9999 -> uncertain_timeout
+      const timeoutRes = await callTraveler({
+        legID: '904295',
+        flightDetails: {
+          airline: 'JetBlue Airways',
+          flightNumber: 'ZZ9999',
+          arrivalDate: trip2Arrival,
+          arrivalTime: '16:10',
+          numOfGuests: 2,
+          comments: 'Draft 1',
+        },
+      });
+      assert.equal(timeoutRes.data.outcome, 'uncertain_timeout');
+
+      let trip2 = (await trip2Ref.get()).data() as InternationalTripDoc;
+      assert.equal(trip2.submissionStatus, 'uncertain_timeout');
+      assert.equal(trip2.hasUncertainPriorAttempt, true);
+      assert.equal(trip2.arrivalConfirmed, false);
+      assert.equal(trip2.flightDetails, null);
+      assert.equal(trip2.lastAttemptedFlightDetails?.flightNumber, 'ZZ9999');
+
+      // 2. ZZ422 -> upstream_error (hasUncertainPriorAttempt MUST remain true!)
+      const err422Res = await callTraveler({
+        legID: '904295',
+        flightDetails: {
+          airline: 'JetBlue Airways',
+          flightNumber: 'ZZ422',
+          arrivalDate: trip2Arrival,
+          arrivalTime: '16:25',
+          numOfGuests: 2,
+          comments: 'Draft 2',
+        },
+      });
+      assert.equal(err422Res.data.outcome, 'upstream_error');
+
+      trip2 = (await trip2Ref.get()).data() as InternationalTripDoc;
+      assert.equal(trip2.submissionStatus, 'failed');
+      assert.equal(trip2.hasUncertainPriorAttempt, true);
+      assert.equal(trip2.lastAttemptedFlightDetails?.flightNumber, 'ZZ422');
+
+      // 3. ZZ401 -> upstream_auth_error (hasUncertainPriorAttempt MUST remain true!)
+      const err401Res = await callTraveler({
+        legID: '904295',
+        flightDetails: {
+          airline: 'JetBlue Airways',
+          flightNumber: 'ZZ401',
+          arrivalDate: trip2Arrival,
+          arrivalTime: '16:25',
+          numOfGuests: 2,
+        },
+      });
+      assert.equal(err401Res.data.outcome, 'upstream_auth_error');
+
+      trip2 = (await trip2Ref.get()).data() as InternationalTripDoc;
+      assert.equal(trip2.submissionStatus, 'failed');
+      assert.equal(trip2.hasUncertainPriorAttempt, true);
+      assert.equal(trip2.lastError, 'Upstream authentication failed (401)');
+
+      // 4. Clean B6123 -> clears hasUncertainPriorAttempt
+      const okRes = await callTraveler({
+        legID: '904295',
+        flightDetails: {
+          airline: 'JetBlue Airways',
+          flightNumber: 'B6123',
+          arrivalDate: trip2Arrival,
+          arrivalTime: '16:40',
+          numOfGuests: 2,
+        },
+      });
+      assert.equal(okRes.data.outcome, 'submitted');
+
+      trip2 = (await trip2Ref.get()).data() as InternationalTripDoc;
+      assert.equal(trip2.submissionStatus, 'submitted');
+      assert.equal(trip2.arrivalConfirmed, true);
+      assert.equal(trip2.hasUncertainPriorAttempt, false);
+      assert.equal(trip2.editCount, 0);
+      assert.equal(trip2.flightDetails?.flightNumber, 'B6123');
+    });
+
+    it('preserves prior confirmed flightDetails during failed Group 2 edits and increments editCount on clean edit', async () => {
+      const callTraveler = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
+        travelerClient.functions,
+        'submitFlightInfo'
+      );
+      const trip3Arrival = addDaysToIsoDate(todayIso, 35);
+      const trip3Ref = adminDb
+        .collection('users')
+        .doc(TRAVELER_UID)
+        .collection('trips')
+        .doc('905104');
+
+      // Failed edit on already-confirmed Trip 3
+      const failedEdit = await callTraveler({
+        legID: '905104',
+        flightDetails: {
+          airline: 'United Airlines',
+          flightNumber: 'ZZ422',
+          arrivalDate: trip3Arrival,
+          arrivalTime: '18:00',
+          numOfGuests: 4,
+          comments: 'Attempted edit draft',
+        },
+      });
+      assert.equal(failedEdit.data.outcome, 'upstream_error');
+
+      let trip3 = (await trip3Ref.get()).data() as InternationalTripDoc;
+      assert.equal(trip3.arrivalConfirmed, true);
+      assert.equal(trip3.submissionStatus, 'submitted');
+      assert.equal(trip3.flightDetails?.flightNumber, 'DL1482');
+      assert.equal(trip3.lastAttemptedFlightDetails?.flightNumber, 'ZZ422');
+      assert.equal(trip3.editCount, 0);
+
+      // Successful edit on Trip 3
+      const cleanEdit = await callTraveler({
+        legID: '905104',
+        flightDetails: {
+          airline: 'United Airlines',
+          flightNumber: 'UA1205',
+          arrivalDate: trip3Arrival,
+          arrivalTime: '18:15',
+          numOfGuests: 4,
+          comments: 'Updated luggage count',
+        },
+      });
+      assert.equal(cleanEdit.data.outcome, 'submitted');
+
+      trip3 = (await trip3Ref.get()).data() as InternationalTripDoc;
+      assert.equal(trip3.arrivalConfirmed, true);
+      assert.equal(trip3.submissionStatus, 'submitted');
+      assert.equal(trip3.flightDetails?.flightNumber, 'UA1205');
+      assert.equal(trip3.lastAttemptedFlightDetails, null);
+      assert.equal(trip3.editCount, 1);
+    });
+
+    it('enforces <45s active pending lock (ZZ409 -> already_in_progress), >=45s stale-lock takeover uncertainty, and lastSubmissionId write fencing (superseded)', async () => {
+      const callTraveler = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
+        travelerClient.functions,
+        'submitFlightInfo'
+      );
+      const lockLegId = 'lock_test_leg';
+      const lockArrival = addDaysToIsoDate(todayIso, 10);
+      const lockRef = adminDb
+        .collection('users')
+        .doc(TRAVELER_UID)
+        .collection('trips')
+        .doc(lockLegId);
+
+      // 1. Seed a STALE pending lock (50 seconds old) so first ZZ409 call performs a stale-lock takeover
+      const staleStartedAt = new Date(Date.now() - 50_000).toISOString();
+      await lockRef.set({
+        ...buildSeedTrips(todayIso)[0],
+        legID: lockLegId,
+        arrivalDate: lockArrival,
+        departureDate: addDaysToIsoDate(lockArrival, 4),
+        submissionStatus: 'pending',
+        pendingStartedAt: staleStartedAt,
+        lastSubmissionId: 'old-crashed-attempt',
+        hasUncertainPriorAttempt: false,
+      });
+
+      const slowPromise = callTraveler({
+        legID: lockLegId,
+        flightDetails: {
+          airline: 'Southwest Airlines',
+          flightNumber: 'ZZ409',
+          arrivalDate: lockArrival,
+          arrivalTime: '11:20',
+          numOfGuests: 3,
+        },
+      });
+
+      // Poll until ZZ409 acquires the lock (replaces old-crashed-attempt) and enters its 3000ms hold
+      let midFlightSnap: InternationalTripDoc | undefined;
+      for (let attempt = 0; attempt < 60; attempt += 1) {
+        const candidate = (await lockRef.get()).data() as InternationalTripDoc;
+        if (candidate.lastSubmissionId !== 'old-crashed-attempt') {
+          midFlightSnap = candidate;
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      assert.ok(midFlightSnap, 'Expected ZZ409 lock transaction to acquire lock promptly');
+      assert.equal(midFlightSnap.submissionStatus, 'pending');
+      assert.equal(
+        midFlightSnap.hasUncertainPriorAttempt,
+        true,
+        'Stale-lock takeover (>=45s) must set hasUncertainPriorAttempt: true immediately'
+      );
+
+      // 2. Concurrent request during active <45s window MUST receive already_in_progress
+      const concurrentRes = await callTraveler({
+        legID: lockLegId,
+        flightDetails: {
+          airline: 'Southwest Airlines',
+          flightNumber: 'WN100',
+          arrivalDate: lockArrival,
+          arrivalTime: '11:20',
+          numOfGuests: 3,
+        },
+      });
+      assert.equal(concurrentRes.data.outcome, 'already_in_progress');
+
+      // 3. Simulate a newer retry taking over lastSubmissionId before slowPromise finishes -> fenced 'superseded'
+      const fencedPayload: FlightInfoPayload = {
+        airline: 'Southwest Airlines',
+        flightNumber: 'WN777',
+        arrivalDate: lockArrival,
+        arrivalTime: '19:00',
+        numOfGuests: 3,
+      };
+      await lockRef.update({
+        lastSubmissionId: 'newer-winning-submission-id',
+        submissionStatus: 'submitted',
+        arrivalConfirmed: true,
+        pendingStartedAt: null,
+        flightDetails: fencedPayload,
+      });
+
+      const slowResult = await slowPromise;
+      assert.equal(slowResult.data.outcome, 'superseded');
+
+      const afterSuperseded = (await lockRef.get()).data() as InternationalTripDoc;
+      assert.equal(afterSuperseded.lastSubmissionId, 'newer-winning-submission-id');
+      assert.equal(afterSuperseded.flightDetails?.flightNumber, 'WN777');
+    });
+  });
+
+  describe('3. createMagicLink & redeemMagicLink single-use, switch-guard & token-mint flow', () => {
+    it('mints hashed 15-min magic link, protects cross-UID sessions without burning, authenticates custom token, and blocks replay', async () => {
+      const createUnauth = httpsCallable<CreateMagicLinkRequest, CreateMagicLinkResponse>(
+        unauthClient.functions,
+        'createMagicLink'
+      );
+      await assert.rejects(
+        () => createUnauth({ legID: '904218' }),
+        (err: unknown) => {
+          assert.equal((err as { code?: string }).code, 'functions/unauthenticated');
+          return true;
+        }
+      );
+
+      const createTraveler = httpsCallable<CreateMagicLinkRequest, CreateMagicLinkResponse>(
+        travelerClient.functions,
+        'createMagicLink'
+      );
+      const created = await createTraveler({ legID: '904218' });
+      assert.match(created.data.code, /^[A-Za-z0-9_-]{43}$/);
+
+      // Verify raw code does NOT exist as a doc ID; only SHA-256 hash is stored
+      const rawDoc = await adminDb.collection('magicLinks').doc(created.data.code).get();
+      assert.equal(rawDoc.exists, false);
+      const hashedDoc = await adminDb
+        .collection('magicLinks')
+        .doc(sha256Hex(created.data.code))
+        .get();
+      assert.equal(hashedDoc.exists, true);
+      assert.equal(hashedDoc.data()?.['used'], false);
+
+      // Malformed & expired magic links return invalid_or_expired
+      const redeemUnauth = httpsCallable<RedeemMagicLinkRequest, RedeemMagicLinkResponse>(
+        unauthClient.functions,
+        'redeemMagicLink'
+      );
+      assert.deepEqual((await redeemUnauth({ code: 'bad-short-code' })).data, {
+        status: 'invalid_or_expired',
+      });
+
+      const expiredRaw = 'E'.repeat(43);
+      await adminDb
+        .collection('magicLinks')
+        .doc(sha256Hex(expiredRaw))
+        .set({
+          uid: TRAVELER_UID,
+          legID: '904218',
+          createdAt: adminFirestoreModule.Timestamp.fromMillis(Date.now() - 120_000),
+          expiresAt: adminFirestoreModule.Timestamp.fromMillis(Date.now() - 1_000),
+          used: false,
+        });
+      assert.deepEqual((await redeemUnauth({ code: expiredRaw })).data, {
+        status: 'invalid_or_expired',
+      });
+
+      // Cross-account session WITHOUT confirmSwitch MUST NOT burn the link
+      const redeemAsOtherUser = httpsCallable<RedeemMagicLinkRequest, RedeemMagicLinkResponse>(
+        noTripsClient.functions,
+        'redeemMagicLink'
+      );
+      const switchCheck = await redeemAsOtherUser({
+        code: created.data.code,
+        confirmSwitch: false,
+      });
+      assert.deepEqual(switchCheck.data, { status: 'requires_switch_confirmation' });
+
+      const stillUnused = await adminDb
+        .collection('magicLinks')
+        .doc(sha256Hex(created.data.code))
+        .get();
+      assert.equal(stillUnused.data()?.['used'], false);
+
+      // Confirming switch redeems atomically and returns a valid customToken for TRAVELER_UID
+      const redeemed = await redeemAsOtherUser({
+        code: created.data.code,
+        confirmSwitch: true,
+      });
+      assert.equal(redeemed.data.status, 'redeemed');
+      if (redeemed.data.status === 'redeemed') {
+        assert.equal(redeemed.data.legID, '904218');
+        const magicBrowserClient = createTestClient('magic-redeemed-client');
+        const cred = await signInWithCustomToken(
+          magicBrowserClient.auth,
+          redeemed.data.customToken
+        );
+        assert.equal(cred.user.uid, TRAVELER_UID);
+      }
+
+      // Second redemption attempt MUST return already_used
+      const replay = await redeemUnauth({ code: created.data.code });
+      assert.deepEqual(replay.data, { status: 'already_used' });
+    });
+  });
+
+  describe('4. ensureReviewerTrips SHA-256 verified-email JIT provisioning', () => {
+    it('rejects unauthenticated, unseeded, unverified-email, and duplicate-UID claims while provisioning verified reviewers once', async () => {
+      const callUnauth = httpsCallable<Record<string, never>, EnsureReviewerTripsResponse>(
+        unauthClient.functions,
+        'ensureReviewerTrips'
+      );
+      await assert.rejects(
+        () => callUnauth({}),
+        (err: unknown) => {
+          assert.equal((err as { code?: string }).code, 'functions/unauthenticated');
+          return true;
+        }
+      );
+
+      // Unseeded verified user -> provisioned: false
+      const callNoTrips = httpsCallable<Record<string, never>, EnsureReviewerTripsResponse>(
+        noTripsClient.functions,
+        'ensureReviewerTrips'
+      );
+      assert.deepEqual((await callNoTrips({})).data, { provisioned: false });
+
+      // Seeded hash BUT email_verified === false -> provisioned: false
+      const unverifiedClient = createTestClient('unverified-reviewer-client');
+      await signInWithCustomToken(
+        unverifiedClient.auth,
+        await adminAuth.createCustomToken(UNVERIFIED_REVIEWER_UID)
+      );
+      const callUnverified = httpsCallable<Record<string, never>, EnsureReviewerTripsResponse>(
+        unverifiedClient.functions,
+        'ensureReviewerTrips'
+      );
+      assert.deepEqual((await callUnverified({})).data, { provisioned: false });
+
+      // Verified seeded reviewer -> provisioned: true + 3 trips created relative to clientLocalDate (even when client is UTC-1d at 11pm EST!)
+      const lateNightLocalDate = addDaysToIsoDate(todayIso, -1);
+      const reviewerClient = createTestClient('verified-reviewer-client');
+      await signInWithCustomToken(
+        reviewerClient.auth,
+        await adminAuth.createCustomToken(REVIEWER_UID)
+      );
+      const callReviewer = httpsCallable<
+        EnsureReviewerTripsRequest,
+        EnsureReviewerTripsResponse
+      >(reviewerClient.functions, 'ensureReviewerTrips');
+      assert.deepEqual(
+        (await callReviewer({ clientLocalDate: lateNightLocalDate })).data,
+        { provisioned: true }
+      );
+
+      const provisionedTripsSnap = await getDocs(
+        collection(reviewerClient.db, 'users', REVIEWER_UID, 'trips')
+      );
+      assert.equal(provisionedTripsSnap.size, 3);
+      const byLeg = new Map<string, InternationalTripDoc>();
+      provisionedTripsSnap.forEach((d) => {
+        byLeg.set(d.id, d.data() as InternationalTripDoc);
+      });
+
+      assert.equal(byLeg.get('904218')?.arrivalDate, addDaysToIsoDate(lateNightLocalDate, 7));
+      assert.equal(byLeg.get('904295')?.arrivalDate, addDaysToIsoDate(lateNightLocalDate, 21));
+      assert.equal(byLeg.get('905104')?.arrivalDate, addDaysToIsoDate(lateNightLocalDate, 35));
+
+      // Submit an edit on Trip 1, then call ensureReviewerTrips a SECOND time:
+      // must return { provisioned: false } and MUST NOT overwrite the confirmed flight details!
+      const submitAsReviewer = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
+        reviewerClient.functions,
+        'submitFlightInfo'
+      );
+      const editOnReviewerTrip = await submitAsReviewer({
+        legID: '904218',
+        flightDetails: {
+          airline: 'Alaska Airlines',
+          flightNumber: 'AS204',
+          arrivalDate: addDaysToIsoDate(lateNightLocalDate, 7),
+          arrivalTime: '15:20',
+          numOfGuests: 3,
+          comments: 'Must survive repeat ensureReviewerTrips call',
+        },
+      });
+      assert.equal(editOnReviewerTrip.data.outcome, 'submitted');
+
+      const secondProvisionCall = await callReviewer({ clientLocalDate: lateNightLocalDate });
+      assert.deepEqual(secondProvisionCall.data, { provisioned: false });
+
+      const afterRepeatSnap = await getDoc(
+        doc(reviewerClient.db, 'users', REVIEWER_UID, 'trips', '904218')
+      );
+      const afterRepeatTrip = afterRepeatSnap.data() as InternationalTripDoc;
+      assert.equal(afterRepeatTrip.arrivalConfirmed, true);
+      assert.equal(afterRepeatTrip.flightDetails?.flightNumber, 'AS204');
+      assert.equal(
+        afterRepeatTrip.flightDetails?.comments,
+        'Must survive repeat ensureReviewerTrips call'
+      );
+
+      const claimSnap = await adminDb
+        .collection('reviewerClaims')
+        .doc(sha256Hex(REVIEWER_EMAIL))
+        .get();
+      assert.equal(claimSnap.data()?.['claimedUid'], REVIEWER_UID);
+
+      // Different UID with same email claim hash CANNOT take over an already-claimed reviewer record
+      const impostorClient = createTestClient('impostor-reviewer-client');
+      await signInWithCustomToken(
+        impostorClient.auth,
+        await adminAuth.createCustomToken(IMPOSTOR_UID)
+      );
+      const callImpostor = httpsCallable<Record<string, never>, EnsureReviewerTripsResponse>(
+        impostorClient.functions,
+        'ensureReviewerTrips'
+      );
+      assert.deepEqual((await callImpostor({})).data, { provisioned: false });
+    });
+  });
+
+  describe('5. seed-emulator.mjs local DX persona & zero-composite-index verification', () => {
+    it('seeds Google-provider personas (traveler, notrips, reviewer) and 3 relative-dated trips cleanly', async () => {
+      const seedRes = spawnSync(
+        process.execPath,
+        [resolve(__dirname, './seed-emulator.mjs')],
+        {
+          cwd: resolve(__dirname, '..'),
+          encoding: 'utf8',
+          env: process.env,
+        }
+      );
+      assert.equal(
+        seedRes.status,
+        0,
+        `seed-emulator.mjs failed: ${seedRes.stderr || seedRes.stdout}`
+      );
+
+      const seededTraveler = await adminAuth.getUserByEmail('traveler@example.com');
+      assert.equal(seededTraveler.uid, 'demo-traveler-uid');
+      assert.equal(seededTraveler.providerData[0]?.providerId, 'google.com');
+
+      const seededNoTrips = await adminAuth.getUserByEmail('notrips@example.com');
+      assert.equal(seededNoTrips.uid, 'demo-notrips-uid');
+      assert.equal(seededNoTrips.providerData[0]?.providerId, 'google.com');
+
+      const seededReviewer = await adminAuth.getUserByEmail('reviewer@example.com');
+      assert.equal(seededReviewer.uid, 'demo-reviewer-uid');
+      assert.equal(seededReviewer.providerData[0]?.providerId, 'google.com');
+
+      const seededClient = createTestClient('seeded-demo-traveler-client');
+      await signInWithCustomToken(
+        seededClient.auth,
+        await adminAuth.createCustomToken(seededTraveler.uid)
+      );
+
+      const q = query(
+        collection(seededClient.db, 'users', seededTraveler.uid, 'trips'),
+        where('departureDate', '>=', todayIso)
+      );
+      const snap = await getDocs(q);
+      assert.equal(snap.size, 3);
+    });
+  });
+});

@@ -1,0 +1,41 @@
+{
+  "name": "flight-info-app",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "npm@10.9.9",
+  "scripts": {
+    "postinstall": "node scripts/postinstall-functions.mjs",
+    "ng": "ng",
+    "start": "ng serve --configuration=emulator",
+    "build": "ng build",
+    "build:functions": "npm --prefix functions run build",
+    "watch": "ng build --watch --configuration development",
+    "test": "node scripts/run-unit-tests.mjs",
+    "test:ng": "ng test --watch=false",
+    "test:integration": "node scripts/run-integration-tests.mjs",
+    "dev:emulator": "node scripts/dev-emulator.mjs",
+    "seed:prod": "npx tsx scripts/seed-reviewers.ts"
+  },
+  "dependencies": {
+    "@angular/common": "^22.3.0",
+    "@angular/compiler": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/forms": "^22.3.0",
+    "@angular/platform-browser": "^22.3.0",
+    "@angular/router": "^22.3.0",
+    "firebase": "^13.5.1",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.2",
+    "@angular/cli": "^22.3.2",
+    "@angular/compiler-cli": "^22.3.0",
+    "firebase-tools": "^16.0.1",
+    "jsdom": "^31.0.0",
+    "prettier": "^3.8.1",
+    "tsx": "^4.23.16",
+    "typescript": "~6.0.2",
+    "vitest": "^5.0.0"
+  }
+}

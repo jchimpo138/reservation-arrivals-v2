@@ -1,0 +1,10 @@
+import { getApps, initializeApp } from 'firebase-admin/app';
+
+if (getApps().length === 0) {
+  initializeApp();
+}
+
+export { createMagicLink } from './createMagicLink';
+export { ensureReviewerTrips } from './ensureReviewerTrips';
+export { redeemMagicLink } from './redeemMagicLink';
+export { submitFlightInfo } from './submitFlightInfo';
