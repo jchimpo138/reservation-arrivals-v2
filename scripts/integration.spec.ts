@@ -49,6 +49,7 @@ import {
   type EnsureReviewerTripsResponse,
   type FlightInfoPayload,
   type GetResortArrivalsRequest,
+  type GetResortsResponse,
   type InternationalTripDoc,
   type RedeemMagicLinkRequest,
   type RedeemMagicLinkResponse,
@@ -58,11 +59,9 @@ import {
   type SubmitFlightInfoRequest,
   type SubmitFlightInfoResponse,
 } from '../shared/flight-info.schema';
-import {
-  buildDemoGuestTrips,
-  buildSeedTrips,
-  DEMO_STAFF_RESORT,
-} from '../shared/trip-fixtures';
+import { buildDemoGuestTrips } from '../shared/demo-guests';
+import { RESORTS } from '../shared/resorts';
+import { buildSeedTrips } from '../shared/trip-fixtures';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const functionsRequire = createRequire(resolve(__dirname, '../functions/package.json'));
@@ -124,12 +123,18 @@ async function signInWithGoogle(client: TestClient, email: string): Promise<stri
   return (await signInWithCredential(client.auth, credential)).user.uid;
 }
 
-async function getResortArrivals(client: TestClient): Promise<ResortArrivals> {
+/** The names of the resorts that the signed-in account may open. */
+async function getResortNames(client: TestClient): Promise<string[]> {
+  const callable = httpsCallable<void, GetResortsResponse>(client.functions, 'getResorts');
+  return (await callable()).data.resorts.map(({ name }) => name);
+}
+
+async function getResortArrivals(client: TestClient, resortId?: string): Promise<ResortArrivals> {
   const callable = httpsCallable<GetResortArrivalsRequest, ResortArrivals>(
     client.functions,
     'getResortArrivals'
   );
-  return (await callable({ clientLocalDate: formatUtcIsoDate(new Date()) })).data;
+  return (await callable({ resortId, clientLocalDate: formatUtcIsoDate(new Date()) })).data;
 }
 
 async function expectPermissionDenied(operation: () => Promise<unknown>): Promise<void> {
@@ -1112,6 +1117,27 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       const board = await getResortArrivals(staffClient);
       assert.equal(board.resortName, 'Villa Del Palmar Cabo');
       assert.ok(board.pickups.length >= 3 && board.awaitingDetails.length >= 2);
+      assert.deepEqual(await getResortNames(staffClient), [board.resortName]);
+
+      // The demo guest counts as a tester, whose pages all have something to show
+      const testerClient = createTestClient('seeded-demo-tester-client');
+      await signInWithCredential(
+        testerClient.auth,
+        GoogleAuthProvider.credential(
+          JSON.stringify({
+            sub: seededTraveler.providerData[0].uid,
+            email: 'traveler@example.com',
+            email_verified: true,
+          })
+        )
+      );
+      assert.equal((await getResortNames(testerClient)).length, RESORTS.length);
+      for (const { id, name, arrivalAirport } of RESORTS) {
+        const page = await getResortArrivals(testerClient, id);
+        assert.deepEqual([page.resortName, page.arrivalAirport], [name, arrivalAirport]);
+        assert.ok(page.pickups.length >= 1 && page.awaitingDetails.length >= 1, name);
+        assert.ok(page.noPickup.length >= 1 || name === board.resortName, name);
+      }
 
       const seededClient = createTestClient('seeded-demo-traveler-client');
       await signInWithCustomToken(
@@ -1288,20 +1314,26 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         'seededAt',
       ]);
       assert.equal((await getResortArrivals(client)).resortName, 'TRYP by Wyndham Dubai');
-      assert.doesNotMatch(granted.output, /Demo guests/);
 
-      // The demo resort comes with bookings, which start from today again on every run
-      writeFileSync(listPath, JSON.stringify([{ email, resort: DEMO_STAFF_RESORT }]));
-      const demoGuests = buildDemoGuestTrips(todayIso, 'now').map((t) => t.name);
-      const oldGuest = adminDb.doc('users/demo-guest-1/trips/908101');
+      // Every resort has demo guests, whose dates start from today again on every run
+      const demoGuests = buildDemoGuestTrips(todayIso, 'now')
+        .filter((t) => t.resortName === 'TRYP by Wyndham Dubai')
+        .map((t) => t.name);
+      assert.equal(demoGuests.length, 3);
+      const oldGuests = await adminDb
+        .collectionGroup('trips')
+        .where('name', 'in', demoGuests)
+        .get();
       for (let run = 0; run < 2; run += 1) {
         const seeded = runSeeder();
         assert.equal(seeded.status, 0, seeded.output);
-        assert.match(seeded.output, /Demo guests: 5 bookings/);
-        const { pickups, awaitingDetails } = await getResortArrivals(client);
-        const shown = new Set([...pickups, ...awaitingDetails].map((b) => b.name));
+        assert.match(seeded.output, /Demo guests: 20 bookings at 6 resorts/);
+        const { pickups, awaitingDetails, noPickup } = await getResortArrivals(client);
+        const shown = new Set([...pickups, ...awaitingDetails, ...noPickup].map((b) => b.name));
         assert.ok(demoGuests.every((name) => shown.has(name)));
-        await oldGuest.update({ departureDate: '2020-01-06' }); // Long gone, until the next run
+        for (const guest of oldGuests.docs) {
+          await guest.ref.update({ departureDate: '2020-01-06' }); // Long gone, until the next run
+        }
       }
 
       writeFileSync(listPath, JSON.stringify([{ email, resort: null }]));
@@ -1312,20 +1344,28 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
     });
   });
 
-  describe('7. getResortArrivals staff-only, single-resort view', () => {
+  describe('7. getResorts and getResortArrivals access', () => {
     const STAFF_EMAIL = 'staff@example.com';
-    const RESORT = 'Integration Test Resort';
+    const TESTER_EMAIL = 'resort.tester@example.com';
+    const [OTHER_RESORT, RESORT] = RESORTS;
 
     it('follows a booking from missing details to pickup, and shows only the staff member\'s resort', async () => {
       const [trip] = buildSeedTrips(todayIso);
-      const booking = { ...trip, resortName: RESORT, legID: 'resort-test-leg' };
+      const booking = {
+        ...trip,
+        resortName: RESORT.name,
+        legID: 'resort-test-leg',
+        confirmationNumber: 'RESORT-TEST',
+      };
       await adminDb.doc(`users/${OTHER_UID}/trips/${booking.legID}`).set(booking);
       await adminDb.doc(`users/${NO_TRIPS_UID}/trips/other-resort`).set({
         ...booking,
         legID: 'other-resort',
-        resortName: 'Another Resort',
+        resortName: OTHER_RESORT.name,
       });
-      await adminDb.doc(`resortStaff/${sha256Hex(STAFF_EMAIL)}`).set({ resortName: RESORT });
+      await adminDb
+        .doc(`resortStaff/${sha256Hex(STAFF_EMAIL)}`)
+        .set({ resortName: RESORT.name });
       const staff = createTestClient('staff-client');
       await signInWithGoogle(staff, STAFF_EMAIL);
 
@@ -1335,8 +1375,20 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         checkInDate: booking.arrivalDate,
         hasUnconfirmedDetails: false,
       };
-      const empty = { resortName: RESORT, arrivalAirport: booking.arrivalAirport };
-      assert.deepEqual(await getResortArrivals(staff), {
+      const empty = { resortName: RESORT.name, arrivalAirport: RESORT.arrivalAirport };
+      // Leaves out the demo guests, who stay at the same resort
+      const readArrivals = async (): Promise<ResortArrivals> => {
+        const all = await getResortArrivals(staff, RESORT.id);
+        const isTest = (b: { confirmationNumber: string }) =>
+          b.confirmationNumber === booking.confirmationNumber;
+        return {
+          ...all,
+          pickups: all.pickups.filter(isTest),
+          awaitingDetails: all.awaitingDetails.filter(isTest),
+          noPickup: all.noPickup.filter(isTest),
+        };
+      };
+      assert.deepEqual(await readArrivals(), {
         ...empty,
         pickups: [],
         awaitingDetails: [{ ...base, numInParty: booking.numInParty }],
@@ -1357,7 +1409,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       };
       const submitted = await submit({ legID: booking.legID, flightDetails: flight });
       assert.equal(submitted.data.outcome, 'submitted');
-      assert.deepEqual(await getResortArrivals(staff), {
+      assert.deepEqual(await readArrivals(), {
         ...empty,
         pickups: [{ ...base, flight }],
         awaitingDetails: [],
@@ -1370,16 +1422,21 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       );
       await declinePickup({ legID: booking.legID, pickupDeclined: true });
       const { confirmationNumber, name, checkInDate } = base;
-      assert.deepEqual(await getResortArrivals(staff), {
+      assert.deepEqual(await readArrivals(), {
         ...empty,
         pickups: [],
         awaitingDetails: [],
         noPickup: [{ confirmationNumber, name, checkInDate }],
       });
 
+      // Their own resort is also the one they get without asking for one. Others are refused
+      assert.deepEqual(await getResortNames(staff), [RESORT.name]);
+      assert.equal((await getResortArrivals(staff)).resortName, RESORT.name);
+      await expectPermissionDenied(() => getResortArrivals(staff, OTHER_RESORT.id));
+
       // Staff get the function's answer only, never the database behind it
       await expectPermissionDenied(() =>
-        getDocs(query(collectionGroup(staff.db, 'trips'), where('resortName', '==', RESORT)))
+        getDocs(query(collectionGroup(staff.db, 'trips'), where('resortName', '==', RESORT.name)))
       );
       await expectPermissionDenied(() =>
         getDoc(doc(staff.db, 'resortStaff', sha256Hex(STAFF_EMAIL)))
@@ -1389,23 +1446,54 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       );
     });
 
-    it('refuses visitors, guests, and staff who came in through a magic link', async () => {
-      await assert.rejects(
-        () => getResortArrivals(unauthClient),
-        (err: unknown) => (err as { code?: string }).code === 'functions/unauthenticated'
+    it('opens every resort to testers, but nothing that is not a resort', async () => {
+      await adminDb.doc(`reviewerClaims/${sha256Hex(TESTER_EMAIL)}`).set({ guestNumber: 90 });
+      const tester = createTestClient('resort-tester-client');
+      await signInWithGoogle(tester, TESTER_EMAIL);
+      assert.deepEqual(
+        await getResortNames(tester),
+        RESORTS.map(({ name }) => name)
       );
+      const pages = await Promise.all(RESORTS.map(({ id }) => getResortArrivals(tester, id)));
+      assert.deepEqual(
+        pages.map(({ resortName }) => resortName),
+        RESORTS.map(({ name }) => name)
+      );
+      for (const unknown of ['no-such-resort', '', RESORT.name, 5 as unknown as string]) {
+        await expectPermissionDenied(() => getResortArrivals(tester, unknown));
+      }
+    });
+
+    it('refuses visitors, guests, and staff who came in through a magic link', async () => {
+      for (const request of [getResortArrivals, getResortNames]) {
+        await assert.rejects(
+          () => request(unauthClient),
+          (err: unknown) => (err as { code?: string }).code === 'functions/unauthenticated'
+        );
+      }
 
       const guest = createTestClient('google-guest-client');
       await signInWithGoogle(guest, 'some.guest@example.com');
+      assert.deepEqual(await getResortNames(guest), []);
       await expectPermissionDenied(() => getResortArrivals(guest));
 
-      // Magic links sign in with a custom token, here for a real staff member
-      const { uid } = await adminAuth.getUserByEmail(STAFF_EMAIL);
-      const viaLink = createTestClient('staff-magic-link-client');
-      await signInWithCustomToken(viaLink.auth, await adminAuth.createCustomToken(uid));
-      const { claims } = await viaLink.auth.currentUser!.getIdTokenResult();
-      assert.equal(claims['email'], STAFF_EMAIL);
-      await expectPermissionDenied(() => getResortArrivals(viaLink));
+      const signInByLink = async (email: string): Promise<TestClient> => {
+        const { uid } = await adminAuth.getUserByEmail(email);
+        const client = createTestClient(`magic-link-client-${uid}`);
+        await signInWithCustomToken(client.auth, await adminAuth.createCustomToken(uid));
+        const { claims } = await client.auth.currentUser!.getIdTokenResult();
+        assert.equal(claims['email'], email);
+        return client;
+      };
+      const staff = await signInByLink(STAFF_EMAIL);
+      assert.deepEqual(await getResortNames(staff), []);
+      await expectPermissionDenied(() => getResortArrivals(staff));
+      await expectPermissionDenied(() => getResortArrivals(staff, RESORT.id));
+
+      // Testers keep every page, whichever way they came in
+      const tester = await signInByLink(TESTER_EMAIL);
+      assert.equal((await getResortNames(tester)).length, RESORTS.length);
+      assert.equal((await getResortArrivals(tester, RESORT.id)).resortName, RESORT.name);
     });
   });
 

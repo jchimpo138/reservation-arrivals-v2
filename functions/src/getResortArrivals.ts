@@ -5,11 +5,11 @@ import {
   type InternationalTripDoc,
   type ResortArrivals,
 } from '../../shared/flight-info.schema';
-import { hashEmail } from './emailHash';
+import { readAccessibleResorts } from './accessibleResorts';
 
 /** Picks out what the resort needs to plan pickups, leaving out account and submission data. */
 export function buildResortArrivals(
-  resortName: string,
+  resort: { readonly name: string; readonly arrivalAirport: string },
   trips: readonly InternationalTripDoc[],
   today: string,
 ): ResortArrivals {
@@ -17,8 +17,8 @@ export function buildResortArrivals(
     (trip) => trip.category === 'international' && trip.reservationStatus === 'Confirmed',
   );
   const arrivals: ResortArrivals = {
-    resortName,
-    arrivalAirport: active[0]?.arrivalAirport ?? null,
+    resortName: resort.name,
+    arrivalAirport: resort.arrivalAirport,
     pickups: [],
     awaitingDetails: [],
     noPickup: [],
@@ -57,34 +57,23 @@ export function buildResortArrivals(
 }
 
 export const getResortArrivals = onCall(async (request): Promise<ResortArrivals> => {
-  if (!request.auth) {
-    throw new HttpsError('unauthenticated', 'Sign-in required.');
+  const rawData = request.data as { resortId?: unknown; clientLocalDate?: unknown } | null;
+  const resorts = await readAccessibleResorts(request);
+  const resortId = rawData?.resortId ?? resorts[0]?.id;
+  const resort = resorts.find(({ id }) => id === resortId);
+  if (!resort) {
+    throw new HttpsError('permission-denied', 'This account has no access to this resort.');
   }
 
-  const { email, email_verified: emailVerified, firebase } = request.auth.token;
-  const db = getFirestore();
-
-  // Google sign-in only: a guest's magic link must never open other guests' arrivals, even if the
-  // link belongs to someone who also works at a resort.
-  let resortName: unknown;
-  if (firebase.sign_in_provider === 'google.com' && email && emailVerified === true) {
-    const staffSnap = await db.collection('resortStaff').doc(hashEmail(email)).get();
-    resortName = staffSnap.data()?.['resortName'];
-  }
-  if (typeof resortName !== 'string' || resortName === '') {
-    throw new HttpsError('permission-denied', 'This account has no resort access.');
-  }
-
-  const rawData = request.data as { clientLocalDate?: unknown } | null | undefined;
   const today = resolveClientLocalDate(rawData?.clientLocalDate);
-  const tripsSnap = await db
+  const tripsSnap = await getFirestore()
     .collectionGroup('trips')
-    .where('resortName', '==', resortName)
+    .where('resortName', '==', resort.name)
     .where('departureDate', '>=', today)
     .get();
 
   return buildResortArrivals(
-    resortName,
+    resort,
     tripsSnap.docs.map((doc) => doc.data() as InternationalTripDoc),
     today,
   );

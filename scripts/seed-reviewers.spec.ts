@@ -53,7 +53,7 @@ describe('seed-reviewers.ts input checks', () => {
     [
       'a staff entry with an unknown resort',
       '[{ "email": "a@secret-company.test", "resort": "Vila Del Palmar Cabo" }]',
-      /Entry 1 .*needs a "resort": Villa Del Palmar Cabo, /,
+      /Entry 1 .*needs a "resort": .*Villa Del Palmar Cabo, /,
     ],
   ];
   for (const [label, content, message] of cases) {

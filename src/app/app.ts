@@ -2,6 +2,7 @@ import { Component, effect, ElementRef, inject, signal, viewChild } from '@angul
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { APP_TITLE } from '../../shared/flight-info.schema';
 import { AuthService } from './core/auth-service';
+import { MainNav } from './main-nav';
 
 function isPublicRoute(url: string): boolean {
   const path = url.split('?')[0].split('#')[0];
@@ -9,7 +10,7 @@ function isPublicRoute(url: string): boolean {
 }
 
 @Component({
-  imports: [RouterOutlet, RouterLink],
+  imports: [MainNav, RouterOutlet, RouterLink],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
@@ -43,13 +44,13 @@ export class App {
         }
       }
     });
-  }
 
-  /** Following a link removes it from the page, so keyboard focus moves on to the new page. */
-  protected focusNewPage(): void {
-    if (this.router.lastSuccessfulNavigation()) {
-      this.main().nativeElement.focus();
-    }
+    // Following a link removes it from the page, so keyboard focus moves on to the new page
+    effect(() => {
+      if (this.router.lastSuccessfulNavigation()?.previousNavigation) {
+        this.main().nativeElement.focus();
+      }
+    });
   }
 
   protected async signOut(): Promise<void> {

@@ -1,11 +1,13 @@
 /**
  * Authorizes reviewers by writing only the SHA-256 hash of each email to `reviewerClaims`.
- * Their trips are created by `ensureReviewerTrips` when they first sign in. Safe to run again:
- * for reviewers who have already signed in, it rolls their trip dates forward.
+ * Their trips are created by `ensureReviewerTrips` when they first sign in, and they can open every
+ * resort's arrivals page. Safe to run again: for reviewers who have already signed in, it rolls their
+ * trip dates forward.
  *
  * An entry such as { "email": "...", "resort": "Villa Del Palmar Cabo" } is a resort's staff member
- * instead: they can see that resort's arrivals. A `null` resort takes their access away. Staff of
- * `DEMO_STAFF_RESORT` also get demo bookings to look at, dated from today each time this runs.
+ * instead: they can see that resort's arrivals only. A `null` resort takes their access away.
+ *
+ * Also adds made-up guests to every resort, dated from today each time this runs.
  *
  *   npm run seed:prod -- --project <project-id>
  *   npm run seed:prod -- --project <project-id> --reset   Discard claimed reviewers' submissions
@@ -24,12 +26,9 @@ import {
   PENDING_LOCK_STALE_MS,
   type InternationalTripDoc,
 } from '../shared/flight-info.schema';
-import {
-  buildDemoGuestTrips,
-  buildSeedTrips,
-  buildTripDateRefresh,
-  DEMO_STAFF_RESORT,
-} from '../shared/trip-fixtures';
+import { buildDemoGuestTrips } from '../shared/demo-guests';
+import { RESORTS } from '../shared/resorts';
+import { buildSeedTrips, buildTripDateRefresh } from '../shared/trip-fixtures';
 import { resolveProjectId } from './resolve-project-id.mjs';
 
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -222,7 +221,7 @@ async function main(): Promise<void> {
   const { reviewers, staff } = loadAccessList(
     resolve(rootDir, values.file ?? DEFAULT_LIST),
     Boolean(emulatorHost),
-    new Set(buildSeedTrips(formatLocalIsoDate(now)).map((trip) => trip.resortName)),
+    new Set(RESORTS.map(({ name }) => name)),
   );
 
   console.log(
@@ -272,10 +271,8 @@ async function main(): Promise<void> {
         `  Staff ${index + 1}: ${resort ? `can see arrivals at ${resort}` : 'access removed'}`,
       );
     }
-    if (staff.some(({ resort }) => resort === DEMO_STAFF_RESORT)) {
-      const count = await seedDemoGuests(db, now);
-      console.log(`  Demo guests: ${count} bookings at ${DEMO_STAFF_RESORT}, dated from today`);
-    }
+    const count = await seedDemoGuests(db, now);
+    console.log(`  Demo guests: ${count} bookings at ${RESORTS.length} resorts, dated from today`);
   } finally {
     await adminApp.deleteApp(app);
   }

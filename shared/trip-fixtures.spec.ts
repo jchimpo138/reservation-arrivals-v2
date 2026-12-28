@@ -1,12 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { buildDemoGuestTrips } from './demo-guests';
 import { getRoomCapacity } from './flight-info.schema';
-import {
-  buildDemoGuestTrips,
-  buildSeedTrips,
-  buildTripDateRefresh,
-  DEMO_STAFF_RESORT,
-} from './trip-fixtures';
+import { RESORTS } from './resorts';
+import { buildSeedTrips, buildTripDateRefresh } from './trip-fixtures';
 
 describe('demo trips', () => {
   const trips = [
@@ -14,10 +11,31 @@ describe('demo trips', () => {
     ...buildDemoGuestTrips('2027-01-01', '2027-01-01T00:00:00.000Z'),
   ];
 
-  it('puts a name on every trip, each a different one at the staff resort', () => {
+  it('puts a name on every trip, each a different one at the same resort', () => {
     assert.ok(trips.every((t) => /^\p{L}+( \p{L}+)+$/u.test(t.name)));
-    const atResort = trips.filter((t) => t.resortName === DEMO_STAFF_RESORT);
-    assert.equal(new Set(atResort.map((t) => t.name)).size, atResort.length);
+    for (const { name } of RESORTS) {
+      const atResort = trips.filter((t) => t.resortName === name);
+      assert.equal(new Set(atResort.map((t) => t.name)).size, atResort.length, name);
+    }
+  });
+
+  it('gives every resort its own address and a trip to try out', () => {
+    assert.ok(RESORTS.every(({ id }) => /^[a-z]+(-[a-z]+)*$/.test(id)));
+    assert.equal(new Set(RESORTS.map(({ id }) => id)).size, RESORTS.length);
+    const names = RESORTS.map(({ name }) => name);
+    assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b)));
+    const booked = new Set(buildSeedTrips('2027-01-01').map((t) => t.resortName));
+    assert.deepEqual([...booked].sort(), [...names].sort());
+  });
+
+  it('has demo guests of every kind to show at each resort', () => {
+    const guests = buildDemoGuestTrips('2027-01-01', 'now');
+    for (const { name } of RESORTS) {
+      const atResort = guests.filter((t) => t.resortName === name);
+      assert.ok(atResort.some((t) => t.flightDetails), name);
+      assert.ok(atResort.some((t) => !t.flightDetails && !t.pickupDeclined), name);
+      assert.ok(name === 'Villa Del Palmar Cabo' || atResort.some((t) => t.pickupDeclined), name);
+    }
   });
 
   it('gives every reviewer the same trips under their own name and booking numbers', () => {

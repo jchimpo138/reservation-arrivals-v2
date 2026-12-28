@@ -60,6 +60,7 @@ describe('ResortArrivalsPage', () => {
       ],
     });
     const fixture = TestBed.createComponent(ResortArrivalsPage);
+    fixture.componentRef.setInput('resortId', 'test-resort');
     const el = fixture.nativeElement as HTMLElement;
     const text = () => el.textContent!.replace(/\s+/g, ' ');
     const click = async (label: string) => {
@@ -90,7 +91,8 @@ describe('ResortArrivalsPage', () => {
     );
     await fixture.whenStable();
 
-    expect(load).toHaveBeenCalledWith(today);
+    expect(load).toHaveBeenCalledWith('test-resort', today);
+    expect(document.title).toMatch(/^Test Resort \| /);
     const days = [...el.querySelectorAll('h4')].map((h) =>
       h.textContent!.replace(/\s+/g, ' ').trim(),
     );
@@ -167,6 +169,20 @@ describe('ResortArrivalsPage', () => {
     await fixture.whenStable();
     await click('Refresh');
     expect(text()).toContain('No resort access');
+    expect(text()).not.toContain('C-1');
+  });
+
+  it('drops the list when moving to another resort, even if that one fails to load', async () => {
+    const { fixture, load, text } = setup(ready({ pickups: [pickup('C-1', 0, 2)] }), {
+      kind: 'error',
+    });
+    await fixture.whenStable();
+    expect(text()).toContain('C-1');
+
+    fixture.componentRef.setInput('resortId', 'other-resort');
+    await fixture.whenStable();
+    expect(load).toHaveBeenLastCalledWith('other-resort', today);
+    expect(text()).toContain('Unable to load arrivals');
     expect(text()).not.toContain('C-1');
   });
 

@@ -26,13 +26,14 @@ Choose **Sign in with Google** and pick a demo account from the emulator's list:
 
 | Account | What it shows |
 | --- | --- |
-| `traveler@example.com` | Six trips: five that need flight details and one already confirmed |
-| `reviewer@example.com` | A first sign-in, which creates the same six trips under another name |
+| `traveler@example.com` | Six trips: five that need flight details and one already confirmed. The **Resort Arrivals** menu opens every resort's page |
+| `reviewer@example.com` | A first sign-in, which creates the same six trips under another name. Has the menu too |
 | `notrips@example.com` | The "no upcoming trips" page |
-| `resort@example.com` | Staff of Villa Del Palmar Cabo. Signing in opens its arrivals |
+| `resort@example.com` | Staff of Villa Del Palmar Cabo. Signing in opens its arrivals, and no other resort's |
 
-To follow one booking through, submit the traveler's Villa Del Palmar Cabo flight, then sign in as the
-resort: the booking has moved from "Waiting for Flight Details" to "Upcoming Pickups".
+To follow one booking through, submit the traveler's Villa Del Palmar Cabo flight, then choose that
+resort from the menu: the booking has moved from "Waiting for Flight Details" to "Upcoming Pickups".
+Every resort also has made-up guests.
 
 Demo data is created fresh on every start, with dates relative to today.
 
@@ -80,7 +81,8 @@ flowchart LR
 | `setPickupDeclined` | Records that a guest doesn't need a pickup, or changed their mind |
 | `createMagicLink`, `redeemMagicLink` | Create and open sign-in links that work until 3 days after check-in |
 | `ensureReviewerTrips` | Creates demo trips the first time an authorized reviewer signs in |
-| `getResortArrivals` | Returns one resort's upcoming pickups, the guests still missing flight details and those who need no pickup, to its staff |
+| `getResorts` | Lists the resorts whose arrivals the signed-in account may open |
+| `getResortArrivals` | Returns one of those resorts' upcoming pickups, the guests still missing flight details and those who need no pickup |
 
 `shared/` holds the validation rules and trip data used by both the browser and the functions.
 
@@ -99,7 +101,9 @@ flowchart LR
   reservation service has no field for this, so the choice is saved only in Firestore.
 - **Resort staff see only what a pickup needs.** They get the guest's name, flight, guest count, notes,
   check-in date and confirmation number for their own resort, through a function instead of database
-  access. It accepts only Google sign-in, so a guest's magic link can't open it.
+  access. Staff need Google sign-in for it, so a guest's magic link can't open it.
+- **Reviewers can open every resort's page,** because this is a demo. They keep that menu when they open
+  one of their own magic links, where a real guest would only see their trips.
 - **Links and the emails of reviewers and staff are stored only as SHA-256 hashes.**
 - **A magic link goes straight to its trip,** and only asks first if another account is signed in.
 - **It can be opened again until 3 days after check-in,** so a guest who closes the page or has a delayed
@@ -201,23 +205,24 @@ npm run seed:prod -- --project <project-id>
 ```
 
 This stores only a hash of each email. A reviewer's trips are created when they first sign in; anyone
-not on the list sees the "no upcoming trips" page.
+not on the list sees the "no upcoming trips" page. Reviewers can also open every resort's arrivals.
 
-To give someone the resort page, add an entry like this to the same list. Use `null` as the resort to take
-the access away again.
+To give someone only one resort's page, as its staff would have, add an entry like this to the same list.
+Use `null` as the resort to take the access away again.
 
 ```json
 { "email": "front.desk@example.com", "resort": "Villa Del Palmar Cabo" }
 ```
 
 Signing in takes staff straight to that page. Staff who also have trips of their own see those first, and
-open `/resort` themselves.
+open `/resorts` themselves.
 
-Staff see every account's bookings at their resort, notes included. Every reviewer gets the same six
-trips, but under a made-up name and with reservation, leg and confirmation numbers of their own.
+A resort's page shows every account's bookings there, notes included, so what one reviewer enters is
+visible to the others. The page says so. Every reviewer gets the same six trips, but under a made-up name
+and with reservation, leg and confirmation numbers of their own.
 
-Giving someone access to Villa Del Palmar Cabo also adds five demo bookings there, so the page isn't
-empty. They arrive over the next three days. Run the script again to start them from today.
+The script also adds 20 made-up guests, so that no resort's page is empty. They arrive over the next ten
+days. Run it again to start them from today.
 
 Run it again at any time to add people, too. It also moves the trips of reviewers who have already signed
 in to new dates, keeping what they submitted. To put those trips back to their original state, add

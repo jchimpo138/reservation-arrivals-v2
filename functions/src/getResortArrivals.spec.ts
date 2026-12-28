@@ -6,6 +6,7 @@ import { buildResortArrivals } from './getResortArrivals';
 
 describe('buildResortArrivals', () => {
   const today = '2027-01-10';
+  const resort = { name: 'Quiet Resort', arrivalAirport: 'Test Airport (TST)' };
   const [awaiting, , confirmed] = buildSeedTrips('2027-01-01');
 
   function landing(
@@ -23,7 +24,7 @@ describe('buildResortArrivals', () => {
 
   it('lists pickups by landing time and missing details by check-in, from today on', () => {
     const { pickups, awaitingDetails } = buildResortArrivals(
-      'Any',
+      resort,
       [
         landing('tomorrow', '2027-01-11', '00:05'),
         landing('today-late', today, '21:40'),
@@ -48,7 +49,7 @@ describe('buildResortArrivals', () => {
 
   it('passes on the name, with or without a flight', () => {
     const { pickups, awaitingDetails } = buildResortArrivals(
-      'Any',
+      resort,
       [
         { ...landing('landing', today, '10:00'), name: 'Ana Test' },
         { ...dueOn('due', today), name: 'Ben Test' },
@@ -63,7 +64,7 @@ describe('buildResortArrivals', () => {
     const trip = landing('changed', today, '10:00');
     const draft = { ...trip.flightDetails!, arrivalTime: '18:00' };
     const { pickups } = buildResortArrivals(
-      'Any',
+      resort,
       [{ ...trip, lastAttemptedFlightDetails: draft }],
       today,
     );
@@ -73,7 +74,7 @@ describe('buildResortArrivals', () => {
 
   it('lists guests who need no pickup apart from the others, by check-in, from today on', () => {
     const { pickups, awaitingDetails, noPickup } = buildResortArrivals(
-      'Any',
+      resort,
       [
         dueOn('later', '2027-01-14'),
         { ...landing('delayed', today, '10:00'), arrivalDate: '2027-01-09' },
@@ -90,9 +91,9 @@ describe('buildResortArrivals', () => {
   });
 
   it('works for a resort with no upcoming bookings', () => {
-    assert.deepEqual(buildResortArrivals('Quiet Resort', [], today), {
+    assert.deepEqual(buildResortArrivals(resort, [], today), {
       resortName: 'Quiet Resort',
-      arrivalAirport: null,
+      arrivalAirport: 'Test Airport (TST)',
       pickups: [],
       awaitingDetails: [],
       noPickup: [],

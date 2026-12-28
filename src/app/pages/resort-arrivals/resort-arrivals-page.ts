@@ -1,7 +1,18 @@
-import { Component, computed, DestroyRef, inject, linkedSignal, resource } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  resource,
+} from '@angular/core';
+import { Title } from '@angular/platform-browser';
 import { formatLocalIsoDate, type ResortArrivals } from '../../../../shared/flight-info.schema';
 import { AuthService } from '../../core/auth-service';
 import { LocalTimePipe } from '../../core/local-time-pipe';
+import { pageTitle } from '../../core/page-title';
 import { ResortArrivalsService } from '../../core/resort-arrivals-service';
 import { ArrivalsBoard } from './arrivals-board';
 
@@ -17,8 +28,12 @@ interface ArrivalsList {
 
 type Reply = ArrivalsList | { readonly kind: 'denied' | 'error' };
 
+interface ListRequest {
+  readonly resortId: string | undefined;
+}
+
 interface ListSource {
-  readonly uid: string | undefined;
+  readonly request: ListRequest | undefined;
   readonly reply: Reply | undefined;
 }
 
@@ -33,21 +48,26 @@ export class ResortArrivalsPage {
   private readonly service = inject(ResortArrivalsService);
   private readonly authService = inject(AuthService);
 
-  private readonly uid = computed(() => this.authService.user()?.uid);
-  /** The newest reply. A change of account drops it, along with any request still under way. */
+  /** From the page's address. Left out on the page that opens the account's own resort. */
+  readonly resortId = input<string>();
+
+  private readonly request = computed<ListRequest | undefined>(() =>
+    this.authService.user() ? { resortId: this.resortId() } : undefined,
+  );
+  /** The newest reply. A change of account or resort drops it, and any request under way. */
   private readonly reply = resource({
-    params: () => this.uid(),
-    loader: () => this.load(),
+    params: () => this.request(),
+    loader: ({ params }) => this.load(params),
   });
 
-  /** Outlives a failed refresh, but not a change of account or losing access. */
+  /** Outlives a failed refresh, but not a change of account or resort, or losing access. */
   protected readonly list = linkedSignal<ListSource, ArrivalsList | null>({
-    source: () => ({ uid: this.uid(), reply: this.reply.value() }),
-    computation: ({ uid, reply }, previous) => {
+    source: () => ({ request: this.request(), reply: this.reply.value() }),
+    computation: ({ request, reply }, previous) => {
       if (reply?.kind === 'ready') {
         return reply;
       }
-      const isFailedRefresh = reply?.kind === 'error' && previous?.source.uid === uid;
+      const isFailedRefresh = reply?.kind === 'error' && previous?.source.request === request;
       return (isFailedRefresh && previous?.value) || null;
     },
   });
@@ -65,6 +85,14 @@ export class ResortArrivalsPage {
   constructor() {
     const timer = setInterval(() => this.refreshIfVisible(), REFRESH_INTERVAL_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
+
+    const title = inject(Title);
+    effect(() => {
+      const list = this.list();
+      if (list) {
+        title.setTitle(pageTitle(list.arrivals.resortName));
+      }
+    });
   }
 
   protected refresh(): void {
@@ -77,9 +105,9 @@ export class ResortArrivalsPage {
     }
   }
 
-  private async load(): Promise<Reply> {
+  private async load({ resortId }: ListRequest): Promise<Reply> {
     const today = formatLocalIsoDate();
-    const result = await this.service.load(today);
+    const result = await this.service.load(resortId, today);
     return result.kind === 'ready'
       ? { ...result, today, updatedAt: new Date().toTimeString().slice(0, 5) }
       : { kind: result.kind };

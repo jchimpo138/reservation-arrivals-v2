@@ -146,7 +146,19 @@ export interface EnsureReviewerTripsResponse {
   provisioned: boolean;
 }
 
+/** The resorts whose arrivals the caller may see. Empty for most guests. */
+export interface GetResortsResponse {
+  resorts: ResortLink[];
+}
+
+export interface ResortLink {
+  id: string;
+  name: string;
+}
+
 export interface GetResortArrivalsRequest {
+  /** Left out for the caller's first resort. Resort staff only have one. */
+  resortId?: string;
   clientLocalDate?: string;
 }
 
@@ -168,7 +180,7 @@ export interface ResortPickup extends PickupBooking {
 /** What a resort's staff see. Contains no account IDs, trip IDs or submission errors. */
 export interface ResortArrivals {
   resortName: string;
-  arrivalAirport: string | null;
+  arrivalAirport: string;
   pickups: ResortPickup[];
   awaitingDetails: Array<PickupBooking & { numInParty: number }>;
   /** Guests who are making their own way to the resort. */

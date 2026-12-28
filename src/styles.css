@@ -84,6 +84,27 @@ button[aria-disabled='true'] {
   background: #f3f4f6;
 }
 
+.nav-item {
+  display: inline-block;
+  padding: 0.55rem 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: #111827;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+:where(a, button).nav-item:hover {
+  border-bottom-color: #9ca3af;
+}
+
+.nav-item.current,
+.current > .nav-item {
+  border-bottom-color: #1d4ed8;
+  color: #1d4ed8;
+}
+
 .badge {
   display: inline-block;
   padding: 0.2rem 0.55rem;

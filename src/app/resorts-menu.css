@@ -1,0 +1,52 @@
+:host {
+  display: block;
+  position: relative;
+}
+
+ul:not([hidden]) {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  width: 26rem;
+  margin: 0;
+  padding: 0.35rem 0;
+  list-style: none;
+  background: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  box-shadow: 0 8px 20px rgb(17 24 39 / 15%);
+}
+
+a {
+  display: block;
+  padding: 0.6rem 1rem;
+  border-left: 4px solid transparent;
+  color: #111827;
+  text-decoration: none;
+}
+
+a:hover {
+  background: #f3f4f6;
+}
+
+a:focus-visible {
+  outline-offset: -3px;
+}
+
+a.current {
+  border-left-color: #1d4ed8;
+  font-weight: 600;
+}
+
+/* The list then takes the full width of the menu, instead of starting at the button */
+@media (max-width: 48rem) {
+  :host {
+    position: static;
+  }
+
+  ul:not([hidden]) {
+    left: 1rem;
+    right: 1rem;
+    width: auto;
+  }
+}

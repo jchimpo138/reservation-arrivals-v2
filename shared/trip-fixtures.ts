@@ -5,6 +5,7 @@ import {
   type FlightInfoPayload,
   type InternationalTripDoc,
 } from './flight-info.schema';
+import { RESORTS, type ResortId } from './resorts';
 
 /** The state of a trip whose guest has not sent any flight details yet. */
 const NOT_SUBMITTED = {
@@ -57,6 +58,19 @@ function demoName(guestNumber: number): string {
   return `${first} ${LAST_NAMES[guestNumber % LAST_NAMES.length]}`;
 }
 
+/** The resort's details, as they appear on a trip. */
+function atResort(
+  id: ResortId
+): Pick<
+  InternationalTripDoc,
+  'destination' | 'developer' | 'resortName' | 'resortAddress' | 'arrivalAirport'
+> {
+  const { name, address, destination, developer, arrivalAirport } = RESORTS.find(
+    (resort) => resort.id === id
+  )!;
+  return { destination, developer, resortName: name, resortAddress: address, arrivalAirport };
+}
+
 /** Moves a guest's booking numbers along, so that each belongs to one guest only, as in a real CRM. */
 function demoBookingNumbers(
   trip: InternationalTripDoc,
@@ -107,12 +121,7 @@ export function buildSeedTrips(
       category: 'international',
       reservationStatus: 'Confirmed',
       salesOffice: 'WEST',
-      destination: 'Cabo San Lucas, MX',
-      developer: 'Villa Group',
-      resortName: 'Villa Del Palmar Cabo',
-      resortAddress:
-        'Camino Viejo a San Jose Km .6, Tourist Corridor, El Medano, Cabo San Lucas, B.C.S., Mexico 23450',
-      arrivalAirport: 'Los Cabos International Airport (SJD)',
+      ...atResort('villa-del-palmar-cabo'),
       roomType: 'Standard - Sleeps (4)',
       ...stay(7, 4),
       numInParty: 3,
@@ -128,11 +137,7 @@ export function buildSeedTrips(
       category: 'international',
       reservationStatus: 'Confirmed',
       salesOffice: 'EAST',
-      destination: 'Punta Cana, DR',
-      developer: 'Sirenis Hotels & Resorts',
-      resortName: 'Grand Sirenis Punta Cana Resort',
-      resortAddress: 'Carretera Uvero Alto, Punta Cana, La Altagracia, Dominican Republic 23000',
-      arrivalAirport: 'Punta Cana International Airport (PUJ)',
+      ...atResort('grand-sirenis-punta-cana'),
       roomType: 'Deluxe Junior Suite - Sleeps (4)',
       ...stay(21, 5),
       numInParty: 2,
@@ -148,11 +153,7 @@ export function buildSeedTrips(
       reservationStatus: 'Confirmed',
       salesOffice: 'WEST',
       arrivalConfirmed: true,
-      destination: 'Cancún, MX',
-      developer: 'Wyndham',
-      resortName: 'Wyndham Grand Cancun',
-      resortAddress: 'Blvd. Kukulcan Km 16.5, Zona Hotelera, Cancún, Q.R., Mexico 77500',
-      arrivalAirport: 'Cancún International Airport (CUN)',
+      ...atResort('wyndham-grand-cancun'),
       roomType: 'Standard - Sleeps (2a/2c)',
       ...cancunStay,
       numInParty: 4,
@@ -187,11 +188,7 @@ export function buildSeedTrips(
       category: 'international',
       reservationStatus: 'Confirmed',
       salesOffice: 'EAST',
-      destination: 'Mijas, Spain',
-      developer: 'Club La Costa',
-      resortName: 'Ramada Hotel & Suites by Wyndham Costa del Sol',
-      resortAddress: 'Carretera de Cádiz, Km 206, Mijas Costa, Málaga, Spain 29649',
-      arrivalAirport: 'Málaga-Costa del Sol Airport (AGP)',
+      ...atResort('ramada-costa-del-sol'),
       roomType: 'Two Bedroom Suite - Sleeps (6)',
       ...stay(49, 7),
       numInParty: 5,
@@ -207,11 +204,7 @@ export function buildSeedTrips(
       category: 'international',
       reservationStatus: 'Confirmed',
       salesOffice: 'EAST',
-      destination: 'Dubai, UAE',
-      developer: 'The First Group',
-      resortName: 'TRYP by Wyndham Dubai',
-      resortAddress: 'Al Saef 1 Street, Barsha Heights, Dubai, United Arab Emirates',
-      arrivalAirport: 'Dubai International Airport (DXB)',
+      ...atResort('tryp-dubai'),
       roomType: 'Deluxe Room - Sleeps (2a/1c)',
       ...stay(63, 4),
       numInParty: 3,
@@ -227,11 +220,7 @@ export function buildSeedTrips(
       category: 'international',
       reservationStatus: 'Confirmed',
       salesOffice: 'WEST',
-      destination: 'Bali, Indonesia',
-      developer: 'Anantara Vacation Club',
-      resortName: 'Anantara Vacation Club at Avani Seminyak Bali',
-      resortAddress: 'Jl. Drupadi No. 28, Seminyak, Kuta, Bali, Indonesia 80361',
-      arrivalAirport: 'Ngurah Rai International Airport (DPS)',
+      ...atResort('anantara-seminyak-bali'),
       roomType: 'Studio Suite - Sleeps (2)',
       ...stay(77, 6),
       numInParty: 2,
@@ -240,121 +229,6 @@ export function buildSeedTrips(
     },
   ];
   return trips.map((trip) => ({ ...trip, ...demoBookingNumbers(trip, guestNumber) }));
-}
-
-/** The resort with other demo guests, for trying out the staff page. */
-export const DEMO_STAFF_RESORT = 'Villa Del Palmar Cabo';
-
-/** Other guests' made-up bookings at `DEMO_STAFF_RESORT`, arriving over the next three days. */
-export function buildDemoGuestTrips(
-  baseIsoDate: string,
-  seededAtIso: string
-): InternationalTripDoc[] {
-  const resortTrip = buildSeedTrips(baseIsoDate).find((t) => t.resortName === DEMO_STAFF_RESORT)!;
-
-  const guest = (
-    daysUntilCheckIn: number,
-    booking: Pick<
-      InternationalTripDoc,
-      'resID' | 'legID' | 'confirmationNumber' | 'name' | 'numOfAdults' | 'numOfChildren'
-    >,
-    flight?: Pick<FlightInfoPayload, 'airline' | 'flightNumber' | 'arrivalTime' | 'comments'>
-  ): InternationalTripDoc => {
-    const arrivalDate = addDaysToIsoDate(baseIsoDate, daysUntilCheckIn);
-    const numInParty = booking.numOfAdults + booking.numOfChildren;
-    return {
-      ...resortTrip,
-      ...booking,
-      numInParty,
-      arrivalDate,
-      departureDate: addDaysToIsoDate(arrivalDate, 5),
-      numOfNights: 5,
-      ...(flight && {
-        arrivalConfirmed: true,
-        flightDetails: { ...flight, arrivalDate, numOfGuests: numInParty },
-        submissionStatus: 'submitted',
-        lastSubmissionId: 'seed-initial',
-        submittedAt: seededAtIso,
-        updatedAt: seededAtIso,
-        lastMode: 'dry_run',
-      }),
-    };
-  };
-
-  const changingFlight = guest(
-    1,
-    {
-      resID: 670388,
-      legID: '908103',
-      confirmationNumber: 'INTL-951-2786',
-      name: 'Marcus Bellweather',
-      numOfAdults: 2,
-      numOfChildren: 0,
-    },
-    {
-      airline: 'Delta Air Lines',
-      flightNumber: 'DL1845',
-      arrivalTime: '11:05',
-      comments: 'Wheelchair assistance needed.',
-    }
-  );
-
-  return [
-    guest(
-      0,
-      {
-        resID: 670114,
-        legID: '908101',
-        confirmationNumber: 'INTL-871-1204',
-        name: 'Priya Ramanathan',
-        numOfAdults: 2,
-        numOfChildren: 0,
-      },
-      { airline: 'Alaska Airlines', flightNumber: 'AS1368', arrivalTime: '15:20' }
-    ),
-    guest(
-      0,
-      {
-        resID: 670251,
-        legID: '908102',
-        confirmationNumber: 'INTL-908-5530',
-        name: 'Ana Sofía Castellanos',
-        numOfAdults: 2,
-        numOfChildren: 2,
-      },
-      {
-        airline: 'United Airlines',
-        flightNumber: 'UA1079',
-        arrivalTime: '17:45',
-        comments: 'Child car seat needed.',
-      }
-    ),
-    {
-      ...changingFlight,
-      lastAttemptedFlightDetails: { ...changingFlight.flightDetails!, arrivalTime: '16:40' },
-      lastError: 'Upstream rejected submission',
-    },
-    guest(
-      3,
-      {
-        resID: 670419,
-        legID: '908104',
-        confirmationNumber: 'INTL-318-6647',
-        name: 'Owen Lindqvist',
-        numOfAdults: 3,
-        numOfChildren: 0,
-      },
-      { airline: 'American Airlines', flightNumber: 'AA2477', arrivalTime: '13:10' }
-    ),
-    guest(2, {
-      resID: 670562,
-      legID: '908105',
-      confirmationNumber: 'INTL-427-9015',
-      name: 'Naomi Adeyemi',
-      numOfAdults: 2,
-      numOfChildren: 0,
-    }),
-  ];
 }
 
 /**

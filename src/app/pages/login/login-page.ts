@@ -17,8 +17,8 @@ export class LoginPage {
     filter((status) => status !== 'idle' && status !== 'loading'),
   );
 
-  protected readonly forResort =
-    inject(ActivatedRoute).snapshot.queryParamMap.get('for') === 'resort';
+  private readonly queryParams = inject(ActivatedRoute).snapshot.queryParamMap;
+  protected readonly forResort = this.queryParams.get('for') === 'resort';
   protected readonly signingIn = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
@@ -31,7 +31,9 @@ export class LoginPage {
 
     try {
       await this.authService.signInWithGoogle();
-      await this.router.navigate([this.forResort ? '/resort' : await this.findStartPage()]);
+      await this.router.navigate(
+        this.forResort ? this.findResortPage() : [await this.findStartPage()],
+      );
     } catch (error: unknown) {
       const code = (error as { code?: string })?.code ?? '';
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
@@ -44,6 +46,11 @@ export class LoginPage {
     } finally {
       this.signingIn.set(false);
     }
+  }
+
+  private findResortPage(): string[] {
+    const resortId = this.queryParams.get('resortId');
+    return resortId ? ['/resorts', resortId] : ['/resorts'];
   }
 
   /** Accounts without trips skip the trips page, so resort staff go straight to their arrivals. */

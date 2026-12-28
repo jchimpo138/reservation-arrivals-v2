@@ -8,8 +8,8 @@
     <section class="card" aria-labelledby="denied-heading">
       <h2 id="denied-heading">No resort access</h2>
       <p>
-        This page is for resort staff, and this account isn't set up for a resort. If you have a
-        work account, sign out and sign in with that one.
+        This page is for the resort's staff, and this account doesn't have access to it. If you have
+        a work account, sign out and sign in with that one.
       </p>
     </section>
   }
@@ -27,12 +27,7 @@
       <div class="page-header">
         <div>
           <h2>{{ data.arrivals.resortName }}</h2>
-          <p class="sub">
-            Upcoming arrivals
-            @if (data.arrivals.arrivalAirport) {
-              · {{ data.arrivals.arrivalAirport }}
-            }
-          </p>
+          <p class="sub">Upcoming arrivals · {{ data.arrivals.arrivalAirport }}</p>
         </div>
         <div class="refresh">
           <span class="sub">Updated {{ data.updatedAt | localTime }}</span>
@@ -41,6 +36,11 @@
           </button>
         </div>
       </div>
+
+      <p class="banner banner-info">
+        This is a demo. Every tester can open this page and see the flights and comments that other
+        testers enter, so please don't enter real personal details.
+      </p>
 
       @if (refreshFailed()) {
         <div class="banner banner-warning" role="status">

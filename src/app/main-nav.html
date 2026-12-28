@@ -1,0 +1,17 @@
+@if (resorts().length > 1) {
+  <nav aria-label="Main">
+    <ul>
+      <li>
+        <a
+          class="nav-item"
+          routerLink="/trips"
+          routerLinkActive="current"
+          [ariaCurrentWhenActive]="true"
+          >My Flights</a
+        >
+      </li>
+      <li><app-resorts-menu [resorts]="resorts()" /></li>
+      <li class="nav-item">Admin <span class="soon">(soon)</span></li>
+    </ul>
+  </nav>
+}

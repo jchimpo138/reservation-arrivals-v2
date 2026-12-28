@@ -1,0 +1,25 @@
+<div routerLinkActive="current">
+  <button
+    #button
+    type="button"
+    class="nav-item"
+    aria-controls="resorts-list"
+    [attr.aria-expanded]="open()"
+    (click)="toggle()"
+  >
+    Resort Arrivals <span aria-hidden="true">{{ open() ? '▴' : '▾' }}</span>
+  </button>
+  <ul id="resorts-list" [hidden]="!open()">
+    @for (resort of resorts(); track resort.id) {
+      <li>
+        <a
+          [routerLink]="['/resorts', resort.id]"
+          routerLinkActive="current"
+          ariaCurrentWhenActive="page"
+          (click)="closeAndFocusButton()"
+          >{{ resort.name }}</a
+        >
+      </li>
+    }
+  </ul>
+</div>

@@ -69,17 +69,21 @@ describe('LoginPage', () => {
     }
   });
 
-  it('speaks to resort staff and returns them to the resort page', async () => {
-    const { fixture, navigateSpy } = setup(() => Promise.resolve({ uid: 'u-1' }), {
-      for: 'resort',
-    });
-    await fixture.whenStable();
-    const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('h2')?.textContent).toContain("your resort's arrivals");
+  it('speaks to resort staff and returns them to the resort page they asked for', async () => {
+    for (const [queryParams, page] of [
+      [{ for: 'resort' }, ['/resorts']],
+      [{ for: 'resort', resortId: 'beach' }, ['/resorts', 'beach']],
+    ] as const) {
+      const { fixture, navigateSpy } = setup(() => Promise.resolve({ uid: 'u-1' }), queryParams);
+      await fixture.whenStable();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('h2')?.textContent).toContain("your resort's arrivals");
 
-    (el.querySelector('button') as HTMLButtonElement).click();
-    await fixture.whenStable();
-    expect(navigateSpy).toHaveBeenCalledWith(['/resort']);
+      (el.querySelector('button') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      expect(navigateSpy).toHaveBeenCalledWith(page);
+      TestBed.resetTestingModule();
+    }
   });
 
   it('displays cancellation message when Google popup is closed by user', async () => {

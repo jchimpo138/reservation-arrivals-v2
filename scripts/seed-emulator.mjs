@@ -16,15 +16,14 @@ const { formatLocalIsoDate } = await tsImport(
   '../shared/flight-info.schema.ts',
   import.meta.url
 );
-const { buildDemoGuestTrips, buildSeedTrips, DEMO_STAFF_RESORT } = await tsImport(
-  '../shared/trip-fixtures.ts',
-  import.meta.url
-);
+const { buildDemoGuestTrips } = await tsImport('../shared/demo-guests.ts', import.meta.url);
+const { buildSeedTrips } = await tsImport('../shared/trip-fixtures.ts', import.meta.url);
 
 const PROJECT_ID = 'demo-flight-info';
 const EMULATOR_HOST = '127.0.0.1';
 const AUTH_PORT = 9099;
 const FIRESTORE_PORT = 8080;
+const STAFF_RESORT = 'Villa Del Palmar Cabo';
 
 process.env.FIREBASE_AUTH_EMULATOR_HOST = `${EMULATOR_HOST}:${AUTH_PORT}`;
 process.env.FIRESTORE_EMULATOR_HOST = `${EMULATOR_HOST}:${FIRESTORE_PORT}`;
@@ -161,12 +160,18 @@ async function main() {
 
   const batch = db.batch();
 
-  // 1. traveler@example.com -> parent user doc + 6 relative-dated international trips
+  // 1. traveler@example.com -> reviewer with 6 relative-dated international trips already in place
   const travelerRef = db.collection('users').doc(SEEDED_TRAVELER_UID);
   batch.set(travelerRef, { seededAt: adminFirestoreModule.FieldValue.serverTimestamp() });
   for (const trip of trips) {
     batch.set(travelerRef.collection('trips').doc(trip.legID), trip);
   }
+  batch.set(db.collection('reviewerClaims').doc(sha256Hex('traveler@example.com')), {
+    claimedUid: SEEDED_TRAVELER_UID,
+    claimedAt: adminFirestoreModule.FieldValue.serverTimestamp(),
+    guestNumber: 0,
+    seededAt: adminFirestoreModule.FieldValue.serverTimestamp(),
+  });
 
   // 2. notrips@example.com -> parent user doc + 0 trips (exercises /no-trips gate)
   const noTripsRef = db.collection('users').doc(SEEDED_NO_TRIPS_UID);
@@ -183,11 +188,13 @@ async function main() {
     seededAt: adminFirestoreModule.FieldValue.serverTimestamp(),
   });
 
-  // 4. resort@example.com -> staff access to one resort, which other demo guests have booked too
+  // 4. resort@example.com -> staff access to one resort
   batch.set(db.collection('resortStaff').doc(sha256Hex('resort@example.com')), {
-    resortName: DEMO_STAFF_RESORT,
+    resortName: STAFF_RESORT,
     seededAt: adminFirestoreModule.FieldValue.serverTimestamp(),
   });
+
+  // 5. Other guests' bookings at every resort
   buildDemoGuestTrips(localToday, nowIso).forEach((trip, index) => {
     const guestRef = db.collection('users').doc(`demo-guest-${index + 1}`);
     batch.set(guestRef, { seededAt: adminFirestoreModule.FieldValue.serverTimestamp() });
@@ -202,7 +209,7 @@ async function main() {
       `  - traveler@example.com (${trips.length} trips checking in 7 to 77 days after ${localToday}, Cancun already confirmed)`,
       '  - notrips@example.com  (0 trips -> /no-trips gate)',
       '  - reviewer@example.com (SHA-256 reviewerClaims entry -> first-sign-in JIT provisioning)',
-      `  - resort@example.com   (staff of ${DEMO_STAFF_RESORT} -> /resort)`,
+      `  - resort@example.com   (staff of ${STAFF_RESORT} -> its arrivals page)`,
     ].join('\n')
   );
 

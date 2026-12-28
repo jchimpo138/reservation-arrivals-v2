@@ -5,6 +5,7 @@ import type { User } from 'firebase/auth';
 import { APP_TITLE } from '../../shared/flight-info.schema';
 import { App } from './app';
 import { AuthService } from './core/auth-service';
+import { ResortsService } from './core/resorts-service';
 
 @Component({
   selector: 'app-stub-magic',
@@ -42,6 +43,7 @@ describe('App', () => {
             signOut,
           },
         },
+        { provide: ResortsService, useValue: { load: async () => [] } },
       ],
     }).compileComponents();
   }
@@ -129,6 +131,7 @@ describe('App', () => {
     await configureWithRoutes([
       { path: 'login', title: 'Sign In', component: StubLoginComponent },
       { path: 'magic-link', title: 'Reservation Link', component: StubMagicComponent },
+      { path: 'resorts/:resortId', component: StubMagicComponent },
     ]);
     const router = TestBed.inject(Router);
     const fixture = TestBed.createComponent(App);
@@ -143,6 +146,14 @@ describe('App', () => {
     await fixture.whenStable();
     expect(document.activeElement).toBe(main);
     expect(document.title).toBe('Reservation Link');
+
+    // Also from one resort to the next, where the page itself stays
+    await router.navigateByUrl('/resorts/one');
+    await fixture.whenStable();
+    main?.blur();
+    await router.navigateByUrl('/resorts/two');
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(main);
   });
 
   it('redirects protected routes to /login when another tab signs an active user out, while leaving /magic-link untouched', async () => {

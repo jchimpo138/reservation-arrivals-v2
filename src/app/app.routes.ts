@@ -1,10 +1,6 @@
 import type { Routes } from '@angular/router';
-import { APP_TITLE } from '../../shared/flight-info.schema';
 import { authGuard, guestOnlyGuard, noTripsGuard, resortGuard } from './core/guards';
-
-function pageTitle(page: string): string {
-  return `${page} | ${APP_TITLE}`;
-}
+import { pageTitle } from './core/page-title';
 
 export const routes: Routes = [
   {
@@ -34,7 +30,7 @@ export const routes: Routes = [
   },
   {
     path: 'trips',
-    title: pageTitle('Your Trips'),
+    title: pageTitle('My Flights'),
     canActivate: [authGuard],
     loadComponent: () =>
       import('./pages/trips/trips-dashboard-page').then((m) => m.TripsDashboardPage),
@@ -47,7 +43,14 @@ export const routes: Routes = [
       import('./pages/trip-detail/trip-detail-page').then((m) => m.TripDetailPage),
   },
   {
-    path: 'resort',
+    path: 'resorts',
+    title: pageTitle('Resort Arrivals'),
+    canActivate: [resortGuard],
+    loadComponent: () =>
+      import('./pages/resort-arrivals/resort-arrivals-page').then((m) => m.ResortArrivalsPage),
+  },
+  {
+    path: 'resorts/:resortId',
     title: pageTitle('Resort Arrivals'),
     canActivate: [resortGuard],
     loadComponent: () =>

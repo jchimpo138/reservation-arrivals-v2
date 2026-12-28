@@ -23,9 +23,10 @@
         </p>
       }
     </div>
+    <app-main-nav />
   </header>
 
   <main #main class="app-main" tabindex="-1">
-    <router-outlet (activate)="focusNewPage()" />
+    <router-outlet />
   </main>
 </div>

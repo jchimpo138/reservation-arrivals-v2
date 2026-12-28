@@ -9,13 +9,13 @@ import {
 import type { User } from 'firebase/auth';
 import { AuthService } from './auth-service';
 import { authGuard, guestOnlyGuard, noTripsGuard, resortGuard } from './guards';
-import { ResortArrivalsService } from './resort-arrivals-service';
+import { ResortsService } from './resorts-service';
 
 describe('route guards', () => {
-  const routeStub = {} as ActivatedRouteSnapshot;
+  const routeStub = { params: {} } as ActivatedRouteSnapshot;
   const stateStub = {} as RouterStateSnapshot;
 
-  const hasAccess = vi.fn<ResortArrivalsService['hasAccess']>();
+  const load = vi.fn<ResortsService['load']>();
 
   function configureWithUser(user: User | null): Router {
     TestBed.configureTestingModule({
@@ -27,7 +27,7 @@ describe('route guards', () => {
             waitUntilReady: vi.fn().mockResolvedValue(user),
           },
         },
-        { provide: ResortArrivalsService, useValue: { hasAccess } },
+        { provide: ResortsService, useValue: { load } },
       ],
     });
     return TestBed.inject(Router);
@@ -49,6 +49,9 @@ describe('route guards', () => {
     const router = configureWithUser(null);
     const denied = await TestBed.runInInjectionContext(() => resortGuard(routeStub, stateStub));
     expect(router.serializeUrl(denied as UrlTree)).toBe('/login?for=resort');
+    const oneResort = { params: { resortId: 'beach' } } as unknown as ActivatedRouteSnapshot;
+    const deniedOne = await TestBed.runInInjectionContext(() => resortGuard(oneResort, stateStub));
+    expect(router.serializeUrl(deniedOne as UrlTree)).toBe('/login?for=resort&resortId=beach');
 
     TestBed.resetTestingModule();
     configureWithUser({ uid: 'u-1' } as User);
@@ -60,17 +63,20 @@ describe('route guards', () => {
     const router = configureWithUser({ uid: 'u-1' } as User);
     const run = () => TestBed.runInInjectionContext(() => noTripsGuard(routeStub, stateStub));
 
-    hasAccess.mockResolvedValueOnce(true);
-    expect(router.serializeUrl((await run()) as UrlTree)).toBe('/resort');
-    hasAccess.mockResolvedValueOnce(false);
+    const beach = { id: 'beach', name: 'Beach Resort' };
+    load.mockResolvedValueOnce([beach]);
+    expect(router.serializeUrl((await run()) as UrlTree)).toBe('/resorts/beach');
+    load.mockResolvedValueOnce([]);
+    expect(await run()).toBe(true);
+    load.mockResolvedValueOnce([beach, { id: 'city', name: 'City Resort' }]); // A tester
     expect(await run()).toBe(true);
 
     // Signed out: authGuard answers, so there is no account to look up
     TestBed.resetTestingModule();
     configureWithUser(null);
-    hasAccess.mockClear();
+    load.mockClear();
     expect(await run()).toBe(true);
-    expect(hasAccess).not.toHaveBeenCalled();
+    expect(load).not.toHaveBeenCalled();
   });
 
   it('guestOnlyGuard redirects authenticated users to /trips and allows guests', async () => {

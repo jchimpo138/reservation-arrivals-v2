@@ -64,10 +64,11 @@ rules_version = '2';
 //
 // Collection: reviewerClaims (server-only)
 // Document ID: {emailHash} (64-char hex SHA-256 hash of normalized reviewer email)
+// A reviewer may also see every resort's arrivals, through the getResortArrivals function
 // Fields:
 //   - claimedUid: string | null (required) - UID that claimed reviewer seed trips
 //   - claimedAt: timestamp | null (required) - first claim timestamp
-//   - guestNumber: int (required, positive) - gives the reviewer's trips their own name and numbers
+//   - guestNumber: int (required, >= 0) - gives the reviewer's trips their own name and numbers
 //   - seededAt: timestamp (optional) - hash seed timestamp
 //
 // Collection: resortStaff (server-only)
