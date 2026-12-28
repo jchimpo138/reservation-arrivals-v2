@@ -66,7 +66,13 @@ export class AuthService {
     for (const callback of this.beforeSignOutCallbacks) {
       callback();
     }
-    await firebaseSignOut(this.firebase.auth);
-    this.userSignal.set(null);
+    try {
+      await firebaseSignOut(this.firebase.auth);
+      this.userSignal.set(null);
+    } catch (error) {
+      // Restore currentUser signal reference if signOut failed so listeners can recover
+      this.userSignal.set(this.firebase.auth.currentUser);
+      throw error;
+    }
   }
 }
