@@ -71,12 +71,31 @@ describe('buildResortArrivals', () => {
     assert.equal(pickups[0].hasUnconfirmedDetails, true);
   });
 
+  it('lists guests who need no pickup apart from the others, by check-in, from today on', () => {
+    const { pickups, awaitingDetails, noPickup } = buildResortArrivals(
+      'Any',
+      [
+        dueOn('later', '2027-01-14'),
+        { ...landing('delayed', today, '10:00'), arrivalDate: '2027-01-09' },
+        dueOn('due-yesterday', '2027-01-09'),
+        landing('landed-yesterday', '2027-01-09', '10:00'),
+      ].map((trip) => ({ ...trip, name: 'Ana Test', pickupDeclined: true })),
+      today,
+    );
+    assert.deepEqual([pickups, awaitingDetails], [[], []]);
+    assert.deepEqual(noPickup, [
+      { confirmationNumber: 'delayed', name: 'Ana Test', checkInDate: '2027-01-09' },
+      { confirmationNumber: 'later', name: 'Ana Test', checkInDate: '2027-01-14' },
+    ]);
+  });
+
   it('works for a resort with no upcoming bookings', () => {
     assert.deepEqual(buildResortArrivals('Quiet Resort', [], today), {
       resortName: 'Quiet Resort',
       arrivalAirport: null,
       pickups: [],
       awaitingDetails: [],
+      noPickup: [],
     });
   });
 });

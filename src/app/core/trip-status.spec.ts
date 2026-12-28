@@ -50,6 +50,15 @@ describe('trip-status badge & staleness derivation', () => {
     expect(view.showPersistentUncertaintyPill).toBe(true);
   });
 
+  it('asks nothing of a guest who needs no pickup, whether or not a flight was confirmed', () => {
+    for (const trip of [trip1, trip3]) {
+      const view = getTripCardStatusView({ ...trip, pickupDeclined: true }, baseNowMs, localToday);
+      expect(view.primaryBadge).toEqual({ label: 'No Pickup Needed', tone: 'confirmed' });
+      expect(view.showUrgencyChip).toBe(false);
+      expect(view.secondaryChip).toBeNull();
+    }
+  });
+
   it('keeps Group 2 Flight Confirmed green badge while showing secondary edit chips', () => {
     const confirmedClean = getTripCardStatusView(trip3, baseNowMs, localToday);
     expect(confirmedClean.primaryBadge).toEqual({ label: 'Flight Confirmed', tone: 'confirmed' });

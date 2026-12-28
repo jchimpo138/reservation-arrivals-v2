@@ -43,7 +43,7 @@
     </div>
   </dl>
 
-  @if (trip().flightDetails; as confirmed) {
+  @if (!trip().pickupDeclined && trip().flightDetails; as confirmed) {
     <app-confirmed-flight [flight]="confirmed">
       <h4>Confirmed Flight Details</h4>
     </app-confirmed-flight>
@@ -51,7 +51,7 @@
 
   <div class="card-actions">
     <a [routerLink]="['/trips', trip().legID]" class="btn btn-primary">
-      {{ trip().arrivalConfirmed ? 'Edit Flight Info' : 'Submit Flight Details' }}
+      {{ actionLabel() }}
     </a>
     <app-copy-magic-link [legID]="trip().legID" />
   </div>

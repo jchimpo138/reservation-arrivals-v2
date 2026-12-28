@@ -8,6 +8,7 @@ import {
 
 /** The state of a trip whose guest has not sent any flight details yet. */
 const NOT_SUBMITTED = {
+  pickupDeclined: false,
   arrivalConfirmed: false,
   flightDetails: null,
   lastAttemptedFlightDetails: null,
@@ -157,6 +158,7 @@ export function buildSeedTrips(
       numInParty: 4,
       numOfAdults: 2,
       numOfChildren: 2,
+      pickupDeclined: false,
       flightDetails: {
         airline: 'Delta Air Lines',
         flightNumber: 'DL1482',

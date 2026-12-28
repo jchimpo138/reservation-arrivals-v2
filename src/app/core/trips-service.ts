@@ -52,11 +52,12 @@ export class TripsService {
   readonly localToday = computed(() => formatLocalIsoDate(new Date(this.nowMsSignal())));
 
   readonly actionNeededTrips = computed(() =>
-    this.trips().filter((trip) => !trip.arrivalConfirmed)
+    this.trips().filter((trip) => !trip.arrivalConfirmed && !trip.pickupDeclined)
   );
   readonly confirmedTrips = computed(() =>
-    this.trips().filter((trip) => trip.arrivalConfirmed)
+    this.trips().filter((trip) => trip.arrivalConfirmed && !trip.pickupDeclined)
   );
+  readonly noPickupTrips = computed(() => this.trips().filter((trip) => trip.pickupDeclined));
 
   private activeUnsubscribe: Unsubscribe | null = null;
   private readonly checkedProvisioningUids = new Set<string>();

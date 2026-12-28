@@ -23,4 +23,11 @@ export class TripCard {
   protected readonly status = computed(() =>
     getTripCardStatusView(this.trip(), this.tripsService.nowMs(), this.tripsService.localToday()),
   );
+  protected readonly actionLabel = computed(() => {
+    const { arrivalConfirmed, pickupDeclined } = this.trip();
+    if (pickupDeclined) {
+      return 'Change Pickup Choice';
+    }
+    return arrivalConfirmed ? 'Edit Flight Info' : 'Submit Flight Details';
+  });
 }

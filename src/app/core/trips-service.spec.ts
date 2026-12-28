@@ -100,6 +100,25 @@ describe('TripsService (real state machine)', () => {
     expect(service.trips().length).toBe(6);
   });
 
+  it('puts every trip in exactly one group', () => {
+    const { service, userSignal, emitSnapshot } = setup();
+    userSignal.set({ uid: 'u-groups' } as User);
+    TestBed.tick();
+
+    const declined = ['904295', '905104']; // One without a flight, and the confirmed one
+    const trips = sampleTrips.map((trip) => ({
+      ...trip,
+      pickupDeclined: declined.includes(trip.legID),
+    }));
+    trips[3] = { ...trips[3], arrivalConfirmed: true };
+    emitSnapshot({ trips, fromCache: false });
+
+    const ids = (group: InternationalTripDoc[]) => group.map((trip) => trip.legID);
+    expect(ids(service.actionNeededTrips())).toEqual(['904218', '906482', '907026']);
+    expect(ids(service.confirmedTrips())).toEqual(['906317']);
+    expect(ids(service.noPickupTrips())).toEqual(declined);
+  });
+
   it('tears down pre-provisioning listener, re-reads from server on multi-tab race (provisioned:false), and restarts live listener', async () => {
     const { service, userSignal, dataSource, unsubscribeSpy, emitSnapshot } = setup();
     const callOrder: string[] = [];

@@ -21,29 +21,38 @@ export function buildResortArrivals(
     arrivalAirport: active[0]?.arrivalAirport ?? null,
     pickups: [],
     awaitingDetails: [],
+    noPickup: [],
   };
 
   for (const trip of active) {
-    const booking = {
-      confirmationNumber: trip.confirmationNumber,
-      name: trip.name,
-      checkInDate: trip.arrivalDate,
-      // Set while a submission is running, and kept if it failed or its reply was lost
-      hasUnconfirmedDetails: trip.lastAttemptedFlightDetails !== null,
-    };
-    if (trip.flightDetails === null) {
-      if (trip.arrivalDate >= today) {
-        arrivals.awaitingDetails.push({ ...booking, numInParty: trip.numInParty });
-      }
-    } else if (trip.flightDetails.arrivalDate >= today) {
-      arrivals.pickups.push({ ...booking, flight: trip.flightDetails });
+    const { flightDetails: flight, arrivalDate: checkInDate } = trip;
+    if ((flight?.arrivalDate ?? checkInDate) < today) {
+      continue;
+    }
+    const booking = { confirmationNumber: trip.confirmationNumber, name: trip.name, checkInDate };
+    if (trip.pickupDeclined) {
+      arrivals.noPickup.push(booking);
+      continue;
+    }
+    // Set while a submission is running, and kept if it failed or its reply was lost
+    const hasUnconfirmedDetails = trip.lastAttemptedFlightDetails !== null;
+    if (flight) {
+      arrivals.pickups.push({ ...booking, hasUnconfirmedDetails, flight });
+    } else {
+      arrivals.awaitingDetails.push({
+        ...booking,
+        hasUnconfirmedDetails,
+        numInParty: trip.numInParty,
+      });
     }
   }
 
   const landsAt = ({ flight }: ResortArrivals['pickups'][number]) =>
     `${flight.arrivalDate}T${flight.arrivalTime}`;
   arrivals.pickups.sort((a, b) => landsAt(a).localeCompare(landsAt(b)));
-  arrivals.awaitingDetails.sort((a, b) => a.checkInDate.localeCompare(b.checkInDate));
+  for (const list of [arrivals.awaitingDetails, arrivals.noPickup]) {
+    list.sort((a, b) => a.checkInDate.localeCompare(b.checkInDate));
+  }
   return arrivals;
 }
 

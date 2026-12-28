@@ -53,6 +53,8 @@ import {
   type RedeemMagicLinkRequest,
   type RedeemMagicLinkResponse,
   type ResortArrivals,
+  type SetPickupDeclinedRequest,
+  type SetPickupDeclinedResponse,
   type SubmitFlightInfoRequest,
   type SubmitFlightInfoResponse,
 } from '../shared/flight-info.schema';
@@ -1338,6 +1340,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         ...empty,
         pickups: [],
         awaitingDetails: [{ ...base, numInParty: booking.numInParty }],
+        noPickup: [],
       });
 
       const submit = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
@@ -1358,6 +1361,20 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         ...empty,
         pickups: [{ ...base, flight }],
         awaitingDetails: [],
+        noPickup: [],
+      });
+
+      const declinePickup = httpsCallable<SetPickupDeclinedRequest, SetPickupDeclinedResponse>(
+        otherClient.functions,
+        'setPickupDeclined'
+      );
+      await declinePickup({ legID: booking.legID, pickupDeclined: true });
+      const { confirmationNumber, name, checkInDate } = base;
+      assert.deepEqual(await getResortArrivals(staff), {
+        ...empty,
+        pickups: [],
+        awaitingDetails: [],
+        noPickup: [{ confirmationNumber, name, checkInDate }],
       });
 
       // Staff get the function's answer only, never the database behind it
@@ -1389,6 +1406,79 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       const { claims } = await viaLink.auth.currentUser!.getIdTokenResult();
       assert.equal(claims['email'], STAFF_EMAIL);
       await expectPermissionDenied(() => getResortArrivals(viaLink));
+    });
+  });
+
+  describe('8. setPickupDeclined opt-out and the way back', () => {
+    const LEG = 'opt-out-leg';
+    const setDeclined = async (client: TestClient, legID: string, pickupDeclined: unknown) =>
+      (
+        await httpsCallable<SetPickupDeclinedRequest, SetPickupDeclinedResponse>(
+          client.functions,
+          'setPickupDeclined'
+        )({ legID, pickupDeclined: pickupDeclined as boolean })
+      ).data.outcome;
+    const isError = (code: string) => (err: unknown) =>
+      (err as { code?: string }).code === `functions/${code}`;
+
+    it('refuses visitors, bad input, other guests\' trips and trips that are over', async () => {
+      const [trip] = buildSeedTrips(todayIso);
+      await adminDb.doc(`users/${OTHER_UID}/trips/${LEG}`).set({ ...trip, legID: LEG });
+      await adminDb.doc(`users/${OTHER_UID}/trips/opt-out-over`).set({
+        ...trip,
+        legID: 'opt-out-over',
+        arrivalDate: addDaysToIsoDate(todayIso, -10),
+        departureDate: addDaysToIsoDate(todayIso, -5),
+      });
+
+      await assert.rejects(setDeclined(unauthClient, LEG, true), isError('unauthenticated'));
+      await assert.rejects(setDeclined(otherClient, 'a/b', true), isError('invalid-argument'));
+      await assert.rejects(setDeclined(otherClient, LEG, 'yes'), isError('invalid-argument'));
+      await assert.rejects(setDeclined(noTripsClient, LEG, true), isError('permission-denied'));
+      await assert.rejects(
+        setDeclined(otherClient, 'opt-out-over', true),
+        isError('permission-denied')
+      );
+    });
+
+    it('saves the choice, keeps a confirmed flight for the way back, and waits for a submission', async () => {
+      const tripRef = adminDb.doc(`users/${OTHER_UID}/trips/${LEG}`);
+      const read = async () => (await tripRef.get()).data() as InternationalTripDoc;
+      const submit = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
+        otherClient.functions,
+        'submitFlightInfo'
+      );
+      const { arrivalDate } = await read();
+      const flight = (flightNumber: string): FlightInfoPayload => ({
+        airline: 'Alaska Airlines',
+        flightNumber,
+        arrivalDate,
+        arrivalTime: '15:20',
+        numOfGuests: 2,
+      });
+
+      assert.equal(await setDeclined(otherClient, LEG, true), 'saved');
+      assert.equal((await read()).pickupDeclined, true);
+
+      // Sending a flight after all, such as from an old tab, opts back in even if it is rejected
+      await submit({ legID: LEG, flightDetails: flight('ZZ422') });
+      assert.equal((await read()).pickupDeclined, false);
+
+      await submit({ legID: LEG, flightDetails: flight('AS204') });
+      const confirmed = await read();
+      assert.equal(await setDeclined(otherClient, LEG, true), 'saved');
+      assert.deepEqual(await read(), { ...confirmed, pickupDeclined: true });
+      assert.equal(await setDeclined(otherClient, LEG, false), 'saved');
+      assert.deepEqual(await read(), confirmed);
+
+      await tripRef.update({
+        submissionStatus: 'pending',
+        pendingStartedAt: new Date().toISOString(),
+      });
+      assert.equal(await setDeclined(otherClient, LEG, true), 'already_in_progress');
+      assert.equal((await read()).pickupDeclined, false);
+      await tripRef.update({ pendingStartedAt: new Date(Date.now() - 50_000).toISOString() });
+      assert.equal(await setDeclined(otherClient, LEG, true), 'saved');
     });
   });
 });

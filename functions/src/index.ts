@@ -8,4 +8,5 @@ export { createMagicLink } from './createMagicLink';
 export { ensureReviewerTrips } from './ensureReviewerTrips';
 export { getResortArrivals } from './getResortArrivals';
 export { redeemMagicLink } from './redeemMagicLink';
+export { setPickupDeclined } from './setPickupDeclined';
 export { submitFlightInfo } from './submitFlightInfo';

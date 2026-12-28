@@ -2,8 +2,8 @@
 
 A web app where guests with an upcoming international resort stay submit their arrival flight, so the
 resort can plan the airport pickup. Guests sign in with Google or open a sign-in link, see the
-trips that still need flight details first, and can edit what they sent. Resort staff get their own page
-with the pickups coming up.
+trips that still need flight details first, and can edit what they sent or say that they don't need a
+pickup. Resort staff get their own page with the pickups coming up.
 
 Built with Angular 22, Firebase Authentication, Cloud Firestore and Cloud Functions (Node.js 22). All
 reservations are made up; there is no real guest data in this repository.
@@ -77,9 +77,10 @@ flowchart LR
 | Function | Purpose |
 | --- | --- |
 | `submitFlightInfo` | Checks ownership and input, locks the trip, sends the details and records the result |
+| `setPickupDeclined` | Records that a guest doesn't need a pickup, or changed their mind |
 | `createMagicLink`, `redeemMagicLink` | Create and open sign-in links that work until 3 days after check-in |
 | `ensureReviewerTrips` | Creates demo trips the first time an authorized reviewer signs in |
-| `getResortArrivals` | Returns one resort's upcoming pickups, and the guests still missing flight details, to its staff |
+| `getResortArrivals` | Returns one resort's upcoming pickups, the guests still missing flight details and those who need no pickup, to its staff |
 
 `shared/` holds the validation rules and trip data used by both the browser and the functions.
 
@@ -93,6 +94,9 @@ flowchart LR
 - **One submission at a time per trip.** A 45-second lock stops double submissions, and each attempt has
   an ID, so a late reply can't overwrite a newer attempt.
 - **A failed edit keeps the confirmed flight.** The new values are saved as a draft beside it.
+- **Guests can opt out of the pickup,** for example to rent a car or take a taxi, and change their mind
+  later. The trip then needs no flight details, and resort staff see it under "No Pickup Needed". The
+  reservation service has no field for this, so the choice is saved only in Firestore.
 - **Resort staff see only what a pickup needs.** They get the guest's name, flight, guest count, notes,
   check-in date and confirmation number for their own resort, through a function instead of database
   access. It accepts only Google sign-in, so a guest's magic link can't open it.

@@ -44,7 +44,7 @@
     </div>
   </dl>
 
-  @if (trip().flightDetails; as confirmed) {
+  @if (!trip().pickupDeclined && trip().flightDetails; as confirmed) {
     <section aria-labelledby="confirmed-flight-heading">
       <app-confirmed-flight [flight]="confirmed">
         <h3 id="confirmed-flight-heading">Currently Confirmed Flight Details</h3>

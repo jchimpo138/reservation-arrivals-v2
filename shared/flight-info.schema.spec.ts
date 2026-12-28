@@ -474,6 +474,16 @@ describe('shared/flight-info.schema', () => {
         sorted.map((t) => t.legID),
         ['904218', '904295', '900001']
       );
+
+      // Trips that need no pickup come last, confirmed or not
+      const noPickup = { ...trips[0], legID: '900002', pickupDeclined: true };
+      const noPickupConfirmed = { ...earlyConfirmed, legID: '900003', pickupDeclined: true };
+      assert.deepEqual(
+        sortInternationalTrips([noPickup, noPickupConfirmed, earlyConfirmed, trips[1]]).map(
+          (t) => t.legID
+        ),
+        ['904295', '900001', '900003', '900002']
+      );
     });
   });
 });

@@ -36,8 +36,13 @@ describe('TripsDashboardPage', () => {
             errorMessage: errorMessage.asReadonly(),
             nowMs: nowMs.asReadonly(),
             localToday: computed(() => localToday),
-            actionNeededTrips: computed(() => trips().filter((t) => !t.arrivalConfirmed)),
-            confirmedTrips: computed(() => trips().filter((t) => t.arrivalConfirmed)),
+            actionNeededTrips: computed(() =>
+              trips().filter((t) => !t.arrivalConfirmed && !t.pickupDeclined)
+            ),
+            confirmedTrips: computed(() =>
+              trips().filter((t) => t.arrivalConfirmed && !t.pickupDeclined)
+            ),
+            noPickupTrips: computed(() => trips().filter((t) => t.pickupDeclined)),
             retry,
           },
         },
@@ -109,6 +114,19 @@ describe('TripsDashboardPage', () => {
     expect(cards[0].querySelector('.output .message')?.textContent).toMatch(
       /works until 3 days after\s+check-in/
     );
+  });
+
+  it('keeps trips that need no pickup in a group of their own', async () => {
+    const [trip1, , trip3] = buildSeedTrips(localToday);
+    const { fixture } = setup('ready', [trip1, { ...trip3, pickupDeclined: true }]);
+    await fixture.whenStable();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const headings = Array.from(el.querySelectorAll('h2'), (h) => h.textContent?.trim());
+    expect(headings).toEqual(['Action Needed — Flight Info Required (1)', 'No Pickup Needed (1)']);
+    const card = el.querySelector('[data-leg-id="905104"]') as HTMLElement;
+    expect(card.querySelector('.btn-primary')?.textContent?.trim()).toBe('Change Pickup Choice');
+    expect(card.textContent).not.toContain('DL1482');
   });
 
   it('renders retryable error banner on error state without showing no-trips message', async () => {

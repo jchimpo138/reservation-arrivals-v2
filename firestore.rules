@@ -37,6 +37,7 @@ rules_version = '2';
 //   - numInParty: int (required, positive) - total party count on reservation
 //   - numOfAdults: int (required, >= 0) - adult count on reservation
 //   - numOfChildren: int (required, >= 0) - child count on reservation
+//   - pickupDeclined: bool (required) - the guest makes their own way, so no flight is needed
 //   - flightDetails: map | null (required) - last confirmed FlightInfoPayload:
 //       { airline: string (2-100), arrivalDate: string (YYYY-MM-DD),
 //         arrivalTime: string (HH:mm), flightNumber: string,

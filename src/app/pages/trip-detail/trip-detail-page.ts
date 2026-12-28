@@ -7,6 +7,7 @@ import { AuthService } from '../../core/auth-service';
 import { TripsService } from '../../core/trips-service';
 import { FlightForm } from './flight-form';
 import { EMPTY_FLIGHT_FORM, fromTrip, type FlightFormValue } from './flight-form-value';
+import { PickupChoice } from './pickup-choice';
 import { TripSummary } from './trip-summary';
 
 interface FormSource {
@@ -16,7 +17,7 @@ interface FormSource {
 
 @Component({
   selector: 'app-trip-detail-page',
-  imports: [FlightForm, RouterLink, TripSummary],
+  imports: [FlightForm, PickupChoice, RouterLink, TripSummary],
   templateUrl: './trip-detail-page.html',
   styleUrl: './trip-detail-page.css',
 })

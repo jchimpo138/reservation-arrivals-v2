@@ -49,6 +49,16 @@ export function getTripCardStatusView(
   const showUrgencyChip = !trip.arrivalConfirmed && trip.arrivalDate <= urgencyCutoff;
   const showPersistentUncertaintyPill = trip.hasUncertainPriorAttempt === true;
 
+  if (trip.pickupDeclined) {
+    return {
+      primaryBadge: { label: 'No Pickup Needed', tone: 'confirmed' },
+      secondaryChip: null,
+      showUrgencyChip: false,
+      showPersistentUncertaintyPill,
+      isStalePending: stalePending,
+    };
+  }
+
   // Group 2: Confirmed trips always retain their green "Flight Confirmed" primary badge
   // and keep the confirmed flightDetails summary visible even while an edit is pending/failed/uncertain.
   if (trip.arrivalConfirmed) {

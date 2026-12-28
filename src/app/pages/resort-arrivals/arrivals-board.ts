@@ -4,7 +4,7 @@ import type { ResortArrivals } from '../../../../shared/flight-info.schema';
 import { LocalTimePipe } from '../../core/local-time-pipe';
 import { groupByDay } from './pickup-days';
 
-/** Confirmed pickups by day, then the bookings still missing flight details. */
+/** Confirmed pickups by day, then bookings missing flight details, then those without a pickup. */
 @Component({
   selector: 'app-arrivals-board',
   imports: [DatePipe, LocalTimePipe],

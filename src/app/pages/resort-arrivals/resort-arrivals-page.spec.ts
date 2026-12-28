@@ -41,6 +41,7 @@ describe('ResortArrivalsPage', () => {
         arrivalAirport: 'Test Airport (TST)',
         pickups: [],
         awaitingDetails: [],
+        noPickup: [],
         ...overrides,
       },
     };
@@ -105,6 +106,23 @@ describe('ResortArrivalsPage', () => {
     expect(cards[4]).toContain('C-5');
     expect(cards[4]).toContain('Ana Test');
     expect(text()).toContain('Waiting for Flight Details (1)');
+    expect(text()).not.toContain('No Pickup Needed');
+  });
+
+  it('lists guests who need no pickup below the others', async () => {
+    const { fixture, text, el } = setup(
+      ready({
+        pickups: [pickup('C-1', 0, 2)],
+        noPickup: [{ confirmationNumber: 'C-6', name: 'Ben Test', checkInDate: '2027-03-09' }],
+      }),
+    );
+    await fixture.whenStable();
+    expect(text()).toContain('No Pickup Needed (1)');
+    const cards = [...el.querySelectorAll('.arrival')].map((c) => c.textContent);
+    expect(cards).toHaveLength(2);
+    for (const part of ['Mar 9', 'Ben Test', 'C-6']) {
+      expect(cards[1]).toContain(part);
+    }
   });
 
   it('tells accounts without a resort that they have no access', async () => {

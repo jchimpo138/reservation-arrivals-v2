@@ -6,7 +6,6 @@ import {
   formatRoomCapacityError,
   getRoomCapacity,
   getUtcMinus12hToday,
-  PENDING_LOCK_STALE_MS,
   validateFlightInfoInput,
   validateLegId,
   type FlightInfoFieldErrors,
@@ -15,6 +14,7 @@ import {
   type SubmissionMode,
   type SubmitFlightInfoResponse,
 } from '../../shared/flight-info.schema';
+import { isSubmissionRunning, readActiveTrip } from './activeTrip';
 import {
   postFlightInfoUpstream,
   shouldUseDryRun,
@@ -73,21 +73,7 @@ export const submitFlightInfo = onCall(
     // 1. Lock Transaction: verify ownership, active trip eligibility, check-out upper date bound,
     // room capacity, and 45s lock state
     const lockResult = await db.runTransaction<LockOutcome>(async (tx) => {
-      const snap = await tx.get(tripRef);
-      if (!snap.exists) {
-        throw new HttpsError('permission-denied', 'No matching active international trip.');
-      }
-
-      const trip = snap.data() as InternationalTripDoc;
-      if (
-        trip.category !== 'international' ||
-        trip.reservationStatus !== 'Confirmed' ||
-        typeof trip.departureDate !== 'string' ||
-        trip.departureDate < serverMinDate
-      ) {
-        throw new HttpsError('permission-denied', 'No matching active international trip.');
-      }
-
+      const trip = await readActiveTrip(tx, tripRef);
       const roomCapacity = getRoomCapacity(trip.roomType);
       const tripFieldErrors: FlightInfoFieldErrors = {
         ...(cleanPayload.arrivalDate > trip.departureDate
@@ -106,31 +92,20 @@ export const submitFlightInfo = onCall(
       }
 
       const nowMs = Date.now();
-      const nowIso = new Date(nowMs).toISOString();
-
-      let isStaleLockTakeover = false;
-      if (trip.submissionStatus === 'pending') {
-        const pendingStartedMs =
-          typeof trip.pendingStartedAt === 'string'
-            ? Date.parse(trip.pendingStartedAt)
-            : Number.NaN;
-        const isActiveLock =
-          Number.isFinite(pendingStartedMs) && nowMs - pendingStartedMs < PENDING_LOCK_STALE_MS;
-
-        if (isActiveLock) {
-          return { acquired: false, outcome: 'already_in_progress' };
-        }
-        isStaleLockTakeover = true;
+      if (isSubmissionRunning(trip, nowMs)) {
+        return { acquired: false, outcome: 'already_in_progress' };
       }
 
+      // Still pending after its lock ran out: that attempt may have reached the service
       const nextUncertain =
-        Boolean(trip.hasUncertainPriorAttempt) || isStaleLockTakeover;
+        Boolean(trip.hasUncertainPriorAttempt) || trip.submissionStatus === 'pending';
 
       tx.update(tripRef, {
         submissionStatus: 'pending',
-        pendingStartedAt: nowIso,
+        pendingStartedAt: new Date(nowMs).toISOString(),
         lastSubmissionId: submissionId,
         lastAttemptedFlightDetails: cleanPayload,
+        pickupDeclined: false, // Sending a flight means they do want a pickup
         ...(nextUncertain ? { hasUncertainPriorAttempt: true } : {}),
       });
 

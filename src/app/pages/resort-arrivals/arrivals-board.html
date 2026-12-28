@@ -72,3 +72,22 @@
     <p>Nobody is missing flight details.</p>
   }
 </section>
+
+@if (arrivals().noPickup.length > 0) {
+  <section aria-labelledby="no-pickup-heading">
+    <h3 id="no-pickup-heading">No Pickup Needed ({{ arrivals().noPickup.length }})</h3>
+    <p class="sub">These guests are making their own way to the resort.</p>
+    <ul class="arrival-list">
+      @for (booking of arrivals().noPickup; track $index) {
+        <li class="card arrival">
+          <p class="when">{{ booking.checkInDate | date: 'MMM d' }}</p>
+          <p>Check-in</p>
+          <p>
+            <strong>{{ booking.name }}</strong>
+          </p>
+          <p>{{ booking.confirmationNumber }}</p>
+        </li>
+      }
+    </ul>
+  </section>
+}

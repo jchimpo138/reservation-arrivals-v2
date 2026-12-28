@@ -25,6 +25,11 @@ export class TripsDashboardPage {
         heading: 'Confirmed Trips',
         trips: this.tripsService.confirmedTrips(),
       },
+      {
+        id: 'group-no-pickup-heading',
+        heading: 'No Pickup Needed',
+        trips: this.tripsService.noPickupTrips(),
+      },
     ].filter((group) => group.trips.length > 0),
   );
 

@@ -14,6 +14,7 @@ import {
   FlightSubmissionService,
   type FlightSubmissionCallResult,
 } from '../../core/flight-submission-service';
+import { PickupService } from '../../core/pickup-service';
 import { PERSISTENT_UNCERTAINTY_MESSAGE } from '../../core/trip-status';
 import {
   TRIPS_LOAD_ERROR_MESSAGE,
@@ -81,6 +82,7 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
           provide: FlightSubmissionService,
           useValue: { submitFlightInfo },
         },
+        { provide: PickupService, useValue: {} },
       ],
     });
 
@@ -419,6 +421,28 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
     status.set('ready');
     await fixture.whenStable();
     expect(airline()).toBe('My Charter Co');
+  });
+
+  it('puts the form away for a guest who needs no pickup, and brings it back as it was', async () => {
+    const { fixture, trips } = setup({ legID: '905104', status: 'ready' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const setDeclined = async (pickupDeclined: boolean) => {
+      trips.update((all) => all.map((trip) => ({ ...trip, pickupDeclined })));
+      await fixture.whenStable();
+    };
+    setInput(el, '#field-comments', 'Half-written note');
+
+    await setDeclined(true);
+    expect(el.querySelector('form')).toBeNull();
+    expect(el.textContent).toContain('No Pickup Needed');
+    expect(el.textContent).not.toContain('Currently Confirmed Flight Details');
+
+    await setDeclined(false);
+    expect(el.querySelector<HTMLTextAreaElement>('#field-comments')?.value).toBe(
+      'Half-written note'
+    );
+    expect(el.textContent).toContain('Currently Confirmed Flight Details');
   });
 
   it('returns keyboard focus to the rejected field or the outcome banner after submitting', async () => {

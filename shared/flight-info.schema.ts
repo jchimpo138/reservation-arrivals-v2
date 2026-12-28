@@ -76,6 +76,9 @@ export interface InternationalTripDoc {
   numOfAdults: number;
   numOfChildren: number;
 
+  /** The guest is making their own way to the resort, so no flight details are needed. */
+  pickupDeclined: boolean;
+
   // Flight Submission & Concurrency State (Admin SDK writes only)
   flightDetails: FlightInfoPayload | null;
   lastAttemptedFlightDetails: FlightInfoPayload | null;
@@ -106,6 +109,15 @@ export interface SubmitFlightInfoRequest {
 export interface SubmitFlightInfoResponse {
   outcome: SubmitFlightInfoOutcome;
   mode?: SubmissionMode;
+}
+
+export interface SetPickupDeclinedRequest {
+  legID: string;
+  pickupDeclined: boolean;
+}
+
+export interface SetPickupDeclinedResponse {
+  outcome: 'saved' | 'already_in_progress';
 }
 
 export interface CreateMagicLinkRequest {
@@ -142,11 +154,14 @@ interface ResortBooking {
   confirmationNumber: string;
   name: string;
   checkInDate: string;
+}
+
+interface PickupBooking extends ResortBooking {
   /** The guest entered details that the reservation service has not confirmed. */
   hasUnconfirmedDetails: boolean;
 }
 
-export interface ResortPickup extends ResortBooking {
+export interface ResortPickup extends PickupBooking {
   flight: FlightInfoPayload;
 }
 
@@ -155,7 +170,9 @@ export interface ResortArrivals {
   resortName: string;
   arrivalAirport: string | null;
   pickups: ResortPickup[];
-  awaitingDetails: Array<ResortBooking & { numInParty: number }>;
+  awaitingDetails: Array<PickupBooking & { numInParty: number }>;
+  /** Guests who are making their own way to the resort. */
+  noPickup: ResortBooking[];
 }
 
 export type FlightInfoField =
@@ -473,15 +490,17 @@ export function validateFlightInfoInput(
 }
 
 /**
- * Sorts trips with Group 1 (arrivalConfirmed === false) above Group 2 (arrivalConfirmed === true),
- * each group ordered by soonest scheduled check-in (arrivalDate asc), then legID asc.
+ * Sorts trips that need flight details first, then confirmed ones, then those that need no pickup.
+ * Each group is ordered by soonest scheduled check-in (arrivalDate asc), then legID asc.
  */
 export function sortInternationalTrips(
   trips: readonly InternationalTripDoc[]
 ): InternationalTripDoc[] {
+  const group = (trip: InternationalTripDoc) =>
+    trip.pickupDeclined ? 2 : trip.arrivalConfirmed ? 1 : 0;
   return [...trips].sort((a, b) => {
-    if (a.arrivalConfirmed !== b.arrivalConfirmed) {
-      return a.arrivalConfirmed ? 1 : -1;
+    if (group(a) !== group(b)) {
+      return group(a) - group(b);
     }
     if (a.arrivalDate !== b.arrivalDate) {
       return a.arrivalDate < b.arrivalDate ? -1 : 1;
