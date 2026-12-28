@@ -11,9 +11,12 @@ export const ARRIVAL_TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 // Strict ISO date format (must ALSO pass calendar round-trip check so 2027-02-31 is rejected)
 export const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
-// Path-safe legID & single-use magic-link code patterns
+// Path-safe legID & magic-link code patterns
 export const LEG_ID_REGEX = /^[A-Za-z0-9_-]{1,64}$/;
 export const MAGIC_LINK_CODE_REGEX = /^[A-Za-z0-9_-]{32,64}$/;
+
+// Magic links keep working after check-in, in case the guest's flight is delayed
+export const MAGIC_LINK_DAYS_AFTER_CHECK_IN = 3;
 
 // 45-second stale lock threshold (shared between Cloud Function lock takeover & Angular badge fallback)
 export const PENDING_LOCK_STALE_MS = 45_000;
@@ -111,7 +114,6 @@ export interface CreateMagicLinkRequest {
 
 export interface CreateMagicLinkResponse {
   code: string;
-  expiresAt: string;
 }
 
 export interface RedeemMagicLinkRequest {
@@ -122,7 +124,6 @@ export interface RedeemMagicLinkRequest {
 export type RedeemMagicLinkResponse =
   | { status: 'redeemed'; customToken: string; legID: string }
   | { status: 'requires_switch_confirmation' }
-  | { status: 'already_used' }
   | { status: 'invalid_or_expired' };
 
 export interface EnsureReviewerTripsRequest {

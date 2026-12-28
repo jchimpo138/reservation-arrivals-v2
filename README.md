@@ -1,7 +1,7 @@
 # Pre-Arrival International Flight Info
 
 A web app where guests with an upcoming international resort stay submit their arrival flight, so the
-resort can plan the airport pickup. Guests sign in with Google or open a single-use link, see the
+resort can plan the airport pickup. Guests sign in with Google or open a sign-in link, see the
 trips that still need flight details first, and can edit what they sent. Resort staff get their own page
 with the pickups coming up.
 
@@ -77,7 +77,7 @@ flowchart LR
 | Function | Purpose |
 | --- | --- |
 | `submitFlightInfo` | Checks ownership and input, locks the trip, sends the details and records the result |
-| `createMagicLink`, `redeemMagicLink` | Create and redeem single-use sign-in links that expire after 15 minutes |
+| `createMagicLink`, `redeemMagicLink` | Create and open sign-in links that work until 3 days after check-in |
 | `ensureReviewerTrips` | Creates demo trips the first time an authorized reviewer signs in |
 | `getResortArrivals` | Returns one resort's upcoming pickups, and the guests still missing flight details, to its staff |
 
@@ -97,8 +97,10 @@ flowchart LR
   check-in date and confirmation number for their own resort, through a function instead of database
   access. It accepts only Google sign-in, so a guest's magic link can't open it.
 - **Links and the emails of reviewers and staff are stored only as SHA-256 hashes.**
-- **A magic link signs the guest in to their whole account,** just like Google sign-in, not to a single
-  trip.
+- **A magic link goes straight to its trip,** and only asks first if another account is signed in.
+- **It can be opened again until 3 days after check-in,** so a guest who closes the page or has a delayed
+  flight can get back in. It signs them in to their whole account, just like Google
+  sign-in, so anyone they share it with gets the same access.
 
 ### Validation rules
 

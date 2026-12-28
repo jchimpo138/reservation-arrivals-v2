@@ -6,8 +6,6 @@ import {
   type CreateMagicLinkResponse,
 } from '../../shared/flight-info.schema';
 
-export const MAGIC_LINK_TTL_MS = 15 * 60 * 1000;
-
 export const createMagicLink = onCall(
   async (request): Promise<CreateMagicLinkResponse> => {
     if (!request.auth) {
@@ -43,20 +41,12 @@ export const createMagicLink = onCall(
     const rawCode = randomBytes(32).toString('base64url');
     const tokenHash = createHash('sha256').update(rawCode, 'utf8').digest('hex');
 
-    const nowMs = Date.now();
-    const expiresAtMs = nowMs + MAGIC_LINK_TTL_MS;
-
     await db.collection('magicLinks').doc(tokenHash).set({
       uid,
       legID,
-      createdAt: Timestamp.fromMillis(nowMs),
-      expiresAt: Timestamp.fromMillis(expiresAtMs),
-      used: false,
+      createdAt: Timestamp.now(),
     });
 
-    return {
-      code: rawCode,
-      expiresAt: new Date(expiresAtMs).toISOString(),
-    };
+    return { code: rawCode };
   }
 );

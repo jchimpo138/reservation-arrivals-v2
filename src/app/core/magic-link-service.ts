@@ -10,7 +10,6 @@ import { FIREBASE_SERVICES } from './firebase-client';
 
 export interface GeneratedMagicLink {
   readonly code: string;
-  readonly expiresAt: string;
   readonly url: string;
 }
 
@@ -24,9 +23,9 @@ export class MagicLinkService {
       'createMagicLink'
     );
     const result = await callable({ legID });
-    const { code, expiresAt } = result.data;
+    const { code } = result.data;
     const url = `${window.location.origin}/magic-link?code=${encodeURIComponent(code)}`;
-    return { code, expiresAt, url };
+    return { code, url };
   }
 
   async redeemMagicLink(

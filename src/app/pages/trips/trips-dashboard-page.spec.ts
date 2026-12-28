@@ -21,7 +21,6 @@ describe('TripsDashboardPage', () => {
     const retry = vi.fn();
     const createMagicLink = vi.fn().mockResolvedValue({
       code: 'X'.repeat(43),
-      expiresAt: '2026-12-27T18:15:00.000Z',
       url: `http://localhost:4200/magic-link?code=${'X'.repeat(43)}`,
     });
 
@@ -107,6 +106,9 @@ describe('TripsDashboardPage', () => {
     expect(createMagicLink).toHaveBeenCalledWith('904218');
     const urlInput = cards[0].querySelector('input.magic-link-input') as HTMLInputElement;
     expect(urlInput?.value).toContain('/magic-link?code=');
+    expect(cards[0].querySelector('.output .message')?.textContent).toMatch(
+      /works until 3 days after\s+check-in/
+    );
   });
 
   it('renders retryable error banner on error state without showing no-trips message', async () => {

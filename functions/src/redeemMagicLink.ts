@@ -1,37 +1,19 @@
 import { createHash } from 'node:crypto';
 import { getAuth } from 'firebase-admin/auth';
-import { getFirestore, Timestamp } from 'firebase-admin/firestore';
+import { getFirestore } from 'firebase-admin/firestore';
 import { onCall } from 'firebase-functions/v2/https';
 import {
+  addDaysToIsoDate,
+  getUtcMinus12hToday,
   isValidMagicLinkCode,
+  MAGIC_LINK_DAYS_AFTER_CHECK_IN,
+  type InternationalTripDoc,
   type RedeemMagicLinkResponse,
 } from '../../shared/flight-info.schema';
 
 interface MagicLinkDoc {
   uid: string;
   legID: string;
-  createdAt: Timestamp | string | number;
-  expiresAt: Timestamp | string | number;
-  used: boolean;
-  usedAt?: Timestamp;
-}
-
-function toEpochMillis(value: unknown): number {
-  if (typeof value === 'number') {
-    return value;
-  }
-  if (typeof value === 'string') {
-    return Date.parse(value);
-  }
-  if (
-    typeof value === 'object' &&
-    value !== null &&
-    'toMillis' in value &&
-    typeof (value as { toMillis: unknown }).toMillis === 'function'
-  ) {
-    return (value as Timestamp).toMillis();
-  }
-  return Number.NaN;
 }
 
 export const redeemMagicLink = onCall(
@@ -50,69 +32,32 @@ export const redeemMagicLink = onCall(
 
     const tokenHash = createHash('sha256').update(code, 'utf8').digest('hex');
     const db = getFirestore();
-    const linkRef = db.collection('magicLinks').doc(tokenHash);
+    const linkSnap = await db.collection('magicLinks').doc(tokenHash).get();
+    if (!linkSnap.exists) {
+      return { status: 'invalid_or_expired' };
+    }
+    const { uid, legID } = linkSnap.data() as MagicLinkDoc;
 
-    const preSnap = await linkRef.get();
-    if (!preSnap.exists) {
+    // Uses the trip's current check-in date, so the link still fits if the stay is moved
+    const tripSnap = await db.collection('users').doc(uid).collection('trips').doc(legID).get();
+    if (!tripSnap.exists) {
+      return { status: 'invalid_or_expired' };
+    }
+    const { arrivalDate } = tripSnap.data() as InternationalTripDoc;
+    if (getUtcMinus12hToday() > addDaysToIsoDate(arrivalDate, MAGIC_LINK_DAYS_AFTER_CHECK_IN)) {
       return { status: 'invalid_or_expired' };
     }
 
-    const preDoc = preSnap.data() as MagicLinkDoc;
-    const nowMs = Date.now();
-    const expiresAtMs = toEpochMillis(preDoc.expiresAt);
-
-    if (
-      typeof preDoc.uid !== 'string' ||
-      preDoc.uid.length === 0 ||
-      typeof preDoc.legID !== 'string' ||
-      preDoc.legID.length === 0 ||
-      !Number.isFinite(expiresAtMs) ||
-      expiresAtMs <= nowMs
-    ) {
-      return { status: 'invalid_or_expired' };
-    }
-
-    if (preDoc.used === true) {
-      return { status: 'already_used' };
-    }
-
-    // Server-verified caller UID check: never consume the link if caller needs switch confirmation
+    // Server-verified caller UID check: ask before replacing someone else's session
     const callerUid = request.auth?.uid ?? null;
-    if (callerUid !== null && callerUid !== preDoc.uid && !confirmSwitch) {
+    if (callerUid !== null && callerUid !== uid && !confirmSwitch) {
       return { status: 'requires_switch_confirmation' };
     }
 
-    // Mint custom token BEFORE marking used so IAM/signing errors never burn a single-use link
-    const customToken = await getAuth().createCustomToken(preDoc.uid);
-
-    return db.runTransaction<RedeemMagicLinkResponse>(async (tx) => {
-      const freshSnap = await tx.get(linkRef);
-      if (!freshSnap.exists) {
-        return { status: 'invalid_or_expired' };
-      }
-
-      const freshDoc = freshSnap.data() as MagicLinkDoc;
-      const txNowMs = Date.now();
-      const freshExpiresMs = toEpochMillis(freshDoc.expiresAt);
-
-      if (!Number.isFinite(freshExpiresMs) || freshExpiresMs <= txNowMs) {
-        return { status: 'invalid_or_expired' };
-      }
-
-      if (freshDoc.used === true) {
-        return { status: 'already_used' };
-      }
-
-      tx.update(linkRef, {
-        used: true,
-        usedAt: Timestamp.fromMillis(txNowMs),
-      });
-
-      return {
-        status: 'redeemed',
-        customToken,
-        legID: freshDoc.legID,
-      };
-    });
+    return {
+      status: 'redeemed',
+      customToken: await getAuth().createCustomToken(uid),
+      legID,
+    };
   }
 );

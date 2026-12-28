@@ -1,11 +1,12 @@
 import { Component, inject, input, signal } from '@angular/core';
+import { MAGIC_LINK_DAYS_AFTER_CHECK_IN } from '../../../../shared/flight-info.schema';
 import { MagicLinkService } from '../../core/magic-link-service';
 
 type CopyState =
   | { readonly status: 'idle' | 'generating' | 'error' }
   | { readonly status: 'ready'; readonly url: string; readonly copied: boolean };
 
-/** Creates a single-use sign-in link for one trip and copies it, or shows it to copy by hand. */
+/** Creates a sign-in link for one trip and copies it, or shows it to copy by hand. */
 @Component({
   selector: 'app-copy-magic-link',
   templateUrl: './copy-magic-link.html',
@@ -16,6 +17,7 @@ export class CopyMagicLink {
 
   readonly legID = input.required<string>();
 
+  protected readonly daysAfterCheckIn = MAGIC_LINK_DAYS_AFTER_CHECK_IN;
   protected readonly state = signal<CopyState>({ status: 'idle' });
 
   protected async copyLink(): Promise<void> {

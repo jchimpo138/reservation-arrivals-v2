@@ -6,10 +6,9 @@ import { MagicLinkService } from '../../core/magic-link-service';
 
 type MagicLinkViewState =
   | 'initializing'
-  | 'ready_to_confirm'
   | 'redeeming'
   | 'confirm_switch'
-  | 'invalid_or_used'
+  | 'invalid_or_expired'
   | 'error';
 
 interface PendingRedeemedSession {
@@ -17,6 +16,7 @@ interface PendingRedeemedSession {
   readonly legID: string;
 }
 
+/** Opens the trip that the link was made for. Only asks first if that means switching accounts. */
 @Component({
   selector: 'app-magic-link-page',
   imports: [RouterLink],
@@ -27,14 +27,14 @@ export class MagicLinkPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly magicLinkService = inject(MagicLinkService);
-  protected readonly authService = inject(AuthService);
+  private readonly authService = inject(AuthService);
 
   protected readonly viewState = signal<MagicLinkViewState>('initializing');
   protected readonly errorMessage = signal<string | null>(null);
 
   private rawCode = '';
   private lastConfirmSwitch = false;
-  // Retained if redeemMagicLink succeeded (link consumed) but signInWithCustomToken failed
+  // Retained if redeemMagicLink succeeded but signInWithCustomToken failed
   private pendingSignIn: PendingRedeemedSession | null = null;
   // Retained if signInWithCustomToken succeeded but navigating to /trips/:legID failed
   private pendingNavigationLegId: string | null = null;
@@ -43,11 +43,11 @@ export class MagicLinkPage implements OnInit {
     await this.authService.waitUntilReady();
     const codeParam = this.route.snapshot.queryParamMap.get('code') ?? '';
     if (!isValidMagicLinkCode(codeParam)) {
-      this.viewState.set('invalid_or_used');
+      this.viewState.set('invalid_or_expired');
       return;
     }
     this.rawCode = codeParam;
-    this.viewState.set('ready_to_confirm');
+    await this.redeem(false);
   }
 
   protected async retryAfterError(): Promise<void> {
@@ -87,9 +87,8 @@ export class MagicLinkPage implements OnInit {
         case 'requires_switch_confirmation':
           this.viewState.set('confirm_switch');
           break;
-        case 'already_used':
         case 'invalid_or_expired':
-          this.viewState.set('invalid_or_used');
+          this.viewState.set('invalid_or_expired');
           break;
       }
     } catch {

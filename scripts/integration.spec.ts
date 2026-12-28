@@ -42,6 +42,7 @@ import {
   addDaysToIsoDate,
   diffIsoDateDays,
   formatUtcIsoDate,
+  getUtcMinus12hToday,
   type CreateMagicLinkRequest,
   type CreateMagicLinkResponse,
   type EnsureReviewerTripsRequest,
@@ -359,7 +360,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         getDoc(doc(travelerClient.db, 'magicLinks', 'any-hash'))
       );
       await expectPermissionDenied(() =>
-        setDoc(doc(travelerClient.db, 'magicLinks', 'any-hash'), { used: false })
+        setDoc(doc(travelerClient.db, 'magicLinks', 'any-hash'), { legID: '904218' })
       );
       await expectPermissionDenied(() =>
         getDoc(doc(travelerClient.db, 'reviewerClaims', sha256Hex(REVIEWER_EMAIL)))
@@ -869,8 +870,8 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
     });
   });
 
-  describe('3. createMagicLink & redeemMagicLink single-use, switch-guard & token-mint flow', () => {
-    it('mints hashed 15-min magic link, protects cross-UID sessions without burning, authenticates custom token, and blocks replay', async () => {
+  describe('3. createMagicLink & redeemMagicLink expiry, switch-guard & token-mint flow', () => {
+    it('stores only a hash, asks before switching accounts, opens again, and stops working 3 days after check-in', async () => {
       const createUnauth = httpsCallable<CreateMagicLinkRequest, CreateMagicLinkResponse>(
         unauthClient.functions,
         'createMagicLink'
@@ -898,9 +899,8 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         .doc(sha256Hex(created.data.code))
         .get();
       assert.equal(hashedDoc.exists, true);
-      assert.equal(hashedDoc.data()?.['used'], false);
 
-      // Malformed & expired magic links return invalid_or_expired
+      // Malformed & unknown codes return invalid_or_expired
       const redeemUnauth = httpsCallable<RedeemMagicLinkRequest, RedeemMagicLinkResponse>(
         unauthClient.functions,
         'redeemMagicLink'
@@ -909,22 +909,11 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         status: 'invalid_or_expired',
       });
 
-      const expiredRaw = 'E'.repeat(43);
-      await adminDb
-        .collection('magicLinks')
-        .doc(sha256Hex(expiredRaw))
-        .set({
-          uid: TRAVELER_UID,
-          legID: '904218',
-          createdAt: adminFirestoreModule.Timestamp.fromMillis(Date.now() - 120_000),
-          expiresAt: adminFirestoreModule.Timestamp.fromMillis(Date.now() - 1_000),
-          used: false,
-        });
-      assert.deepEqual((await redeemUnauth({ code: expiredRaw })).data, {
+      assert.deepEqual((await redeemUnauth({ code: 'E'.repeat(43) })).data, {
         status: 'invalid_or_expired',
       });
 
-      // Cross-account session WITHOUT confirmSwitch MUST NOT burn the link
+      // Someone signed in to another account is asked first
       const redeemAsOtherUser = httpsCallable<RedeemMagicLinkRequest, RedeemMagicLinkResponse>(
         noTripsClient.functions,
         'redeemMagicLink'
@@ -935,13 +924,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       });
       assert.deepEqual(switchCheck.data, { status: 'requires_switch_confirmation' });
 
-      const stillUnused = await adminDb
-        .collection('magicLinks')
-        .doc(sha256Hex(created.data.code))
-        .get();
-      assert.equal(stillUnused.data()?.['used'], false);
-
-      // Confirming switch redeems atomically and returns a valid customToken for TRAVELER_UID
+      // Confirming the switch returns a valid customToken for TRAVELER_UID
       const redeemed = await redeemAsOtherUser({
         code: created.data.code,
         confirmSwitch: true,
@@ -957,9 +940,23 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         assert.equal(cred.user.uid, TRAVELER_UID);
       }
 
-      // Second redemption attempt MUST return already_used
-      const replay = await redeemUnauth({ code: created.data.code });
-      assert.deepEqual(replay.data, { status: 'already_used' });
+      // The same link opens again until 3 days after check-in, and follows a stay that is moved
+      const tripRef = adminDb.doc(`users/${TRAVELER_UID}/trips/904218`);
+      const { arrivalDate } = (await tripRef.get()).data() as InternationalTripDoc;
+      const statusWithCheckIn = async (daysFromToday: number) => {
+        await tripRef.update({
+          arrivalDate: addDaysToIsoDate(getUtcMinus12hToday(), daysFromToday),
+        });
+        return (await redeemUnauth({ code: created.data.code })).data.status;
+      };
+      try {
+        assert.equal(await statusWithCheckIn(7), 'redeemed');
+        assert.equal(await statusWithCheckIn(-3), 'redeemed');
+        assert.equal(await statusWithCheckIn(-4), 'invalid_or_expired');
+        assert.equal(await statusWithCheckIn(1), 'redeemed');
+      } finally {
+        await tripRef.update({ arrivalDate });
+      }
     });
   });
 

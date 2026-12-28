@@ -53,7 +53,7 @@ describe('MagicLinkPage', () => {
     return { fixture, redeemMagicLink, signInWithMagicCustomToken, navigateSpy };
   }
 
-  it('requires explicit button click before redeeming (bot-safe) and navigates on signed-out redemption', async () => {
+  it('signs in and opens the trip that the link was made for, without a click', async () => {
     const redeemMock = vi.fn().mockResolvedValue({
       status: 'redeemed',
       customToken: 'tok-123',
@@ -67,17 +67,10 @@ describe('MagicLinkPage', () => {
 
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
-    expect(redeemMagicLink).not.toHaveBeenCalled();
+    expect(el.textContent).toContain('Opening your trip…');
+    expect(el.querySelector('button')).toBeNull();
 
-    const btn = el.querySelector('button') as HTMLButtonElement;
-    expect(btn.textContent?.trim()).toBe(
-      'Continue to your upcoming trip Flight Details form'
-    );
-
-    btn.click();
-    await fixture.whenStable();
-
-    expect(redeemMagicLink).toHaveBeenCalledWith(validCode, false);
+    expect(redeemMagicLink).toHaveBeenCalledExactlyOnceWith(validCode, false);
     expect(signInWithMagicCustomToken).toHaveBeenCalledWith('tok-123');
     expect(navigateSpy).toHaveBeenCalledWith(['/trips', '904218'], { replaceUrl: true });
   });
@@ -100,11 +93,7 @@ describe('MagicLinkPage', () => {
 
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('notrips@example.com');
-
-    (el.querySelector('button') as HTMLButtonElement).click();
-    await fixture.whenStable();
-
+    expect(signInWithMagicCustomToken).not.toHaveBeenCalled();
     expect(el.textContent).toContain(
       'You are currently signed in with a different account. Switch accounts to view this trip?'
     );
@@ -122,7 +111,20 @@ describe('MagicLinkPage', () => {
     expect(navigateSpy).toHaveBeenCalledWith(['/trips', '904218'], { replaceUrl: true });
   });
 
-  it('shows unavailable notice with Google sign-in button for malformed or already-used codes', async () => {
+  it('shows unavailable notice when the server says the link has expired', async () => {
+    const { fixture, signInWithMagicCustomToken } = setup({
+      code: validCode,
+      currentUser: null,
+      redeemMock: vi.fn().mockResolvedValue({ status: 'invalid_or_expired' }),
+    });
+
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain("This link has expired or isn't valid.");
+    expect(signInWithMagicCustomToken).not.toHaveBeenCalled();
+  });
+
+  it('shows unavailable notice with Google sign-in button for malformed codes', async () => {
     const { fixture, redeemMagicLink } = setup({
       code: 'short-invalid',
       currentUser: null,
@@ -131,7 +133,7 @@ describe('MagicLinkPage', () => {
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
     expect(redeemMagicLink).not.toHaveBeenCalled();
-    expect(el.textContent).toContain('This link has expired or has already been used.');
+    expect(el.textContent).toContain("This link has expired or isn't valid.");
     expect(el.querySelector('a')?.textContent?.trim()).toBe('Sign in with Google');
   });
 
@@ -154,12 +156,11 @@ describe('MagicLinkPage', () => {
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
 
-    (el.querySelector('button') as HTMLButtonElement).click();
-    await fixture.whenStable();
-
-    // Must accurately report link was verified (NOT "not consumed")
-    expect(el.textContent).toContain('Your reservation link was verified, but sign-in could not complete.');
-    expect(el.textContent).not.toContain('has not been consumed');
+    await vi.waitFor(() =>
+      expect(el.textContent).toContain(
+        'Your reservation link was verified, but sign-in could not complete.'
+      )
+    );
     expect(redeemMagicLink).toHaveBeenCalledTimes(1);
 
     // Clicking Try Again retries ONLY signInWithMagicCustomToken with retained token
@@ -193,11 +194,8 @@ describe('MagicLinkPage', () => {
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
 
-    (el.querySelector('button') as HTMLButtonElement).click();
-    await fixture.whenStable();
-
-    expect(el.textContent).toContain(
-      'You are signed in, but we could not open your trip page.'
+    await vi.waitFor(() =>
+      expect(el.textContent).toContain('You are signed in, but we could not open your trip page.')
     );
     expect(redeemMagicLink).toHaveBeenCalledTimes(1);
     expect(signInWithMagicCustomToken).toHaveBeenCalledTimes(1);
