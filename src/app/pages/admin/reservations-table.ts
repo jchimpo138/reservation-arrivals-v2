@@ -1,0 +1,46 @@
+import { DatePipe } from '@angular/common';
+import { Component, input, model } from '@angular/core';
+import type { Reservation } from '../../../../shared/flight-info.schema';
+import { LocalTimePipe } from '../../core/local-time-pipe';
+import { STATUS_LABELS, type ReservationSort, type SortColumn } from './reservation-list';
+
+/** One row per leg. The column headers sort the list. */
+@Component({
+  selector: 'app-reservations-table',
+  imports: [DatePipe, LocalTimePipe],
+  templateUrl: './reservations-table.html',
+  styleUrl: './reservations-table.css',
+})
+export class ReservationsTable {
+  /** Already filtered and sorted. */
+  readonly reservations = input.required<readonly Reservation[]>();
+  readonly sort = model.required<ReservationSort>();
+
+  protected readonly statusLabels = STATUS_LABELS;
+  protected readonly columns: ReadonlyArray<{ readonly id: SortColumn; readonly label: string }> = [
+    { id: 'name', label: 'Name' },
+    { id: 'resID', label: 'Reservation' },
+    { id: 'legID', label: 'Leg' },
+    { id: 'resortName', label: 'Resort' },
+    { id: 'checkInDate', label: 'Check-in' },
+    { id: 'numOfGuests', label: 'Guests' },
+    { id: 'status', label: 'Status' },
+    { id: 'flight', label: 'Flight' },
+  ];
+
+  protected directionOf(column: SortColumn): 'ascending' | 'descending' | null {
+    const sort = this.sort();
+    if (sort.column !== column) {
+      return null;
+    }
+    return sort.descending ? 'descending' : 'ascending';
+  }
+
+  /** Choosing the column that the list is already sorted by turns the order around. */
+  protected sortBy(column: SortColumn): void {
+    this.sort.update((sort) => ({
+      column,
+      descending: sort.column === column && !sort.descending,
+    }));
+  }
+}

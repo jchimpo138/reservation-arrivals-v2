@@ -49,6 +49,7 @@ import {
   type EnsureReviewerTripsRequest,
   type EnsureReviewerTripsResponse,
   type FlightInfoPayload,
+  type GetReservationsResponse,
   type GetResortArrivalsRequest,
   type GetResortsResponse,
   type InternationalTripDoc,
@@ -137,6 +138,14 @@ async function getResortArrivals(client: TestClient, resortId?: string): Promise
     'getResortArrivals'
   );
   return (await callable({ resortId })).data;
+}
+
+async function getReservations(client: TestClient): Promise<GetReservationsResponse> {
+  const callable = httpsCallable<void, GetReservationsResponse>(
+    client.functions,
+    'getReservations'
+  );
+  return (await callable()).data;
 }
 
 async function expectPermissionDenied(operation: () => Promise<unknown>): Promise<void> {
@@ -1492,8 +1501,30 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       }
     });
 
+    it('gives testers every reservation of every guest, and nobody else any', async () => {
+      const tester = createTestClient('admin-tester-client');
+      await signInWithGoogle(tester, TESTER_EMAIL);
+      const { reservations } = await getReservations(tester);
+      const allTrips = await adminDb.collectionGroup('trips').get();
+      const atResorts = allTrips.docs.filter((doc) =>
+        RESORTS.some(({ name }) => name === doc.data()['resortName'])
+      );
+      assert.equal(reservations.length, atResorts.length);
+      assert.deepEqual(
+        [...new Set(reservations.map(({ resortName }) => resortName))].sort(),
+        RESORTS.map(({ name }) => name).sort()
+      );
+      assert.ok(reservations.every(({ name, legID, status }) => name && legID && status));
+
+      for (const email of [STAFF_EMAIL, 'some.guest@example.com']) {
+        const client = createTestClient(`admin-refused-${email}`);
+        await signInWithGoogle(client, email);
+        await expectPermissionDenied(() => getReservations(client));
+      }
+    });
+
     it('refuses visitors, guests, and staff who came in through a magic link', async () => {
-      for (const request of [getResortArrivals, getResortNames]) {
+      for (const request of [getResortArrivals, getResortNames, getReservations]) {
         await assert.rejects(
           () => request(unauthClient),
           (err: unknown) => (err as { code?: string }).code === 'functions/unauthenticated'
@@ -1517,11 +1548,13 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       assert.deepEqual(await getResortNames(staff), []);
       await expectPermissionDenied(() => getResortArrivals(staff));
       await expectPermissionDenied(() => getResortArrivals(staff, RESORT.id));
+      await expectPermissionDenied(() => getReservations(staff));
 
       // Testers keep every page, whichever way they came in
       const tester = await signInByLink(TESTER_EMAIL);
       assert.equal((await getResortNames(tester)).length, RESORTS.length);
       assert.equal((await getResortArrivals(tester, RESORT.id)).resortName, RESORT.name);
+      assert.ok((await getReservations(tester)).reservations.length > 0);
     });
   });
 

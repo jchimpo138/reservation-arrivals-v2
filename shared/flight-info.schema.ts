@@ -188,6 +188,28 @@ export interface ResortArrivals {
   noPickup: ResortBooking[];
 }
 
+export type ReservationStatus = 'needs-info' | 'confirmed' | 'no-pickup' | 'past';
+
+/** One leg of a guest's reservation, as the Admin page lists it. */
+export interface Reservation {
+  name: string;
+  resID: number;
+  legID: string;
+  confirmationNumber: string;
+  resortName: string;
+  checkInDate: string;
+  checkOutDate: string;
+  numOfGuests: number;
+  status: ReservationStatus;
+  /** The guest entered details that the reservation service has not confirmed. */
+  hasUnconfirmedDetails: boolean;
+  flight: Pick<FlightInfoPayload, 'flightNumber' | 'arrivalDate' | 'arrivalTime'> | null;
+}
+
+export interface GetReservationsResponse {
+  reservations: Reservation[];
+}
+
 export type FlightInfoField =
   | 'airline'
   | 'flightNumber'

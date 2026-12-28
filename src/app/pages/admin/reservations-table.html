@@ -1,0 +1,68 @@
+<!-- Can be scrolled with the keyboard on screens too narrow for every column -->
+<div class="scroller" role="region" aria-label="Reservations" tabindex="0">
+  <table>
+    <caption class="sr-only">
+      Reservations. The buttons in the column headers sort the list.
+    </caption>
+    <thead>
+      <tr>
+        @for (column of columns; track column.id) {
+          <th scope="col" [attr.aria-sort]="directionOf(column.id)">
+            <button type="button" (click)="sortBy(column.id)">
+              {{ column.label }}
+              <span class="arrow" aria-hidden="true">
+                @switch (directionOf(column.id)) {
+                  @case ('ascending') {
+                    ▲
+                  }
+                  @case ('descending') {
+                    ▼
+                  }
+                  @default {
+                    ↕
+                  }
+                }
+              </span>
+            </button>
+          </th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (reservation of reservations(); track reservation.legID) {
+        <tr>
+          <th scope="row">{{ reservation.name }}</th>
+          <td>
+            {{ reservation.resID }}
+            <br /><span class="sub">{{ reservation.confirmationNumber }}</span>
+          </td>
+          <td>{{ reservation.legID }}</td>
+          <td class="resort">{{ reservation.resortName }}</td>
+          <td class="date">
+            {{ reservation.checkInDate | date: 'MMM d, y' }}
+            <br /><span class="sub">to {{ reservation.checkOutDate | date: 'MMM d, y' }}</span>
+          </td>
+          <td>{{ reservation.numOfGuests }}</td>
+          <td>
+            <span [class]="'badge status-' + reservation.status">
+              {{ statusLabels[reservation.status] }}
+            </span>
+            @if (reservation.hasUnconfirmedDetails) {
+              <span class="sub unconfirmed">Newest details not confirmed</span>
+            }
+          </td>
+          <td class="date">
+            @if (reservation.flight; as flight) {
+              {{ flight.flightNumber }}
+              <br /><span class="sub">
+                {{ flight.arrivalDate | date: 'MMM d' }}, {{ flight.arrivalTime | localTime }}
+              </span>
+            } @else {
+              <span class="sub">None</span>
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

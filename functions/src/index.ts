@@ -6,6 +6,7 @@ if (getApps().length === 0) {
 
 export { createMagicLink } from './createMagicLink';
 export { ensureReviewerTrips } from './ensureReviewerTrips';
+export { getReservations } from './getReservations';
 export { getResortArrivals } from './getResortArrivals';
 export { getResorts } from './getResorts';
 export { redeemMagicLink } from './redeemMagicLink';

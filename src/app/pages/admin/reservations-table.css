@@ -1,0 +1,87 @@
+.scroller {
+  overflow-x: auto;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background: #ffffff;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+th,
+td {
+  padding: 0.55rem 0.6rem;
+  text-align: left;
+  vertical-align: top;
+}
+tbody tr {
+  border-top: 1px solid #e5e7eb;
+}
+thead th {
+  padding: 0;
+  background: #f3f4f6;
+  white-space: nowrap;
+}
+thead button {
+  width: 100%;
+  padding: 0.6rem;
+  border: 0;
+  background: none;
+  color: #111827;
+  font-weight: 600;
+  text-align: left;
+}
+thead button:hover {
+  background: #e5e7eb;
+}
+thead button:focus-visible {
+  outline-offset: -3px;
+}
+.arrow {
+  color: #6b7280;
+  font-size: 0.75rem;
+}
+[aria-sort] .arrow {
+  color: #1d4ed8;
+}
+.resort {
+  min-width: 9rem;
+}
+.date {
+  white-space: nowrap;
+}
+.sub {
+  color: #4b5563;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+.unconfirmed {
+  display: block;
+  margin-top: 0.2rem;
+  white-space: normal;
+}
+.badge {
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.status-needs-info {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #f59e0b;
+}
+.status-confirmed {
+  background: #dcfce7;
+  color: #166534;
+  border-color: #22c55e;
+}
+.status-no-pickup {
+  background: #dbeafe;
+  color: #1e40af;
+  border-color: #60a5fa;
+}
+.status-past {
+  background: #f3f4f6;
+  color: #374151;
+  border-color: #9ca3af;
+}

@@ -1,0 +1,62 @@
+@switch (status()) {
+  @case ('loading') {
+    <section class="card">
+      <p role="status">Loading all reservations…</p>
+    </section>
+  }
+  @case ('denied') {
+    <section class="card" aria-labelledby="denied-heading">
+      <h2 id="denied-heading">No admin access</h2>
+      <p>This account can't see the reservations of other guests.</p>
+    </section>
+  }
+  @case ('error') {
+    <section class="card" aria-labelledby="error-heading">
+      <h2 id="error-heading">Unable to load reservations</h2>
+      <div class="banner banner-danger" role="alert">
+        Couldn't load the reservations. Please try again.
+      </div>
+      <button type="button" class="btn btn-primary" (click)="refresh()">Try Again</button>
+    </section>
+  }
+  @case ('ready') {
+    @if (list(); as data) {
+      <div class="page-header">
+        <div>
+          <h2>All Reservations</h2>
+          <p class="sub">Every trip at every resort. A reservation with several legs has a row for each.</p>
+        </div>
+        <div class="refresh">
+          <span class="sub">Updated {{ data.updatedAt | localTime }}</span>
+          <button type="button" class="btn btn-secondary" (click)="refresh()">
+            {{ refreshing() ? 'Refreshing…' : 'Refresh' }}
+          </button>
+        </div>
+      </div>
+
+      <p class="banner banner-info">
+        This is a demo, so every tester can open this page. It shows all testers' reservations, under
+        made-up names.
+      </p>
+
+      @if (data.refreshFailed) {
+        <div class="banner banner-warning" role="status">
+          Couldn't refresh the list. It may be out of date.
+        </div>
+      }
+
+      <app-reservation-filter-bar [(filters)]="filters" />
+
+      <p class="count" role="status">
+        @if (shown().length > 0) {
+          Showing {{ shown().length }} of {{ data.reservations.length }} trips
+        } @else {
+          No trips match these filters.
+        }
+      </p>
+      @if (shown().length > 0) {
+        <app-reservations-table [reservations]="shown()" [(sort)]="sort" />
+      }
+    }
+  }
+}

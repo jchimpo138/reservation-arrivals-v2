@@ -43,7 +43,7 @@ describe('MainNav', () => {
   it('gives testers their flights, the resorts and Admin, and marks where they are', async () => {
     const { fixture, el, items, marked, goTo } = setup();
     await fixture.whenStable();
-    expect(items()).toEqual(['My Flights', 'Resort Arrivals ▾', 'Admin (soon)']);
+    expect(items()).toEqual(['My Flights', 'Resort Arrivals ▾', 'Admin']);
     expect(marked()).toEqual([]);
 
     await goTo('/trips/904218');
@@ -51,6 +51,8 @@ describe('MainNav', () => {
     expect(el.querySelector('[aria-current]')?.textContent).toBe('My Flights');
     await goTo('/resorts/city');
     expect(marked()).toEqual(['Resort Arrivals']);
+    await goTo('/admin');
+    expect(marked()).toEqual(['Admin']);
   });
 
   it('stays in place when a tester signs in again through their own magic link', async () => {

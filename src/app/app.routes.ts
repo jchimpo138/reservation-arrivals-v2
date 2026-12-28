@@ -57,6 +57,12 @@ export const routes: Routes = [
       import('./pages/resort-arrivals/resort-arrivals-page').then((m) => m.ResortArrivalsPage),
   },
   {
+    path: 'admin',
+    title: pageTitle('Admin'),
+    canActivate: [authGuard],
+    loadComponent: () => import('./pages/admin/admin-page').then((m) => m.AdminPage),
+  },
+  {
     path: '**',
     redirectTo: 'trips',
   },

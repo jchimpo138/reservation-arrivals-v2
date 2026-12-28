@@ -1,0 +1,42 @@
+<div class="filters" role="search" aria-label="Filter reservations">
+  <div class="form-field search">
+    <label for="filter-search">Search</label>
+    <input
+      id="filter-search"
+      type="search"
+      autocomplete="off"
+      placeholder="Name or number"
+      aria-describedby="hint-search"
+      [formField]="filterForm.search"
+    />
+  </div>
+  <div class="form-field">
+    <label for="filter-resort">Resort</label>
+    <select id="filter-resort" [formField]="filterForm.resortName">
+      <option value="">All resorts</option>
+      @for (resort of resorts; track resort.id) {
+        <option [value]="resort.name">{{ resort.name }}</option>
+      }
+    </select>
+  </div>
+  <div class="form-field">
+    <label for="filter-status">Status</label>
+    <select id="filter-status" [formField]="filterForm.status">
+      <option value="">All statuses</option>
+      @for (status of statuses; track status.value) {
+        <option [value]="status.value">{{ status.label }}</option>
+      }
+    </select>
+  </div>
+  <button
+    type="button"
+    class="btn btn-secondary"
+    [attr.aria-disabled]="!isFiltering()"
+    (click)="clear()"
+  >
+    Clear Filters
+  </button>
+  <p id="hint-search" class="field-hint">
+    Search by name, or by reservation, confirmation or leg number.
+  </p>
+</div>

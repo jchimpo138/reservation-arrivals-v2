@@ -1,0 +1,26 @@
+.filters {
+  display: grid;
+  grid-template-columns: 1.2fr 1.2fr 1fr auto;
+  align-items: end;
+  gap: 0.35rem 0.75rem;
+}
+.form-field {
+  min-width: 0;
+}
+.field-hint {
+  grid-column: 1 / -1;
+}
+@media (max-width: 45rem) {
+  .filters {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+  }
+  .search,
+  .btn {
+    grid-column: 1 / -1;
+  }
+  .field-hint {
+    grid-row: 2;
+    margin-top: -0.4rem;
+  }
+}

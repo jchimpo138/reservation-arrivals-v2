@@ -11,7 +11,15 @@
         >
       </li>
       <li><app-resorts-menu [resorts]="resorts()" /></li>
-      <li class="nav-item">Admin <span class="soon">(soon)</span></li>
+      <li>
+        <a
+          class="nav-item"
+          routerLink="/admin"
+          routerLinkActive="current"
+          [ariaCurrentWhenActive]="true"
+          >Admin</a
+        >
+      </li>
     </ul>
   </nav>
 }

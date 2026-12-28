@@ -18,6 +18,7 @@ a {
 
 button,
 input,
+select,
 textarea {
   font: inherit;
 }
@@ -213,6 +214,7 @@ button[aria-disabled='true'] {
 }
 
 .form-field input,
+.form-field select,
 .form-field textarea {
   padding: 0.5rem 0.65rem;
   border: 1px solid #9ca3af;
