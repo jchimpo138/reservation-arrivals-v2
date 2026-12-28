@@ -1,0 +1,32 @@
+<!-- aria-disabled, not disabled, at the limits: a disabled button drops keyboard focus -->
+<div
+  class="stepper"
+  role="group"
+  [attr.aria-labelledby]="labelledBy()"
+  [attr.aria-describedby]="describedBy()"
+>
+  <button
+    #removeButton
+    id="guests-decrease"
+    type="button"
+    class="btn"
+    aria-label="Remove one guest"
+    [disabled]="disabled()"
+    [attr.aria-disabled]="value() <= minGuests"
+    (click)="removeGuest()"
+  >
+    −
+  </button>
+  <output id="field-num-guests">{{ value() }}</output>
+  <button
+    id="guests-increase"
+    type="button"
+    class="btn"
+    aria-label="Add one guest"
+    [disabled]="disabled()"
+    [attr.aria-disabled]="value() >= limit()"
+    (click)="addGuest()"
+  >
+    +
+  </button>
+</div>

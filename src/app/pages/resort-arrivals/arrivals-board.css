@@ -1,0 +1,46 @@
+h3 {
+  margin: 1.75rem 0 0.5rem;
+  font-size: 1.15rem;
+}
+h4 {
+  margin: 1.1rem 0 0.5rem;
+  font-size: 1rem;
+}
+.sub {
+  color: #4b5563;
+  font-size: 0.95rem;
+  font-weight: 400;
+}
+.arrival-list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.arrival {
+  display: grid;
+  grid-template-columns: 6.5rem 1.4fr 1fr 1.4fr;
+  gap: 0.4rem 1rem;
+  padding: 0.85rem 1.1rem;
+  overflow-wrap: anywhere;
+}
+.arrival p {
+  margin: 0;
+}
+.when {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.arrival .notes {
+  grid-column: 2 / -1;
+  white-space: pre-line;
+}
+@media (max-width: 600px) {
+  .arrival {
+    grid-template-columns: 1fr 1fr;
+  }
+  .arrival .notes {
+    grid-column: 1 / -1;
+  }
+}

@@ -1,0 +1,54 @@
+@switch (status()) {
+  @case ('loading') {
+    <section class="card">
+      <p role="status">Loading upcoming arrivals…</p>
+    </section>
+  }
+  @case ('denied') {
+    <section class="card" aria-labelledby="denied-heading">
+      <h2 id="denied-heading">No resort access</h2>
+      <p>
+        This page is for resort staff, and this account isn't set up for a resort. If you have a
+        work account, sign out and sign in with that one.
+      </p>
+    </section>
+  }
+  @case ('error') {
+    <section class="card" aria-labelledby="error-heading">
+      <h2 id="error-heading">Unable to load arrivals</h2>
+      <div class="banner banner-danger" role="alert">
+        Couldn't load upcoming arrivals. Please try again.
+      </div>
+      <button type="button" class="btn btn-primary" (click)="refresh()">Try Again</button>
+    </section>
+  }
+  @case ('ready') {
+    @if (list(); as data) {
+      <div class="page-header">
+        <div>
+          <h2>{{ data.arrivals.resortName }}</h2>
+          <p class="sub">
+            Upcoming arrivals
+            @if (data.arrivals.arrivalAirport) {
+              · {{ data.arrivals.arrivalAirport }}
+            }
+          </p>
+        </div>
+        <div class="refresh">
+          <span class="sub">Updated {{ data.updatedAt | localTime }}</span>
+          <button type="button" class="btn btn-secondary" (click)="refresh()">
+            {{ refreshing() ? 'Refreshing…' : 'Refresh' }}
+          </button>
+        </div>
+      </div>
+
+      @if (refreshFailed()) {
+        <div class="banner banner-warning" role="status">
+          Couldn't refresh the list. It may be out of date.
+        </div>
+      }
+
+      <app-arrivals-board [arrivals]="data.arrivals" [today]="data.today" />
+    }
+  }
+}

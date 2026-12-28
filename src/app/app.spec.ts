@@ -4,7 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 import type { User } from 'firebase/auth';
 import { APP_TITLE } from '../../shared/flight-info.schema';
 import { App } from './app';
-import { AuthService } from './core/auth.service';
+import { AuthService } from './core/auth-service';
 
 @Component({
   selector: 'app-stub-magic',
@@ -88,6 +88,26 @@ describe('App', () => {
 
     expect(router.url).toBe('/magic-link?code=coldstart123');
     expect((fixture.nativeElement as HTMLElement).querySelector('#magic-stub')).not.toBeNull();
+  });
+
+  it('moves keyboard focus to the new page after navigating, but not on the first load', async () => {
+    await configureWithRoutes([
+      { path: 'login', title: 'Sign In', component: StubLoginComponent },
+      { path: 'magic-link', title: 'Reservation Link', component: StubMagicComponent },
+    ]);
+    const router = TestBed.inject(Router);
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const main = (fixture.nativeElement as HTMLElement).querySelector('main');
+
+    await router.navigateByUrl('/login');
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(document.body);
+
+    await router.navigateByUrl('/magic-link');
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(main);
+    expect(document.title).toBe('Reservation Link');
   });
 
   it('redirects protected routes to /login when another tab signs an active user out, while leaving /magic-link untouched', async () => {

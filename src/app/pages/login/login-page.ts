@@ -1,0 +1,54 @@
+import { Component, inject, signal } from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import { filter, firstValueFrom } from 'rxjs';
+import { AuthService } from '../../core/auth-service';
+import { TripsService } from '../../core/trips-service';
+
+@Component({
+  selector: 'app-login-page',
+  templateUrl: './login-page.html',
+  styleUrl: './login-page.css',
+})
+export class LoginPage {
+  private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly loadedStatus = toObservable(inject(TripsService).status).pipe(
+    filter((status) => status !== 'idle' && status !== 'loading'),
+  );
+
+  protected readonly forResort =
+    inject(ActivatedRoute).snapshot.queryParamMap.get('for') === 'resort';
+  protected readonly signingIn = signal(false);
+  protected readonly errorMessage = signal<string | null>(null);
+
+  protected async signInWithGoogle(): Promise<void> {
+    if (this.signingIn()) {
+      return;
+    }
+    this.signingIn.set(true);
+    this.errorMessage.set(null);
+
+    try {
+      await this.authService.signInWithGoogle();
+      await this.router.navigate([this.forResort ? '/resort' : await this.findStartPage()]);
+    } catch (error: unknown) {
+      const code = (error as { code?: string })?.code ?? '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        this.errorMessage.set('Sign-in was cancelled. Click "Sign in with Google" to try again.');
+      } else {
+        this.errorMessage.set(
+          'Unable to complete Google sign-in right now. Please try again.'
+        );
+      }
+    } finally {
+      this.signingIn.set(false);
+    }
+  }
+
+  /** Accounts without trips skip the trips page, so resort staff go straight to their arrivals. */
+  private async findStartPage(): Promise<string> {
+    const status = await firstValueFrom(this.loadedStatus);
+    return status === 'empty' ? '/no-trips' : '/trips';
+  }
+}

@@ -1,0 +1,34 @@
+@switch (tripsService.status()) {
+  @case ('idle')
+  @case ('loading') {
+    <section class="card" aria-live="polite">
+      <p role="status">Loading your upcoming international trips…</p>
+    </section>
+  }
+  @case ('error') {
+    <section class="card" aria-labelledby="trips-error-heading">
+      <h2 id="trips-error-heading">Unable to load reservations</h2>
+      <div class="banner banner-danger" role="alert">{{ tripsService.errorMessage() }}</div>
+      <button type="button" class="btn btn-primary" (click)="tripsService.retry()">
+        Try Again
+      </button>
+    </section>
+  }
+  @case ('ready') {
+    <div class="dashboard">
+      @for (group of groups(); track group.id) {
+        <section [attr.aria-labelledby]="group.id">
+          <h2 [id]="group.id">{{ group.heading }} ({{ group.trips.length }})</h2>
+          <div class="trip-list">
+            @for (trip of group.trips; track trip.legID) {
+              <app-trip-card [trip]="trip" />
+            }
+          </div>
+        </section>
+      }
+    </div>
+  }
+  @default {
+    <p role="status">Checking your upcoming trips…</p>
+  }
+}

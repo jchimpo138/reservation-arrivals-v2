@@ -1,0 +1,27 @@
+<section class="card auth-card" aria-labelledby="login-heading">
+  @if (forResort) {
+    <h2 id="login-heading">Sign in to see your resort's arrivals</h2>
+    <p>Use the Google account that your resort access is set up for.</p>
+  } @else {
+    <h2 id="login-heading">Sign in to submit your arrival flight details</h2>
+    <p>
+      Sign in with the Google account associated with your upcoming international resort stay so
+      the resort can coordinate your airport pickup.
+    </p>
+  }
+
+  @if (errorMessage(); as error) {
+    <div class="banner banner-danger" role="alert">
+      {{ error }}
+    </div>
+  }
+
+  <button
+    type="button"
+    class="btn btn-primary"
+    [disabled]="signingIn()"
+    (click)="signInWithGoogle()"
+  >
+    {{ signingIn() ? 'Signing in…' : 'Sign in with Google' }}
+  </button>
+</section>

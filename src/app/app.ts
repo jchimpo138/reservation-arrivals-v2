@@ -1,7 +1,7 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { Component, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { APP_TITLE } from '../../shared/flight-info.schema';
-import { AuthService } from './core/auth.service';
+import { AuthService } from './core/auth-service';
 
 function isPublicRoute(url: string): boolean {
   const path = url.split('?')[0].split('#')[0];
@@ -19,6 +19,7 @@ export class App {
   protected readonly authService = inject(AuthService);
   protected readonly title = signal(APP_TITLE);
   protected readonly signingOut = signal(false);
+  private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
 
   // Only redirect on an active signed-in -> signed-out transition (e.g. sign-out in another tab).
   // Never redirect cold-start signed-out visitors while lazy public routes (/magic-link) are loading;
@@ -44,7 +45,14 @@ export class App {
     });
   }
 
-  protected async onSignOut(): Promise<void> {
+  /** Following a link removes it from the page, so keyboard focus moves on to the new page. */
+  protected focusNewPage(): void {
+    if (this.router.lastSuccessfulNavigation()) {
+      this.main().nativeElement.focus();
+    }
+  }
+
+  protected async signOut(): Promise<void> {
     if (this.signingOut()) {
       return;
     }

@@ -1,0 +1,8 @@
+.back-nav {
+  margin: 0 0 1rem;
+}
+.detail-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}

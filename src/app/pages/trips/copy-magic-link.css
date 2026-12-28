@@ -1,0 +1,20 @@
+/* The button lines up with the card's other actions, and the result takes the row below them */
+:host {
+  display: contents;
+}
+.output {
+  flex-basis: 100%;
+  margin: 0.1rem 0 0;
+}
+.message {
+  margin: 0 0 0.45rem;
+  font-size: 0.9rem;
+}
+.magic-link-input {
+  width: 100%;
+  padding: 0.4rem 0.55rem;
+  border: 1px solid #93c5fd;
+  border-radius: 4px;
+  background: #ffffff;
+  font-size: 0.85rem;
+}

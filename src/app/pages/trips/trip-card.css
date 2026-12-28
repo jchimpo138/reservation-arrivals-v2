@@ -1,0 +1,30 @@
+.trip-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+.resort-name {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.destination {
+  margin: 0.2rem 0 0;
+  color: #4b5563;
+  font-size: 0.95rem;
+}
+app-confirmed-flight {
+  margin-bottom: 1rem;
+}
+h4 {
+  margin: 0 0 0.3rem;
+  font-size: 0.9rem;
+  color: #166534;
+}
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}

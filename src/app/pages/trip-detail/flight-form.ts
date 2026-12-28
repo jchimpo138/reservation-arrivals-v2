@@ -1,0 +1,282 @@
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DestroyRef,
+  DOCUMENT,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  model,
+  signal,
+  viewChild,
+} from '@angular/core';
+import {
+  disabled,
+  form,
+  FormField,
+  FormRoot,
+  MAX_LENGTH,
+  metadata,
+  REQUIRED,
+  validateTree,
+  type FieldTree,
+  type TreeValidationResult,
+} from '@angular/forms/signals';
+import { RouterLink } from '@angular/router';
+import {
+  AIRLINE_MAX_LENGTH,
+  COMMENTS_MAX_LENGTH,
+  getRoomCapacity,
+  MAX_GUESTS,
+  normalizeFlightNumber,
+  validateFlightInfoInput,
+  type FlightInfoFieldErrors,
+  type InternationalTripDoc,
+} from '../../../../shared/flight-info.schema';
+import { FlightSubmissionService } from '../../core/flight-submission-service';
+import { TripsService } from '../../core/trips-service';
+import { applyAirlineCode, findAirlineCode } from './airline-codes';
+import { AirlineFields } from './airline-fields';
+import { CommentsField } from './comments-field';
+import { fromPayload, type FlightFormValue } from './flight-form-value';
+import { GuestStepper } from './guest-stepper';
+import { OutcomeBanner } from './outcome-banner';
+import { describeSubmission, type SubmissionFeedback } from './submission-feedback';
+
+const FIELD_NAMES = [
+  'airline',
+  'flightNumber',
+  'arrivalDate',
+  'arrivalTime',
+  'numOfGuests',
+  'comments',
+] as const satisfies ReadonlyArray<keyof FlightFormValue>;
+
+/** Browsers don't say what is missing from a half-typed date or time, so these have no message. */
+const INCOMPLETE_MESSAGES: FlightInfoFieldErrors = {
+  arrivalDate: 'Arrival date is required.',
+  arrivalTime: 'Arrival time is required.',
+};
+
+function joinIds(...ids: Array<string | false>): string | null {
+  return ids.filter(Boolean).join(' ') || null;
+}
+
+/** Collects one trip's arrival flight and sends it to the resort. */
+@Component({
+  selector: 'app-flight-form',
+  imports: [
+    AirlineFields,
+    CommentsField,
+    FormField,
+    FormRoot,
+    GuestStepper,
+    OutcomeBanner,
+    RouterLink,
+  ],
+  templateUrl: './flight-form.html',
+  styleUrl: './flight-form.css',
+})
+export class FlightForm {
+  private readonly submissionService = inject(FlightSubmissionService);
+  private readonly tripsService = inject(TripsService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
+
+  readonly trip = input.required<InternationalTripDoc>();
+  readonly value = model.required<FlightFormValue>();
+
+  private readonly outcomeBanner = viewChild(OutcomeBanner);
+  private readonly submitButton = viewChild.required<ElementRef<HTMLButtonElement>>('submitButton');
+
+  protected readonly localToday = this.tripsService.localToday;
+  protected readonly roomCapacity = computed(() => getRoomCapacity(this.trip().roomType));
+  protected readonly maxGuests = computed(() =>
+    Math.min(this.roomCapacity() ?? MAX_GUESTS, MAX_GUESTS),
+  );
+
+  /** The same rules the server applies, so both reject the same details with the same messages. */
+  private readonly validation = computed(() => {
+    const value = this.value();
+    return validateFlightInfoInput(
+      {
+        ...value,
+        // A bare number is fine with a listed airline: its code is added on leaving the field
+        flightNumber: applyAirlineCode(
+          normalizeFlightNumber(value.flightNumber),
+          '',
+          findAirlineCode(value.airline),
+        ),
+      },
+      {
+        minDate: this.localToday(),
+        maxDate: this.trip().departureDate,
+        maxGuests: this.roomCapacity(),
+      },
+    );
+  });
+
+  protected readonly flightForm: FieldTree<FlightFormValue> = form(
+    this.value,
+    (path) => {
+      disabled(path, { when: ({ state }) => state.submitting() });
+      // Only sets the inputs' attributes. The shared rules below do the checking.
+      for (const field of [path.airline, path.flightNumber, path.arrivalDate, path.arrivalTime]) {
+        metadata(field, REQUIRED, () => true);
+      }
+      metadata(path.airline, MAX_LENGTH, () => AIRLINE_MAX_LENGTH);
+      metadata(path.comments, MAX_LENGTH, () => COMMENTS_MAX_LENGTH);
+      validateTree(path, () => {
+        const validation = this.validation();
+        return validation.valid ? [] : this.toFormErrors(validation.fieldErrors);
+      });
+    },
+    {
+      submission: {
+        action: () => this.sendToResort(),
+        onInvalid: () => {
+          this.clearMessages();
+          this.showErrors.set(true);
+          this.focusFirstError();
+        },
+      },
+    },
+  );
+
+  /** Off until a submission is rejected, so guests aren't told off while they first fill it in. */
+  private readonly showErrors = signal(false);
+  protected readonly errors = computed<FlightInfoFieldErrors>(() => {
+    const messages: FlightInfoFieldErrors = {};
+    if (this.showErrors()) {
+      messages.legID = this.flightForm().errors()[0]?.message;
+      for (const name of FIELD_NAMES) {
+        const error = this.flightForm[name]().errors()[0];
+        messages[name] = error && (error.message ?? INCOMPLETE_MESSAGES[name]);
+      }
+    }
+    return messages;
+  });
+
+  protected readonly feedback = signal<SubmissionFeedback | null>(null);
+  protected readonly wasReset = signal(false);
+
+  protected readonly canReset = computed(() =>
+    Boolean(this.trip().flightDetails && this.trip().lastAttemptedFlightDetails),
+  );
+  protected readonly submitLabel = computed(() => {
+    if (this.flightForm().submitting()) {
+      return 'Submitting flight details… this may take up to 30 seconds';
+    }
+    return this.trip().flightDetails ? 'Update Flight Details' : 'Submit Flight Details';
+  });
+
+  protected readonly arrivalDateWarning = computed(() => {
+    const entered = this.value().arrivalDate;
+    const checkIn = this.trip().arrivalDate;
+    if (entered === checkIn || this.flightForm.arrivalDate().invalid()) {
+      return null;
+    }
+    return `Note: This arrival date (${entered}) differs from your scheduled resort check-in date (${checkIn}).`;
+  });
+  protected readonly numOfGuestsWarning = computed(() => {
+    const count = this.value().numOfGuests;
+    const { numInParty } = this.trip();
+    return count === numInParty
+      ? null
+      : `Note: Guest count (${count}) differs from the ${numInParty} guest(s) on your reservation.`;
+  });
+
+  protected readonly arrivalDateDescribedBy = computed(() =>
+    joinIds(
+      !!this.errors().arrivalDate && 'err-arrival-date',
+      !!this.arrivalDateWarning() && 'warn-arrival-date',
+    ),
+  );
+  protected readonly numOfGuestsDescribedBy = computed(() =>
+    joinIds(
+      !!this.errors().numOfGuests && 'err-num-guests',
+      !!this.roomCapacity() && 'hint-num-guests',
+      !!this.numOfGuestsWarning() && 'warn-num-guests',
+    ),
+  );
+
+  protected resetToConfirmed(): void {
+    const confirmed = this.trip().flightDetails;
+    if (confirmed) {
+      this.clearMessages();
+      this.flightForm().reset(fromPayload(confirmed));
+      this.wasReset.set(true);
+    }
+  }
+
+  private async sendToResort(): Promise<TreeValidationResult> {
+    const validation = this.validation();
+    if (!validation.valid) {
+      return this.toFormErrors(validation.fieldErrors);
+    }
+    const { payload } = validation;
+    this.clearMessages();
+    this.value.set(fromPayload(payload)); // Tidied up, such as "aa 100" to "AA100"
+
+    const focusedAtSubmit = this.document.activeElement;
+    const result = await this.submissionService.submitFlightInfo(this.trip().legID, payload);
+    if (this.destroyRef.destroyed) {
+      return []; // The guest left, or this form belonged to another account
+    }
+
+    this.restoreFocus(focusedAtSubmit);
+    if (result.kind === 'validation_error') {
+      this.showErrors.set(true);
+      return this.toFormErrors(result.fieldErrors);
+    }
+    this.feedback.set(describeSubmission(result, payload));
+    return [];
+  }
+
+  /** Attaches each message to its field, and one about the trip itself to the form as a whole. */
+  private toFormErrors(messages: FlightInfoFieldErrors): TreeValidationResult {
+    const errors = FIELD_NAMES.filter((name) => messages[name]).map((name) => ({
+      kind: 'flightInfo',
+      message: messages[name],
+      fieldTree: this.flightForm[name] as FieldTree<unknown>,
+    }));
+    return messages.legID
+      ? [...errors, { kind: 'flightInfo', message: messages.legID, fieldTree: this.flightForm }]
+      : errors;
+  }
+
+  private clearMessages(): void {
+    this.showErrors.set(false);
+    this.feedback.set(null);
+    this.wasReset.set(false);
+  }
+
+  private focusFirstError(): boolean {
+    const [first] = this.flightForm().errorSummary();
+    first?.fieldTree().focusBoundControl();
+    return first !== undefined;
+  }
+
+  /**
+   * Locking the form while it submits drops keyboard focus. Once the unlocked form has rendered,
+   * this moves it to the first rejected field, or to the outcome.
+   */
+  private restoreFocus(focusedAtSubmit: Element | null): void {
+    afterNextRender(
+      () => {
+        const active = this.document.activeElement;
+        const wasLost = !active || active === this.document.body || active.matches(':disabled');
+        if (!wasLost && active !== focusedAtSubmit) {
+          return; // The guest moved to something else while waiting, such as a link
+        }
+        if (!this.focusFirstError()) {
+          (this.outcomeBanner() ?? this.submitButton().nativeElement).focus();
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+}

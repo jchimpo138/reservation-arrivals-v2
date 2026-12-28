@@ -11,7 +11,7 @@
             type="button"
             class="btn btn-secondary"
             [disabled]="signingOut()"
-            (click)="onSignOut()"
+            (click)="signOut()"
           >
             {{ signingOut() ? 'Signing out…' : 'Sign Out' }}
           </button>
@@ -20,7 +20,7 @@
     </div>
   </header>
 
-  <main class="app-main">
-    <router-outlet />
+  <main #main class="app-main" tabindex="-1">
+    <router-outlet (activate)="focusNewPage()" />
   </main>
 </div>

@@ -1,0 +1,27 @@
+.comment-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.2rem;
+}
+.chip {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid #6b7280;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #111827;
+  font-size: 0.88rem;
+}
+.chip:hover:not(:disabled) {
+  background: #f3f4f6;
+}
+.chip[aria-pressed='true'] {
+  border-color: #1d4ed8;
+  background: #dbeafe;
+  color: #1e3a8a;
+  font-weight: 600;
+}
+.chip[aria-pressed='true']::before {
+  content: '✓ ';
+  content: '✓ ' / '';
+}

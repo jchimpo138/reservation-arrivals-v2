@@ -1,0 +1,50 @@
+<article class="card" aria-labelledby="resort-heading">
+  <div class="header-row">
+    <div>
+      <h2 id="resort-heading">{{ trip().resortName }}</h2>
+      <p class="sub">
+        {{ trip().destination }} · {{ trip().developer }} · Confirmation
+        {{ trip().confirmationNumber }}
+      </p>
+    </div>
+    <app-trip-badges [status]="status()" />
+  </div>
+
+  @if (status().showPersistentUncertaintyPill) {
+    <div class="banner banner-warning" role="status" data-testid="uncertainty-pill">
+      {{ uncertaintyMessage }}
+    </div>
+  }
+
+  <dl class="trip-meta">
+    <div>
+      <dt>Scheduled Check-In / Check-Out</dt>
+      <dd>
+        {{ trip().arrivalDate }} to {{ trip().departureDate }} ({{ trip().numOfNights }} nights)
+      </dd>
+    </div>
+    <div>
+      <dt>Reservation Party &amp; Room</dt>
+      <dd>
+        {{ trip().numInParty }} guests ({{ trip().numOfAdults }} adults,
+        {{ trip().numOfChildren }} children) · {{ trip().roomType }}
+      </dd>
+    </div>
+    <div>
+      <dt>Resort Address</dt>
+      <dd>{{ trip().resortAddress }}</dd>
+    </div>
+    <div>
+      <dt>Arrival Airport</dt>
+      <dd>{{ trip().arrivalAirport }}</dd>
+    </div>
+  </dl>
+
+  @if (trip().flightDetails; as confirmed) {
+    <section aria-labelledby="confirmed-flight-heading">
+      <app-confirmed-flight [flight]="confirmed">
+        <h3 id="confirmed-flight-heading">Currently Confirmed Flight Details</h3>
+      </app-confirmed-flight>
+    </section>
+  }
+</article>

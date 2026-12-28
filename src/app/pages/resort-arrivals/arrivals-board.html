@@ -1,0 +1,77 @@
+<section aria-labelledby="pickups-heading">
+  <h3 id="pickups-heading">Upcoming Pickups ({{ arrivals().pickups.length }})</h3>
+  @for (day of days(); track day.date) {
+    <h4>
+      {{ day.label }}{{ day.date | date: 'EEEE, MMMM d' }}
+      <span class="sub">
+        · {{ day.pickups.length }} {{ day.pickups.length === 1 ? 'pickup' : 'pickups' }},
+        {{ day.guests }} {{ day.guests === 1 ? 'guest' : 'guests' }}
+      </span>
+    </h4>
+    <ul class="arrival-list">
+      @for (pickup of day.pickups; track $index) {
+        <li class="card arrival">
+          <p class="when">{{ pickup.flight.arrivalTime | localTime }}</p>
+          <p>
+            <strong>{{ pickup.flight.flightNumber }}</strong>
+            <br />{{ pickup.flight.airline }}
+          </p>
+          <p>
+            <strong>
+              {{ pickup.flight.numOfGuests }}
+              {{ pickup.flight.numOfGuests === 1 ? 'guest' : 'guests' }}
+            </strong>
+          </p>
+          <p>
+            {{ pickup.confirmationNumber }}
+            <br />Check-in {{ pickup.checkInDate | date: 'MMM d' }}
+          </p>
+          @if (pickup.flight.comments) {
+            <p class="notes">Notes: {{ pickup.flight.comments }}</p>
+          }
+          @if (pickup.hasUnconfirmedDetails) {
+            <p class="notes">
+              <span class="badge badge-warning">
+                Guest is changing this flight. New details not confirmed.
+              </span>
+            </p>
+          }
+        </li>
+      }
+    </ul>
+  } @empty {
+    <p>No confirmed flights yet.</p>
+  }
+</section>
+
+<section aria-labelledby="awaiting-heading">
+  <h3 id="awaiting-heading">
+    Waiting for Flight Details ({{ arrivals().awaitingDetails.length }})
+  </h3>
+  @if (arrivals().awaitingDetails.length > 0) {
+    <ul class="arrival-list">
+      @for (booking of arrivals().awaitingDetails; track $index) {
+        <li class="card arrival">
+          <p class="when">{{ booking.checkInDate | date: 'MMM d' }}</p>
+          <p>Check-in</p>
+          <p>
+            <strong>
+              {{ booking.numInParty }}
+              {{ booking.numInParty === 1 ? 'guest' : 'guests' }}
+            </strong>
+          </p>
+          <p>{{ booking.confirmationNumber }}</p>
+          @if (booking.hasUnconfirmedDetails) {
+            <p class="notes">
+              <span class="badge badge-warning">
+                Guest has entered a flight. Details not confirmed.
+              </span>
+            </p>
+          }
+        </li>
+      }
+    </ul>
+  } @else {
+    <p>Nobody is missing flight details.</p>
+  }
+</section>

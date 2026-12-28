@@ -1,0 +1,7 @@
+.auth-card {
+  max-width: 520px;
+  margin: 2rem auto;
+}
+.auth-card h2 {
+  margin-top: 0;
+}

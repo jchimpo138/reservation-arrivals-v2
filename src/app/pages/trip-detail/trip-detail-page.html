@@ -1,0 +1,35 @@
+<p class="back-nav">
+  <a routerLink="/trips">← Back to All Trips</a>
+</p>
+
+@switch (tripsService.status()) {
+  @case ('idle')
+  @case ('loading') {
+    <section class="card" aria-live="polite">
+      <p role="status">Loading reservation details…</p>
+    </section>
+  }
+  @case ('error') {
+    <section class="card" aria-labelledby="detail-error-heading">
+      <h2 id="detail-error-heading">Unable to load reservation</h2>
+      <div class="banner banner-danger" role="alert">{{ tripsService.errorMessage() }}</div>
+      <button type="button" class="btn btn-primary" (click)="tripsService.retry()">
+        Try Again
+      </button>
+    </section>
+  }
+  @case ('ready') {
+    @if (trip(); as currentTrip) {
+      <div class="detail-stack">
+        <app-trip-summary [trip]="currentTrip" />
+        <!-- Tracked by key, so another account or trip always gets a new form -->
+        @for (key of [formKey()]; track key) {
+          <app-flight-form [trip]="currentTrip" [(value)]="formValue" />
+        }
+      </div>
+    }
+  }
+  @default {
+    <p role="status">Redirecting…</p>
+  }
+}

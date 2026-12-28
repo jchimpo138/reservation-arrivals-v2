@@ -1,0 +1,35 @@
+import type {
+  FlightInfoPayload,
+  InternationalTripDoc,
+} from '../../../../shared/flight-info.schema';
+
+/** What the flight form's fields hold. Unlike the payload, every field always has a value. */
+export type FlightFormValue = Required<FlightInfoPayload>;
+
+export const EMPTY_FLIGHT_FORM: FlightFormValue = {
+  airline: '',
+  flightNumber: '',
+  arrivalDate: '',
+  arrivalTime: '',
+  numOfGuests: 1,
+  comments: '',
+};
+
+export function fromPayload(payload: FlightInfoPayload): FlightFormValue {
+  return { ...payload, comments: payload.comments ?? '' };
+}
+
+/**
+ * The guest's last attempt if it isn't confirmed, else the confirmed flight. Without either, only
+ * what the reservation already says: check-in day (or today, if that has passed) and party size.
+ */
+export function fromTrip(trip: InternationalTripDoc, localToday: string): FlightFormValue {
+  const saved = trip.lastAttemptedFlightDetails ?? trip.flightDetails;
+  return saved
+    ? fromPayload(saved)
+    : {
+        ...EMPTY_FLIGHT_FORM,
+        arrivalDate: trip.arrivalDate >= localToday ? trip.arrivalDate : localToday,
+        numOfGuests: trip.numInParty,
+      };
+}

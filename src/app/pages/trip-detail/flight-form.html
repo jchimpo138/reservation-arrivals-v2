@@ -1,0 +1,115 @@
+<section class="card" aria-labelledby="flight-form-heading">
+  <div class="form-header-row">
+    <h3 id="flight-form-heading">
+      {{ trip().flightDetails ? 'Edit Flight Arrival Details' : 'Submit Flight Arrival Details' }}
+    </h3>
+    @if (canReset()) {
+      <button
+        type="button"
+        class="btn btn-secondary"
+        [disabled]="flightForm().submitting()"
+        (click)="resetToConfirmed()"
+      >
+        Reset to confirmed details
+      </button>
+    }
+  </div>
+
+  @if (wasReset()) {
+    <div class="banner banner-info" role="status">
+      Form reset to your currently confirmed flight details.
+    </div>
+  }
+  @if (feedback(); as result) {
+    <app-outcome-banner [feedback]="result" [trip]="trip()" />
+  }
+
+  <form class="flight-form" [formRoot]="flightForm">
+    @if (errors().legID; as error) {
+      <div class="banner banner-danger" role="alert">{{ error }}</div>
+    }
+
+    <app-airline-fields
+      [airline]="flightForm.airline"
+      [flightNumber]="flightForm.flightNumber"
+      [errors]="errors()"
+    />
+
+    <div class="form-row">
+      <div class="form-field">
+        <label for="field-arrival-date">Arrival Date <span aria-hidden="true">*</span></label>
+        <input
+          id="field-arrival-date"
+          type="date"
+          [min]="localToday()"
+          [max]="trip().departureDate"
+          [formField]="flightForm.arrivalDate"
+          [attr.aria-invalid]="errors().arrivalDate ? 'true' : null"
+          [attr.aria-describedby]="arrivalDateDescribedBy()"
+        />
+        @if (errors().arrivalDate; as error) {
+          <p id="err-arrival-date" class="field-error" role="alert">{{ error }}</p>
+        }
+        @if (arrivalDateWarning(); as warning) {
+          <p id="warn-arrival-date" class="field-warning" role="status">{{ warning }}</p>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="field-arrival-time">
+          Arrival Time (Destination Local Time) <span aria-hidden="true">*</span>
+        </label>
+        <input
+          id="field-arrival-time"
+          type="time"
+          [formField]="flightForm.arrivalTime"
+          [attr.aria-invalid]="errors().arrivalTime ? 'true' : null"
+          [attr.aria-describedby]="
+            errors().arrivalTime ? 'err-arrival-time hint-arrival-time' : 'hint-arrival-time'
+          "
+        />
+        <p id="hint-arrival-time" class="field-hint">
+          The local time at your destination airport, as shown on your ticket.
+        </p>
+        @if (errors().arrivalTime; as error) {
+          <p id="err-arrival-time" class="field-error" role="alert">{{ error }}</p>
+        }
+      </div>
+    </div>
+
+    <div class="form-field">
+      <label id="label-num-guests" for="field-num-guests">
+        Number of Guests <span aria-hidden="true">*</span>
+      </label>
+      <app-guest-stepper
+        labelledBy="label-num-guests"
+        [describedBy]="numOfGuestsDescribedBy()"
+        [limit]="maxGuests()"
+        [formField]="flightForm.numOfGuests"
+      />
+      @if (roomCapacity(); as capacity) {
+        <p id="hint-num-guests" class="field-hint">Your room sleeps up to {{ capacity }}.</p>
+      }
+      @if (errors().numOfGuests; as error) {
+        <p id="err-num-guests" class="field-error" role="alert">{{ error }}</p>
+      }
+      @if (numOfGuestsWarning(); as warning) {
+        <p id="warn-num-guests" class="field-warning" role="status">{{ warning }}</p>
+      }
+    </div>
+
+    <app-comments-field [comments]="flightForm.comments" [error]="errors().comments" />
+
+    <div class="form-actions">
+      <button
+        #submitButton
+        type="submit"
+        class="btn btn-primary"
+        [disabled]="flightForm().submitting()"
+      >
+        {{ submitLabel() }}
+      </button>
+      <a routerLink="/trips" class="btn btn-secondary">Back to Trips</a>
+    </div>
+  </form>
+</section>

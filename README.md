@@ -29,7 +29,7 @@ Choose **Sign in with Google** and pick a demo account from the emulator's list:
 | `traveler@example.com` | Six trips: five that need flight details and one already confirmed |
 | `reviewer@example.com` | A first sign-in, which creates the same six trips on demand |
 | `notrips@example.com` | The "no upcoming trips" page |
-| `resort@example.com` | Staff of Villa Del Palmar Cabo. Open <http://localhost:4200/resort> to see its arrivals |
+| `resort@example.com` | Staff of Villa Del Palmar Cabo. Signing in opens its arrivals |
 
 To follow one booking through, submit the traveler's Villa Del Palmar Cabo flight, then sign in as the
 resort: the booking has moved from "Waiting for Flight Details" to "Upcoming Pickups".
@@ -203,6 +203,9 @@ the access away again.
 ```json
 { "email": "front.desk@example.com", "resort": "Villa Del Palmar Cabo" }
 ```
+
+Signing in takes staff straight to that page. Staff who also have trips of their own see those first, and
+open `/resort` themselves.
 
 Staff see every account's bookings at their resort, notes included. Each reviewer gets the same six
 trips, so expect one copy of a booking per reviewer.

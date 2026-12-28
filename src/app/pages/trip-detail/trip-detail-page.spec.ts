@@ -1,0 +1,591 @@
+import { computed, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import type { User } from 'firebase/auth';
+import { of } from 'rxjs';
+import {
+  addDaysToIsoDate,
+  type FlightInfoPayload,
+  type InternationalTripDoc,
+} from '../../../../shared/flight-info.schema';
+import { buildSeedTrips } from '../../../../shared/trip-fixtures';
+import { AuthService } from '../../core/auth-service';
+import {
+  FlightSubmissionService,
+  type FlightSubmissionCallResult,
+} from '../../core/flight-submission-service';
+import { PERSISTENT_UNCERTAINTY_MESSAGE } from '../../core/trip-status';
+import {
+  TRIPS_LOAD_ERROR_MESSAGE,
+  type TripsLoadStatus,
+  TripsService,
+} from '../../core/trips-service';
+import { TripDetailPage } from './trip-detail-page';
+
+describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
+  const localToday = '2026-12-27';
+  const seedTrips = buildSeedTrips(localToday, '2026-12-27T12:00:00.000Z');
+
+  function setup(options: {
+    legID: string;
+    status: TripsLoadStatus;
+    trips?: InternationalTripDoc[];
+    submitImpl?: (
+      legID: string,
+      payload: FlightInfoPayload
+    ) => Promise<FlightSubmissionCallResult>;
+  }) {
+    const status = signal<TripsLoadStatus>(options.status);
+    const trips = signal<InternationalTripDoc[]>(options.trips ?? seedTrips);
+    const errorMessage = signal<string | null>(
+      options.status === 'error' ? TRIPS_LOAD_ERROR_MESSAGE : null
+    );
+    const nowMs = signal<number>(Date.parse('2026-12-27T18:00:00.000Z'));
+    const user = signal<User | null>({ uid: 'account-a' } as User);
+    const retry = vi.fn();
+    const submitFlightInfo = vi.fn(
+      options.submitImpl ??
+        (async () => ({ kind: 'outcome' as const, outcome: 'submitted' as const, mode: 'dry_run' as const }))
+    );
+
+    TestBed.configureTestingModule({
+      imports: [TripDetailPage],
+      providers: [
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of(convertToParamMap({ legID: options.legID })),
+            snapshot: {
+              paramMap: convertToParamMap({ legID: options.legID }),
+            },
+          },
+        },
+        {
+          provide: TripsService,
+          useValue: {
+            status: status.asReadonly(),
+            trips: trips.asReadonly(),
+            errorMessage: errorMessage.asReadonly(),
+            nowMs: nowMs.asReadonly(),
+            localToday: computed(() => localToday),
+            findTrip: (id: string) => trips().find((t) => t.legID === id),
+            retry,
+          },
+        },
+        {
+          provide: AuthService,
+          useValue: { user: user.asReadonly() },
+        },
+        {
+          provide: FlightSubmissionService,
+          useValue: { submitFlightInfo },
+        },
+      ],
+    });
+
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(TripDetailPage);
+    return { fixture, retry, navigateSpy, submitFlightInfo, trips, status, user };
+  }
+
+  function setInput(el: HTMLElement, selector: string, value: string): void {
+    const input = el.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector);
+    expect(input).not.toBeNull();
+    if (input) {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
+  }
+
+  it('pre-fills Create mode with scheduled arrivalDate (or localToday if delayed) and numInParty', async () => {
+    const { fixture } = setup({ legID: '904218', status: 'ready' });
+    await fixture.whenStable();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector<HTMLInputElement>('#field-arrival-date')?.value).toBe('2027-01-03');
+    expect(el.querySelector('#field-num-guests')?.textContent).toBe('3');
+    expect(el.querySelector<HTMLInputElement>('#field-airline')?.value).toBe('');
+
+    // Delayed trip where scheduled arrivalDate < localToday clamps default to localToday
+    TestBed.resetTestingModule();
+    const delayedTrip: InternationalTripDoc = {
+      ...seedTrips[0],
+      arrivalDate: '2026-12-25',
+      departureDate: '2026-12-29',
+    };
+    const delayed = setup({ legID: '904218', status: 'ready', trips: [delayedTrip] });
+    await delayed.fixture.whenStable();
+    expect(
+      (delayed.fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        '#field-arrival-date'
+      )?.value
+    ).toBe(localToday);
+  });
+
+  it('pre-fills Edit mode from lastAttemptedFlightDetails and resets cleanly to confirmed details', async () => {
+    const trip3WithDraft: InternationalTripDoc = {
+      ...seedTrips[2],
+      hasUncertainPriorAttempt: true,
+      lastAttemptedFlightDetails: {
+        airline: 'United Airlines',
+        flightNumber: 'ZZ422',
+        arrivalDate: seedTrips[2].arrivalDate,
+        arrivalTime: '19:45',
+        numOfGuests: 3,
+        comments: 'Unsent draft note',
+      },
+    };
+    const { fixture } = setup({
+      legID: '905104',
+      status: 'ready',
+      trips: [seedTrips[0], seedTrips[1], trip3WithDraft],
+    });
+    await fixture.whenStable();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain(PERSISTENT_UNCERTAINTY_MESSAGE);
+    expect(el.querySelector<HTMLInputElement>('#field-airline')?.value).toBe('United Airlines');
+    expect(el.querySelector<HTMLInputElement>('#field-flight-number')?.value).toBe('ZZ422');
+
+    const resetBtn = Array.from(el.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Reset to confirmed details')
+    );
+    expect(resetBtn).toBeTruthy();
+    resetBtn?.click();
+    await fixture.whenStable();
+
+    expect(el.querySelector<HTMLInputElement>('#field-airline')?.value).toBe('Delta Air Lines');
+    expect(el.querySelector<HTMLInputElement>('#field-flight-number')?.value).toBe('DL1482');
+    expect(el.querySelector('#field-num-guests')?.textContent).toBe('4');
+  });
+
+  it('validates client-side with aria-invalid, normalizes flightNumber, omits blank comments, and shows non-blocking soft warnings', async () => {
+    const { fixture, submitFlightInfo } = setup({ legID: '904218', status: 'ready' });
+    await fixture.whenStable();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const form = el.querySelector('form') as HTMLFormElement;
+
+    // Submit empty required fields -> blocked client-side with aria-invalid
+    form.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(submitFlightInfo).not.toHaveBeenCalled();
+    expect(
+      el.querySelector<HTMLInputElement>('#field-airline')?.getAttribute('aria-invalid')
+    ).toBe('true');
+
+    // Fill valid values that differ from scheduled arrivalDate and numInParty -> soft warnings shown, submit allowed!
+    setInput(el, '#field-airline', '  Aeroméxico  ');
+    setInput(el, '#field-flight-number', 'aa 100');
+    setInput(el, '#field-arrival-date', '2027-01-04'); // scheduled is 2027-01-03
+    setInput(el, '#field-arrival-time', '15:30');
+    el.querySelector<HTMLButtonElement>('#guests-decrease')?.click(); // reservation party is 3
+    setInput(el, '#field-comments', '   ');
+    await fixture.whenStable();
+
+    expect(el.querySelector('#warn-arrival-date')?.textContent).toContain('2027-01-03');
+    expect(el.querySelector('#warn-num-guests')?.textContent).toContain('3 guest(s)');
+
+    form.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    expect(submitFlightInfo).toHaveBeenCalledTimes(1);
+    const [calledLeg, calledPayload] = submitFlightInfo.mock.calls[0];
+    expect(calledLeg).toBe('904218');
+    expect(calledPayload).toEqual({
+      airline: 'Aeroméxico',
+      flightNumber: 'AA100',
+      arrivalDate: '2027-01-04',
+      arrivalTime: '15:30',
+      numOfGuests: 2,
+    });
+    expect(Object.prototype.hasOwnProperty.call(calledPayload, 'comments')).toBe(false);
+    expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
+      'Flight details confirmed'
+    );
+    expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
+      seedTrips[0].resortAddress
+    );
+    expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
+      'Los Cabos International Airport (SJD)'
+    );
+    expect(el.querySelector('.trip-meta')?.textContent).toContain(
+      'Los Cabos International Airport (SJD)'
+    );
+  });
+
+  it('locks submit button with 30s copy while in flight and maps all 6 outcomes + server fieldErrors', async () => {
+    let resolveRpc!: (value: FlightSubmissionCallResult) => void;
+    const { fixture, submitFlightInfo } = setup({
+      legID: '904218',
+      status: 'ready',
+      submitImpl: () =>
+        new Promise<FlightSubmissionCallResult>((resolve) => {
+          resolveRpc = resolve;
+        }),
+    });
+    await fixture.whenStable();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const form = el.querySelector('form') as HTMLFormElement;
+    setInput(el, '#field-airline', 'Delta Air Lines');
+    setInput(el, '#field-flight-number', 'DL1482');
+    setInput(el, '#field-arrival-time', '14:35');
+
+    form.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    const submitBtn = el.querySelector<HTMLButtonElement>('button[type="submit"]');
+    expect(submitBtn?.disabled).toBe(true);
+    expect(submitBtn?.textContent).toContain(
+      'Submitting flight details… this may take up to 30 seconds'
+    );
+
+    resolveRpc({ kind: 'outcome', outcome: 'uncertain_timeout', mode: 'dry_run' });
+    await Promise.resolve();
+    await fixture.whenStable();
+    expect(submitBtn?.disabled).toBe(false);
+    expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
+      "We didn't receive confirmation within 30 seconds"
+    );
+
+    // Remaining outcomes + server fieldErrors
+    const cases: Array<[FlightSubmissionCallResult, string]> = [
+      [
+        { kind: 'outcome', outcome: 'upstream_auth_error', mode: 'dry_run' },
+        'Server configuration error authenticating with the reservation service.',
+      ],
+      [
+        { kind: 'outcome', outcome: 'upstream_error', mode: 'dry_run' },
+        "We couldn't complete your submission. Your draft is saved—please review and try again.",
+      ],
+      [
+        { kind: 'outcome', outcome: 'already_in_progress' },
+        'A submission for this trip is already in progress—please wait.',
+      ],
+      [
+        { kind: 'outcome', outcome: 'superseded', mode: 'dry_run' },
+        'This attempt was replaced by a newer submission.',
+      ],
+    ];
+
+    for (const [mockResult, expectedText] of cases) {
+      submitFlightInfo.mockResolvedValueOnce(mockResult);
+      form.dispatchEvent(new Event('submit'));
+      await fixture.whenStable();
+      expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
+        expectedText
+      );
+    }
+
+    // Server invalid-argument fieldErrors mapping
+    submitFlightInfo.mockResolvedValueOnce({
+      kind: 'validation_error',
+      fieldErrors: {
+        arrivalDate: 'Arrival date must be on or before your resort check-out date (2027-01-07).',
+      },
+      message: 'Validation failed',
+    });
+    form.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(el.querySelector('#err-arrival-date')?.textContent).toContain('check-out date');
+  });
+
+  it('clears the form and ignores a late response when another account opens the same trip number', async () => {
+    let resolveRpc!: (value: FlightSubmissionCallResult) => void;
+    const { fixture, status, user } = setup({
+      legID: '904218',
+      status: 'ready',
+      submitImpl: () =>
+        new Promise<FlightSubmissionCallResult>((resolve) => {
+          resolveRpc = resolve;
+        }),
+    });
+    await fixture.whenStable();
+
+    const el = fixture.nativeElement as HTMLElement;
+    setInput(el, '#field-airline', 'Delta Air Lines');
+    setInput(el, '#field-flight-number', 'DL1482');
+    setInput(el, '#field-arrival-time', '14:35');
+    setInput(el, '#field-comments', 'Private note from account A');
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    // Another tab switches account; TripsService reloads and finds the same trip number
+    user.set({ uid: 'account-b' } as User);
+    status.set('loading');
+    await fixture.whenStable();
+    status.set('ready');
+    await fixture.whenStable();
+
+    const expectFreshForm = () => {
+      expect(el.querySelector<HTMLInputElement>('#field-airline')?.value).toBe('');
+      expect(el.querySelector<HTMLInputElement>('#field-flight-number')?.value).toBe('');
+      expect(el.querySelector<HTMLInputElement>('#field-arrival-date')?.value).toBe('2027-01-03');
+      expect(el.querySelector<HTMLInputElement>('#field-arrival-time')?.value).toBe('');
+      expect(el.querySelector<HTMLTextAreaElement>('#field-comments')?.value).toBe('');
+      expect(el.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
+      expect(el.querySelector('[data-testid="outcome-banner"]')).toBeNull();
+    };
+    expectFreshForm();
+
+    resolveRpc({ kind: 'outcome', outcome: 'submitted', mode: 'dry_run' });
+    await Promise.resolve();
+    await fixture.whenStable();
+    expectFreshForm();
+  });
+
+  it('never writes to a half-typed date or time, and asks for the rest on submit', async () => {
+    const { fixture, submitFlightInfo } = setup({ legID: '905104', status: 'ready' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+
+    for (const selector of ['#field-arrival-date', '#field-arrival-time']) {
+      const input = el.querySelector(selector) as HTMLInputElement;
+      expect(input.value).not.toBe('');
+
+      // With one segment half-typed, browsers report '' and bad input, and still show the other
+      // segments. Assigning input.value at that point, even to '', erases them.
+      input.value = '';
+      Object.defineProperty(input, 'validity', { value: { badInput: true } });
+      const valueSetter = vi.spyOn(HTMLInputElement.prototype, 'value', 'set');
+      input.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      expect(valueSetter.mock.contexts).not.toContain(input);
+      valueSetter.mockRestore();
+    }
+
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(submitFlightInfo).not.toHaveBeenCalled();
+    expect(el.querySelector('#err-arrival-date')?.textContent).toBe('Arrival date is required.');
+    expect(el.querySelector('#err-arrival-time')?.textContent).toBe('Arrival time is required.');
+    expect(document.activeElement?.id).toBe('field-arrival-date');
+  });
+
+  it('shows problems only once a submission is rejected, then until each one is fixed', async () => {
+    const { fixture } = setup({ legID: '904218', status: 'ready' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const messages = () => [...el.querySelectorAll('.field-error')].map((e) => e.id);
+
+    el.querySelector('#field-airline')?.dispatchEvent(new Event('blur'));
+    await fixture.whenStable();
+    expect(messages()).toEqual([]);
+
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(messages()).toEqual(['err-airline', 'err-flight-number', 'err-arrival-time']);
+    expect(document.activeElement?.id).toBe('field-airline');
+
+    // The number is enough with a listed airline: its code is added on leaving the field
+    setInput(el, '#field-airline', 'Delta Air Lines');
+    setInput(el, '#field-flight-number', '1482');
+    await fixture.whenStable();
+    expect(messages()).toEqual(['err-arrival-time']);
+  });
+
+  it('keeps what the guest typed through live updates and a failed connection', async () => {
+    const { fixture, trips, status } = setup({ legID: '904218', status: 'ready' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const airline = () => el.querySelector<HTMLInputElement>('#field-airline')?.value;
+    setInput(el, '#field-airline', 'My Charter Co');
+
+    trips.update((all) => all.map((trip) => ({ ...trip, submissionStatus: 'failed' })));
+    await fixture.whenStable();
+    expect(airline()).toBe('My Charter Co');
+
+    status.set('error');
+    await fixture.whenStable();
+    expect(airline()).toBeUndefined();
+
+    // Trying again empties the list until the trips are back
+    status.set('loading');
+    trips.set([]);
+    await fixture.whenStable();
+    trips.set(seedTrips);
+    status.set('ready');
+    await fixture.whenStable();
+    expect(airline()).toBe('My Charter Co');
+  });
+
+  it('returns keyboard focus to the rejected field or the outcome banner after submitting', async () => {
+    const { fixture, submitFlightInfo } = setup({ legID: '905104', status: 'ready' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const form = el.querySelector('form') as HTMLFormElement;
+    const airline = el.querySelector('#field-airline') as HTMLInputElement;
+
+    airline.focus();
+    submitFlightInfo.mockResolvedValueOnce({
+      kind: 'validation_error',
+      fieldErrors: { arrivalDate: 'Arrival date is not available.' },
+      message: 'Validation failed',
+    });
+    form.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(document.activeElement?.id).toBe('field-arrival-date');
+
+    // The rejected date has to change before the form can go out again
+    setInput(el, '#field-arrival-date', addDaysToIsoDate(seedTrips[2].arrivalDate, 1));
+    airline.focus();
+    form.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('outcome-banner');
+
+    // Focus stays put when the user moved to a link while waiting
+    const backLink = el.querySelector('.back-nav a') as HTMLAnchorElement;
+    form.dispatchEvent(new Event('submit'));
+    backLink.focus();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(backLink);
+  });
+
+  it('fills in the airline code, but keeps a different code the guest types', async () => {
+    const { fixture, submitFlightInfo } = setup({ legID: '904218', status: 'ready' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const flight = el.querySelector('#field-flight-number') as HTMLInputElement;
+    const chooseAirline = async (name: string) => {
+      setInput(el, '#field-airline', name);
+      await fixture.whenStable();
+      return flight.value;
+    };
+    const typeFlight = async (value: string) => {
+      setInput(el, '#field-flight-number', value);
+      flight.dispatchEvent(new Event('blur'));
+      await fixture.whenStable();
+      return flight.value;
+    };
+
+    const options = [...el.querySelectorAll('#airline-options option')];
+    expect(options.map((o) => o.getAttribute('value'))).toContain('Delta Air Lines');
+    expect(el.querySelector('#field-airline')?.getAttribute('list')).toBe('airline-options');
+
+    expect(await chooseAirline('Delta Air Lines')).toBe('DL');
+    expect(await chooseAirline('United Airlines')).toBe('UA');
+    expect(await typeFlight('1482')).toBe('UA1482'); // typed over the selected code
+    expect(await chooseAirline('Delta Air Lines')).toBe('DL1482');
+    expect(await typeFlight('af 1482')).toBe('AF1482'); // codeshare
+    expect(await chooseAirline('My Charter Co')).toBe('AF1482');
+
+    setInput(el, '#field-arrival-time', '14:35');
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(submitFlightInfo.mock.calls[0][1]).toMatchObject({
+      airline: 'My Charter Co',
+      flightNumber: 'AF1482',
+      arrivalTime: '14:35',
+    });
+  });
+
+  it('steps the guest count between 1 and what the room sleeps', async () => {
+    const { fixture, submitFlightInfo } = setup({ legID: '904218', status: 'ready' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const minus = el.querySelector('#guests-decrease') as HTMLButtonElement;
+    const plus = el.querySelector('#guests-increase') as HTMLButtonElement;
+    const press = async (button: HTMLButtonElement, times: number) => {
+      for (let i = 0; i < times; i += 1) {
+        button.click();
+      }
+      await fixture.whenStable();
+      return el.querySelector('#field-num-guests')?.textContent;
+    };
+
+    expect(el.querySelector('#hint-num-guests')?.textContent).toContain('sleeps up to 4');
+    plus.focus();
+    expect(await press(plus, 5)).toBe('4');
+    expect(plus.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(plus);
+    expect(el.querySelector('#warn-num-guests')?.textContent).toContain('3 guest(s)');
+
+    expect(await press(minus, 9)).toBe('1');
+    expect(minus.getAttribute('aria-disabled')).toBe('true');
+    expect(plus.getAttribute('aria-disabled')).toBe('false');
+
+    setInput(el, '#field-airline', 'Delta Air Lines');
+    setInput(el, '#field-flight-number', 'DL1482');
+    setInput(el, '#field-arrival-time', '14:35');
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(submitFlightInfo.mock.calls[0][1].numOfGuests).toBe(1);
+  });
+
+  it('blocks saved details above the room limit until the guest count is lowered', async () => {
+    const overbooked: InternationalTripDoc = {
+      ...seedTrips[2],
+      lastAttemptedFlightDetails: { ...seedTrips[2].flightDetails!, numOfGuests: 7 },
+    };
+    const { fixture, submitFlightInfo } = setup({
+      legID: '905104',
+      status: 'ready',
+      trips: [overbooked],
+    });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const form = el.querySelector('form') as HTMLFormElement;
+    expect(el.querySelector('#field-num-guests')?.textContent).toBe('7');
+
+    form.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(submitFlightInfo).not.toHaveBeenCalled();
+    expect(el.querySelector('#err-num-guests')?.textContent).toContain('sleeps up to 4 guests');
+    expect(document.activeElement?.id).toBe('guests-decrease');
+
+    el.querySelector<HTMLButtonElement>('#guests-increase')?.click();
+    await fixture.whenStable();
+    expect(el.querySelector('#field-num-guests')?.textContent).toBe('7');
+
+    (document.activeElement as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(el.querySelector('#err-num-guests')).toBeNull();
+    form.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(submitFlightInfo.mock.calls[0][1].numOfGuests).toBe(4);
+  });
+
+  it('adds and removes common comments, and stops at the length limit', async () => {
+    const { fixture } = setup({ legID: '904218', status: 'ready' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const comments = el.querySelector('#field-comments') as HTMLTextAreaElement;
+    const chip = el.querySelector('.chip') as HTMLButtonElement;
+
+    chip.click();
+    await fixture.whenStable();
+    expect(comments.value).toBe('Child car seat needed.');
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+
+    chip.click();
+    await fixture.whenStable();
+    expect(comments.value).toBe('');
+    expect(chip.getAttribute('aria-pressed')).toBe('false');
+
+    setInput(el, '#field-comments', 'x'.repeat(490));
+    await fixture.whenStable();
+    expect(chip.disabled).toBe(true);
+  });
+
+  it('redirects unknown legID to /trips, empty status to /no-trips, and renders retry banner on error', async () => {
+    const unknown = setup({ legID: 'nonexistent-leg', status: 'ready' });
+    await unknown.fixture.whenStable();
+    expect(unknown.navigateSpy).toHaveBeenCalledWith(['/trips'], { replaceUrl: true });
+
+    TestBed.resetTestingModule();
+    const emptyCase = setup({ legID: '904218', status: 'empty', trips: [] });
+    await emptyCase.fixture.whenStable();
+    expect(emptyCase.navigateSpy).toHaveBeenCalledWith(['/no-trips'], { replaceUrl: true });
+
+    TestBed.resetTestingModule();
+    const errorCase = setup({ legID: '904218', status: 'error', trips: [] });
+    await errorCase.fixture.whenStable();
+    const el = errorCase.fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain(TRIPS_LOAD_ERROR_MESSAGE);
+    (el.querySelector('button') as HTMLButtonElement).click();
+    expect(errorCase.retry).toHaveBeenCalledOnce();
+  });
+});

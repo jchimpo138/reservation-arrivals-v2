@@ -1,0 +1,23 @@
+:host {
+  display: block;
+}
+p {
+  margin: 0;
+}
+.heading {
+  margin-bottom: 0.25rem;
+}
+.receipt-summary {
+  margin-top: 0.65rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid #86efac;
+  font-size: 0.92rem;
+}
+.receipt-summary p {
+  margin: 0.25rem 0;
+}
+.dry-run-note {
+  color: #166534;
+  font-style: italic;
+  font-size: 0.85rem;
+}

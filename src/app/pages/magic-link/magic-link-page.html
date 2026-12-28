@@ -1,0 +1,71 @@
+<section class="card magic-card" aria-labelledby="magic-link-heading">
+  @switch (viewState()) {
+    @case ('initializing') {
+      <h2 id="magic-link-heading">Preparing your reservation link</h2>
+      <p role="status">Checking your session…</p>
+    }
+
+    @case ('ready_to_confirm') {
+      <h2 id="magic-link-heading">Confirm access to your flight details</h2>
+      @if (authService.user(); as currentUser) {
+        <div class="banner banner-info" role="status">
+          Active session detected ({{ currentUser.email ?? currentUser.displayName ?? 'signed-in user' }}).
+        </div>
+        <p>Click below to open this trip's Flight Details form.</p>
+        <button type="button" class="btn btn-primary" (click)="redeem(false)">
+          Open this trip's Flight Details form
+        </button>
+      } @else {
+        <p>
+          Click below to authenticate with your single-use reservation link and open your
+          upcoming trip's Flight Details form.
+        </p>
+        <button type="button" class="btn btn-primary" (click)="redeem(false)">
+          Continue to your upcoming trip Flight Details form
+        </button>
+      }
+    }
+
+    @case ('redeeming') {
+      <h2 id="magic-link-heading">Opening your trip…</h2>
+      <p role="status">Verifying your single-use reservation link…</p>
+    }
+
+    @case ('confirm_switch') {
+      <h2 id="magic-link-heading">Switch accounts?</h2>
+      <div class="banner banner-warning" role="alert">
+        You are currently signed in with a different account. Switch accounts to view this
+        trip?
+      </div>
+      <div class="actions">
+        <button type="button" class="btn btn-primary" (click)="redeem(true)">
+          Switch Account
+        </button>
+        <button type="button" class="btn btn-secondary" (click)="cancelSwitch()">
+          Cancel
+        </button>
+      </div>
+    }
+
+    @case ('invalid_or_used') {
+      <h2 id="magic-link-heading">Link unavailable</h2>
+      <div class="banner banner-danger" role="alert">
+        This link has expired or has already been used.
+      </div>
+      <a routerLink="/login" class="btn btn-primary">Sign in with Google</a>
+    }
+
+    @case ('error') {
+      <h2 id="magic-link-heading">Couldn't complete link sign-in</h2>
+      <div class="banner banner-danger" role="alert">
+        {{ errorMessage() }}
+      </div>
+      <div class="actions">
+        <button type="button" class="btn btn-primary" (click)="retryAfterError()">
+          Try Again
+        </button>
+        <a routerLink="/login" class="btn btn-secondary">Sign in with Google</a>
+      </div>
+    }
+  }
+</section>

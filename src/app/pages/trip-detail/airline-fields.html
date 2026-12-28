@@ -1,0 +1,47 @@
+<div class="form-field">
+  <label for="field-airline">Airline <span aria-hidden="true">*</span></label>
+  <input
+    id="field-airline"
+    type="text"
+    list="airline-options"
+    [formField]="airline()"
+    [attr.aria-invalid]="errors().airline ? 'true' : null"
+    [attr.aria-describedby]="errors().airline ? 'err-airline hint-airline' : 'hint-airline'"
+    (input)="completeFlightNumber()"
+  />
+  <datalist id="airline-options">
+    @for (option of airlines; track option.name) {
+      <option [value]="option.name">{{ option.code }}</option>
+    }
+  </datalist>
+  <p id="hint-airline" class="field-hint">
+    Choose your airline, or type its name if it isn't listed.
+  </p>
+  @if (errors().airline; as error) {
+    <p id="err-airline" class="field-error" role="alert">{{ error }}</p>
+  }
+</div>
+
+<div class="form-field">
+  <label for="field-flight-number">Flight Number <span aria-hidden="true">*</span></label>
+  <input
+    #flightNumberInput
+    id="field-flight-number"
+    type="text"
+    placeholder="e.g., AA100 or DL1482"
+    [formField]="flightNumber()"
+    [attr.aria-invalid]="errors().flightNumber ? 'true' : null"
+    [attr.aria-describedby]="
+      errors().flightNumber ? 'err-flight-number hint-flight-number' : 'hint-flight-number'
+    "
+    (focus)="placeCaretAfterCode(flightNumberInput)"
+    (blur)="completeFlightNumber()"
+  />
+  <p id="hint-flight-number" class="field-hint">
+    Enter the flight that lands at your destination. Change the airline code if your ticket shows a
+    different one, such as for a codeshare or connecting flight.
+  </p>
+  @if (errors().flightNumber; as error) {
+    <p id="err-flight-number" class="field-error" role="alert">{{ error }}</p>
+  }
+</div>
