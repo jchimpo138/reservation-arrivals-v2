@@ -3,6 +3,8 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { defineSecret, defineString } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import {
+  formatRoomCapacityError,
+  getRoomCapacity,
   getUtcMinus12hToday,
   PENDING_LOCK_STALE_MS,
   validateFlightInfoInput,
@@ -68,7 +70,8 @@ export const submitFlightInfo = onCall(
     const tripRef = db.collection('users').doc(uid).collection('trips').doc(legID);
     const submissionId = randomUUID();
 
-    // 1. Lock Transaction: verify ownership, active trip eligibility, check-out upper date bound, and 45s lock state
+    // 1. Lock Transaction: verify ownership, active trip eligibility, check-out upper date bound,
+    // room capacity, and 45s lock state
     const lockResult = await db.runTransaction<LockOutcome>(async (tx) => {
       const snap = await tx.get(tripRef);
       if (!snap.exists) {
@@ -85,11 +88,20 @@ export const submitFlightInfo = onCall(
         throw new HttpsError('permission-denied', 'No matching active international trip.');
       }
 
-      if (cleanPayload.arrivalDate > trip.departureDate) {
-        throw new HttpsError('invalid-argument', 'Arrival date cannot be after check-out.', {
-          fieldErrors: {
-            arrivalDate: `Arrival date must be on or before your resort check-out date (${trip.departureDate}).`,
-          },
+      const roomCapacity = getRoomCapacity(trip.roomType);
+      const tripFieldErrors: FlightInfoFieldErrors = {
+        ...(cleanPayload.arrivalDate > trip.departureDate
+          ? {
+              arrivalDate: `Arrival date must be on or before your resort check-out date (${trip.departureDate}).`,
+            }
+          : {}),
+        ...(roomCapacity !== null && cleanPayload.numOfGuests > roomCapacity
+          ? { numOfGuests: formatRoomCapacityError(roomCapacity) }
+          : {}),
+      };
+      if (Object.keys(tripFieldErrors).length > 0) {
+        throw new HttpsError('invalid-argument', 'Details do not fit this reservation.', {
+          fieldErrors: tripFieldErrors,
         });
       }
 

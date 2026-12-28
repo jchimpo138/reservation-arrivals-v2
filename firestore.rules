@@ -27,7 +27,8 @@ rules_version = '2';
 //   - destination: string (required) - resort destination label
 //   - developer: string (required) - resort developer name
 //   - resortName: string (required) - resort property name
-//   - resortAddress: string (required) - resort physical pickup/check-in address
+//   - resortAddress: string (required) - the resort's own street address
+//   - arrivalAirport: string (required) - name and IATA code of the airport the guest flies into
 //   - roomType: string (required) - reserved accommodation type
 //   - arrivalDate: string (required, YYYY-MM-DD) - scheduled resort check-in date
 //   - departureDate: string (required, YYYY-MM-DD) - scheduled resort check-out date

@@ -92,7 +92,7 @@ describe('TripsService (real state machine)', () => {
     service.retry();
     emitSnapshot({ trips: sampleTrips, fromCache: false });
     expect(service.status()).toBe('ready');
-    expect(service.trips().length).toBe(3);
+    expect(service.trips().length).toBe(6);
   });
 
   it('tears down pre-provisioning listener, re-reads from server on multi-tab race (provisioned:false), and restarts live listener', async () => {
@@ -121,7 +121,15 @@ describe('TripsService (real state machine)', () => {
     expect(dataSource.fetchActiveTripsFromServer).toHaveBeenCalledWith('u-reviewer', localToday);
     expect(dataSource.subscribeActiveTrips).toHaveBeenCalledTimes(2);
     expect(service.status()).toBe('ready');
-    expect(service.trips().map((t) => t.legID)).toEqual(['904218', '904295', '905104']);
+    // Unconfirmed trips by date, then the confirmed one
+    expect(service.trips().map((t) => t.legID)).toEqual([
+      '904218',
+      '904295',
+      '906317',
+      '906482',
+      '907026',
+      '905104',
+    ]);
   });
 
   it('shows retryable error if server re-check after ensureReviewerTrips fails offline', async () => {

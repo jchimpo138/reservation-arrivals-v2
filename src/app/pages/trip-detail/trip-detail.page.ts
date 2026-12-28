@@ -17,6 +17,7 @@ import { map } from 'rxjs';
 import {
   AIRLINE_MAX_LENGTH,
   COMMENTS_MAX_LENGTH,
+  getRoomCapacity,
   isValidIsoCalendarDate,
   MAX_GUESTS,
   MIN_GUESTS,
@@ -30,11 +31,19 @@ import {
 } from '../../../../shared/flight-info.schema';
 import { AuthService } from '../../core/auth.service';
 import { FlightSubmissionService } from '../../core/flight-submission.service';
+import { LocalTimePipe } from '../../core/local-time.pipe';
 import {
   getTripCardStatusView,
   PERSISTENT_UNCERTAINTY_MESSAGE,
 } from '../../core/trip-status';
 import { TripsService } from '../../core/trips.service';
+import {
+  AIRLINES,
+  applyAirlineCode,
+  COMMON_COMMENTS,
+  findAirlineCode,
+  toggleComment,
+} from './flight-form-options';
 
 type OutcomeBannerTone = 'success' | 'warning' | 'danger' | 'info';
 
@@ -49,7 +58,7 @@ interface OutcomeFeedbackBanner {
 
 @Component({
   selector: 'app-trip-detail-page',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [LocalTimePipe, ReactiveFormsModule, RouterLink],
   template: `
     <p class="back-nav">
       <a routerLink="/trips">← Back to All Trips</a>
@@ -131,8 +140,12 @@ interface OutcomeFeedbackBanner {
                   </dd>
                 </div>
                 <div>
-                  <dt>Resort Airport Pickup Address</dt>
+                  <dt>Resort Address</dt>
                   <dd>{{ currentTrip.resortAddress }}</dd>
+                </div>
+                <div>
+                  <dt>Arrival Airport</dt>
+                  <dd>{{ currentTrip.arrivalAirport }}</dd>
                 </div>
               </dl>
 
@@ -143,7 +156,7 @@ interface OutcomeFeedbackBanner {
                     <strong>{{ confirmed.airline }}</strong> · Flight
                     <strong>{{ confirmed.flightNumber }}</strong> · Arriving
                     <strong>{{ confirmed.arrivalDate }}</strong> at
-                    <strong>{{ confirmed.arrivalTime }}</strong> (Destination Local Time) ·
+                    <strong>{{ confirmed.arrivalTime | localTime }}</strong> (Destination Local Time) ·
                     <strong>{{ confirmed.numOfGuests }}</strong> guest(s)
                   </p>
                   @if (confirmed.comments) {
@@ -193,15 +206,15 @@ interface OutcomeFeedbackBanner {
                       <p>
                         <strong>Receipt:</strong> {{ receipt.airline }} · Flight
                         {{ receipt.flightNumber }} · {{ receipt.arrivalDate }} at
-                        {{ receipt.arrivalTime }} (Destination Local Time) ·
+                        {{ receipt.arrivalTime | localTime }} (Destination Local Time) ·
                         {{ receipt.numOfGuests }} guest(s)
                       </p>
                       @if (receipt.comments) {
                         <p><strong>Comments:</strong> {{ receipt.comments }}</p>
                       }
                       <p>
-                        <strong>Airport Pickup Destination:</strong> {{ currentTrip.resortName }},
-                        {{ currentTrip.resortAddress }}
+                        <strong>Airport Pickup:</strong> {{ currentTrip.arrivalAirport }} to
+                        {{ currentTrip.resortName }}, {{ currentTrip.resortAddress }}
                       </p>
                       @if (banner.mode === 'dry_run') {
                         <p class="dry-run-note">
@@ -225,14 +238,24 @@ interface OutcomeFeedbackBanner {
                     name="airline"
                     type="text"
                     required
-                    autocomplete="organization"
+                    list="airline-options"
                     [attr.maxlength]="airlineMaxLength"
                     [value]="airline()"
                     [disabled]="submitting()"
                     [attr.aria-invalid]="fieldErrors().airline ? 'true' : null"
-                    [attr.aria-describedby]="fieldErrors().airline ? 'err-airline' : null"
+                    [attr.aria-describedby]="
+                      fieldErrors().airline ? 'err-airline hint-airline' : 'hint-airline'
+                    "
                     (input)="onAirlineInput($event)"
                   />
+                  <datalist id="airline-options">
+                    @for (option of airlines; track option.name) {
+                      <option [value]="option.name">{{ option.code }}</option>
+                    }
+                  </datalist>
+                  <p id="hint-airline" class="field-hint">
+                    Choose your airline, or type its name if it isn't listed.
+                  </p>
                   @if (fieldErrors().airline; as err) {
                     <p id="err-airline" class="field-error" role="alert">{{ err }}</p>
                   }
@@ -254,11 +277,13 @@ interface OutcomeFeedbackBanner {
                     [attr.aria-describedby]="
                       fieldErrors().flightNumber ? 'err-flight-number hint-flight-number' : 'hint-flight-number'
                     "
+                    (focus)="onFlightNumberFocus($event)"
                     (input)="onFlightNumberInput($event)"
-                    (blur)="onFlightNumberBlur()"
+                    (blur)="completeFlightNumber()"
                   />
                   <p id="hint-flight-number" class="field-hint">
-                    2-character IATA or 3-letter ICAO carrier code + flight digits (spaces are normalized automatically).
+                    Enter the flight that lands at your destination. Change the airline code if your
+                    ticket shows a different one, such as for a codeshare or connecting flight.
                   </p>
                   @if (fieldErrors().flightNumber; as err) {
                     <p id="err-flight-number" class="field-error" role="alert">{{ err }}</p>
@@ -307,7 +332,7 @@ interface OutcomeFeedbackBanner {
                       (input)="clearFieldError('arrivalTime')"
                     />
                     <p id="hint-arrival-time" class="field-hint">
-                      24-hour local time at your destination airport (HH:mm).
+                      The local time at your destination airport, as shown on your ticket.
                     </p>
                     @if (fieldErrors().arrivalTime; as err) {
                       <p id="err-arrival-time" class="field-error" role="alert">{{ err }}</p>
@@ -316,23 +341,45 @@ interface OutcomeFeedbackBanner {
                 </div>
 
                 <div class="form-field">
-                  <label for="field-num-guests">
+                  <label id="label-num-guests" for="field-num-guests">
                     Number of Guests <span aria-hidden="true">*</span>
                   </label>
-                  <input
-                    id="field-num-guests"
-                    name="numOfGuests"
-                    type="number"
-                    required
-                    [min]="minGuests"
-                    [max]="maxGuests"
-                    step="1"
-                    [value]="numOfGuestsRaw()"
-                    [disabled]="submitting()"
-                    [attr.aria-invalid]="fieldErrors().numOfGuests ? 'true' : null"
+                  <!-- aria-disabled, not disabled, at the limits: a disabled button drops keyboard focus -->
+                  <div
+                    class="stepper"
+                    role="group"
+                    aria-labelledby="label-num-guests"
                     [attr.aria-describedby]="numGuestsDescribedBy()"
-                    (input)="onNumOfGuestsInput($event)"
-                  />
+                  >
+                    <button
+                      id="guests-decrease"
+                      type="button"
+                      class="btn"
+                      aria-label="Remove one guest"
+                      [disabled]="submitting()"
+                      [attr.aria-disabled]="numOfGuests() <= minGuests"
+                      (click)="changeGuests(-1)"
+                    >
+                      −
+                    </button>
+                    <output id="field-num-guests">{{ numOfGuests() }}</output>
+                    <button
+                      id="guests-increase"
+                      type="button"
+                      class="btn"
+                      aria-label="Add one guest"
+                      [disabled]="submitting()"
+                      [attr.aria-disabled]="numOfGuests() >= maxGuests()"
+                      (click)="changeGuests(1)"
+                    >
+                      +
+                    </button>
+                  </div>
+                  @if (roomCapacity(); as capacity) {
+                    <p id="hint-num-guests" class="field-hint">
+                      Your room sleeps up to {{ capacity }}.
+                    </p>
+                  }
                   @if (fieldErrors().numOfGuests; as err) {
                     <p id="err-num-guests" class="field-error" role="alert">{{ err }}</p>
                   }
@@ -343,6 +390,19 @@ interface OutcomeFeedbackBanner {
 
                 <div class="form-field">
                   <label for="field-comments">Comments (Optional)</label>
+                  <div class="comment-chips" role="group" aria-label="Common comments">
+                    @for (phrase of commonComments; track phrase) {
+                      <button
+                        type="button"
+                        class="chip"
+                        [attr.aria-pressed]="comments().includes(phrase)"
+                        [disabled]="submitting() || !canToggleComment(phrase)"
+                        (click)="onCommentChipClick(phrase)"
+                      >
+                        {{ phrase }}
+                      </button>
+                    }
+                  </div>
                   <textarea
                     id="field-comments"
                     name="comments"
@@ -508,6 +568,58 @@ interface OutcomeFeedbackBanner {
       border-color: #dc2626;
       background: #fef2f2;
     }
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .stepper .btn {
+      width: 2.75rem;
+      height: 2.75rem;
+      padding: 0;
+      font-size: 1.35rem;
+      line-height: 1;
+    }
+    .stepper .btn:hover:not(:disabled) {
+      background: #f3f4f6;
+    }
+    .stepper .btn[aria-disabled='true'] {
+      cursor: not-allowed;
+      opacity: 0.45;
+    }
+    .stepper output {
+      min-width: 2.5rem;
+      text-align: center;
+      font-size: 1.15rem;
+      font-weight: 600;
+    }
+    .comment-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-bottom: 0.2rem;
+    }
+    .chip {
+      padding: 0.3rem 0.7rem;
+      border: 1px solid #6b7280;
+      border-radius: 999px;
+      background: #ffffff;
+      color: #111827;
+      font-size: 0.88rem;
+    }
+    .chip:hover:not(:disabled) {
+      background: #f3f4f6;
+    }
+    .chip[aria-pressed='true'] {
+      border-color: #1d4ed8;
+      background: #dbeafe;
+      color: #1e3a8a;
+      font-weight: 600;
+    }
+    .chip[aria-pressed='true']::before {
+      content: '✓ ';
+      content: '✓ ' / '';
+    }
     .field-hint {
       margin: 0;
       font-size: 0.85rem;
@@ -549,8 +661,9 @@ export class TripDetailPage {
   protected readonly uncertaintyMessage = PERSISTENT_UNCERTAINTY_MESSAGE;
   protected readonly airlineMaxLength = AIRLINE_MAX_LENGTH;
   protected readonly commentsMaxLength = COMMENTS_MAX_LENGTH;
+  protected readonly airlines = AIRLINES;
+  protected readonly commonComments = COMMON_COMMENTS;
   protected readonly minGuests = MIN_GUESTS;
-  protected readonly maxGuests = MAX_GUESTS;
 
   private readonly legId = toSignal(
     this.route.paramMap.pipe(map((params) => params.get('legID') ?? '')),
@@ -577,7 +690,7 @@ export class TripDetailPage {
   // Form field signals
   protected readonly airline = signal('');
   protected readonly flightNumber = signal('');
-  protected readonly numOfGuestsRaw = signal('');
+  protected readonly numOfGuests = signal(MIN_GUESTS);
   protected readonly comments = signal('');
 
   // Date and time use form controls instead of [value] bindings. While one segment is being edited,
@@ -590,6 +703,14 @@ export class TripDetailPage {
   private readonly arrivalTime = toSignal(this.arrivalTimeControl.valueChanges, {
     initialValue: '',
   });
+
+  protected readonly roomCapacity = computed(() => {
+    const current = this.trip();
+    return current ? getRoomCapacity(current.roomType) : null;
+  });
+  protected readonly maxGuests = computed(() =>
+    Math.min(this.roomCapacity() ?? MAX_GUESTS, MAX_GUESTS)
+  );
 
   protected readonly fieldErrors = signal<FlightInfoFieldErrors>({});
   protected readonly submitting = signal(false);
@@ -618,14 +739,11 @@ export class TripDetailPage {
 
   protected readonly numOfGuestsSoftWarning = computed(() => {
     const current = this.trip();
-    const parsed = this.parseGuestsNumber(this.numOfGuestsRaw());
-    if (!current || !Number.isInteger(parsed) || parsed < MIN_GUESTS || parsed > MAX_GUESTS) {
+    const count = this.numOfGuests();
+    if (!current || count === current.numInParty) {
       return null;
     }
-    if (parsed !== current.numInParty) {
-      return `Note: Guest count (${parsed}) differs from the ${current.numInParty} guest(s) on your reservation.`;
-    }
-    return null;
+    return `Note: Guest count (${count}) differs from the ${current.numInParty} guest(s) on your reservation.`;
   });
 
   protected readonly arrivalDateDescribedBy = computed(() => {
@@ -644,6 +762,9 @@ export class TripDetailPage {
     if (this.fieldErrors().numOfGuests) {
       ids.push('err-num-guests');
     }
+    if (this.roomCapacity()) {
+      ids.push('hint-num-guests');
+    }
     if (this.numOfGuestsSoftWarning()) {
       ids.push('warn-num-guests');
     }
@@ -654,6 +775,8 @@ export class TripDetailPage {
   private formOwnerKey: string | null = null;
   private formPopulated = false;
   private latestRequestSeq = 0;
+  // The airline code last filled in for the guest, so it can follow a change of airline
+  private suggestedCode = '';
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.discardPendingResponse());
@@ -708,6 +831,15 @@ export class TripDetailPage {
   protected onAirlineInput(event: Event): void {
     this.airline.set((event.target as HTMLInputElement).value);
     this.clearFieldError('airline');
+    this.completeFlightNumber();
+  }
+
+  protected onFlightNumberFocus(event: Event): void {
+    // Tabbing in selects the whole value, so typing the number would replace the suggested code
+    const input = event.target as HTMLInputElement;
+    if (input.value !== '' && input.value === this.suggestedCode) {
+      input.setSelectionRange(input.value.length, input.value.length);
+    }
   }
 
   protected onFlightNumberInput(event: Event): void {
@@ -715,16 +847,38 @@ export class TripDetailPage {
     this.clearFieldError('flightNumber');
   }
 
-  protected onFlightNumberBlur(): void {
-    const trimmed = this.flightNumber().trim();
-    if (trimmed.length > 0) {
-      this.flightNumber.set(normalizeFlightNumber(trimmed));
+  /** Tidies the flight number and adds the chosen airline's code if the guest hasn't typed one. */
+  protected completeFlightNumber(): void {
+    const typed = normalizeFlightNumber(this.flightNumber());
+    const code = findAirlineCode(this.airline());
+    const completed = applyAirlineCode(typed, this.suggestedCode, code);
+    if (completed !== typed) {
+      this.suggestedCode = code;
+      this.clearFieldError('flightNumber');
     }
+    this.flightNumber.set(completed);
   }
 
-  protected onNumOfGuestsInput(event: Event): void {
-    this.numOfGuestsRaw.set((event.target as HTMLInputElement).value);
+  /** Stays between 1 and the room's limit. Saved details above the limit drop straight to it. */
+  protected changeGuests(step: 1 | -1): void {
+    const count = this.numOfGuests();
+    if (step === 1 && count >= this.maxGuests()) {
+      return;
+    }
+    this.numOfGuests.set(Math.min(Math.max(count + step, MIN_GUESTS), this.maxGuests()));
     this.clearFieldError('numOfGuests');
+  }
+
+  protected canToggleComment(phrase: string): boolean {
+    const comments = this.comments();
+    return (
+      comments.includes(phrase) || toggleComment(comments, phrase).length <= COMMENTS_MAX_LENGTH
+    );
+  }
+
+  protected onCommentChipClick(phrase: string): void {
+    this.comments.set(toggleComment(this.comments(), phrase));
+    this.clearFieldError('comments');
   }
 
   protected onCommentsInput(event: Event): void {
@@ -751,8 +905,8 @@ export class TripDetailPage {
     }
 
     this.resetNotice.set(null);
+    this.completeFlightNumber();
     const localToday = this.tripsService.localToday();
-    const parsedGuests = this.parseGuestsNumber(this.numOfGuestsRaw());
 
     const validation = validateFlightInfoInput(
       {
@@ -760,12 +914,13 @@ export class TripDetailPage {
         flightNumber: this.flightNumber(),
         arrivalDate: this.arrivalDate(),
         arrivalTime: this.arrivalTime(),
-        numOfGuests: parsedGuests,
+        numOfGuests: this.numOfGuests(),
         comments: this.comments(),
       },
       {
         minDate: localToday,
         maxDate: current.departureDate,
+        maxGuests: this.roomCapacity(),
       }
     );
 
@@ -927,8 +1082,9 @@ export class TripDetailPage {
     this.flightNumber.set('');
     this.arrivalDateControl.setValue(defaultArrivalDate);
     this.arrivalTimeControl.setValue('');
-    this.numOfGuestsRaw.set(String(trip.numInParty));
+    this.numOfGuests.set(trip.numInParty);
     this.comments.set('');
+    this.suggestedCode = '';
   }
 
   private applyPayloadToForm(payload: FlightInfoPayload): void {
@@ -936,16 +1092,9 @@ export class TripDetailPage {
     this.flightNumber.set(payload.flightNumber);
     this.arrivalDateControl.setValue(payload.arrivalDate);
     this.arrivalTimeControl.setValue(payload.arrivalTime);
-    this.numOfGuestsRaw.set(String(payload.numOfGuests));
+    this.numOfGuests.set(payload.numOfGuests);
     this.comments.set(payload.comments ?? '');
-  }
-
-  private parseGuestsNumber(raw: string): number {
-    const trimmed = raw.trim();
-    if (trimmed.length === 0) {
-      return Number.NaN;
-    }
-    return Number(trimmed);
+    this.suggestedCode = '';
   }
 
   protected clearFieldError(field: keyof FlightInfoFieldErrors): void {
@@ -993,7 +1142,7 @@ export class TripDetailPage {
       ['flightNumber', '#field-flight-number'],
       ['arrivalDate', '#field-arrival-date'],
       ['arrivalTime', '#field-arrival-time'],
-      ['numOfGuests', '#field-num-guests'],
+      ['numOfGuests', '#guests-decrease'],
       ['comments', '#field-comments'],
     ];
     for (const [key, selector] of fieldOrder) {

@@ -88,12 +88,12 @@ async function main() {
       uid: SEEDED_TRAVELER_UID,
       email: 'traveler@example.com',
       emailVerified: true,
-      displayName: 'Demo Traveler (3 Trips)',
+      displayName: 'Demo Traveler (6 Trips)',
       providerData: [
         {
           uid: 'google-demo-traveler',
           email: 'traveler@example.com',
-          displayName: 'Demo Traveler (3 Trips)',
+          displayName: 'Demo Traveler (6 Trips)',
           providerId: 'google.com',
         },
       ],
@@ -143,7 +143,7 @@ async function main() {
 
   const batch = db.batch();
 
-  // 1. traveler@example.com -> parent user doc + 3 relative-dated international trips
+  // 1. traveler@example.com -> parent user doc + 6 relative-dated international trips
   const travelerRef = db.collection('users').doc(SEEDED_TRAVELER_UID);
   batch.set(travelerRef, { seededAt: adminFirestoreModule.FieldValue.serverTimestamp() });
   for (const trip of trips) {
@@ -169,7 +169,7 @@ async function main() {
   console.log(
     [
       'Emulator seed complete:',
-      `  - traveler@example.com (3 trips relative to ${localToday}: +7d Cabo, +21d Punta Cana, +35d Cancun confirmed)`,
+      `  - traveler@example.com (${trips.length} trips checking in 7 to 77 days after ${localToday}, Cancun already confirmed)`,
       '  - notrips@example.com  (0 trips -> /no-trips gate)',
       '  - reviewer@example.com (SHA-256 reviewerClaims entry -> first-sign-in JIT provisioning)',
     ].join('\n')

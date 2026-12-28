@@ -1,6 +1,7 @@
 import { Component, effect, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import type { InternationalTripDoc } from '../../../../shared/flight-info.schema';
+import { LocalTimePipe } from '../../core/local-time.pipe';
 import { MagicLinkService } from '../../core/magic-link.service';
 import {
   getTripCardStatusView,
@@ -18,7 +19,7 @@ interface MagicLinkCopyState {
 
 @Component({
   selector: 'app-trips-dashboard-page',
-  imports: [RouterLink],
+  imports: [LocalTimePipe, RouterLink],
   template: `
     @switch (tripsService.status()) {
       @case ('loading') {
@@ -90,8 +91,12 @@ interface MagicLinkCopyState {
                         </dd>
                       </div>
                       <div>
-                        <dt>Resort Pickup Address</dt>
+                        <dt>Resort Address</dt>
                         <dd>{{ trip.resortAddress }}</dd>
+                      </div>
+                      <div>
+                        <dt>Arrival Airport</dt>
+                        <dd>{{ trip.arrivalAirport }}</dd>
                       </div>
                     </dl>
 
@@ -188,8 +193,12 @@ interface MagicLinkCopyState {
                         </dd>
                       </div>
                       <div>
-                        <dt>Resort Pickup Address</dt>
+                        <dt>Resort Address</dt>
                         <dd>{{ trip.resortAddress }}</dd>
+                      </div>
+                      <div>
+                        <dt>Arrival Airport</dt>
+                        <dd>{{ trip.arrivalAirport }}</dd>
                       </div>
                     </dl>
 
@@ -200,7 +209,7 @@ interface MagicLinkCopyState {
                           <strong>{{ confirmed.airline }}</strong> ·
                           Flight <strong>{{ confirmed.flightNumber }}</strong> ·
                           Arriving <strong>{{ confirmed.arrivalDate }}</strong> at
-                          <strong>{{ confirmed.arrivalTime }}</strong> (Destination Local Time) ·
+                          <strong>{{ confirmed.arrivalTime | localTime }}</strong> (Destination Local Time) ·
                           <strong>{{ confirmed.numOfGuests }}</strong> guest(s)
                         </p>
                         @if (confirmed.comments) {

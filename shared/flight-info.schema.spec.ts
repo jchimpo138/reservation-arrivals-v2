@@ -5,6 +5,7 @@ import {
   COMMENTS_MAX_LENGTH,
   diffIsoDateDays,
   FLIGHT_NUMBER_REGEX,
+  getRoomCapacity,
   getUtcMinus12hToday,
   isValidHttpHeaderValue,
   isValidIsoCalendarDate,
@@ -236,6 +237,30 @@ describe('shared/flight-info.schema', () => {
     });
   });
 
+  describe('room capacity', () => {
+    it('reads the limit from the CRM room type', () => {
+      assert.equal(getRoomCapacity('Standard - Sleeps (4)'), 4);
+      assert.equal(getRoomCapacity('Standard - Sleeps (2a/2c)'), 4);
+      assert.equal(getRoomCapacity('Villa - sleeps (10a/2c)'), 12);
+      assert.equal(getRoomCapacity('Ocean View Studio'), null);
+      assert.equal(getRoomCapacity('Suite - Sleeps (many)'), null);
+    });
+
+    it('rejects more guests than maxGuests and keeps the overall limit when it is unknown', () => {
+      const check = (numOfGuests: number, maxGuests: number | null) =>
+        validateFlightInfoInput({ ...baseValidInput, numOfGuests }, { ...defaultBounds, maxGuests });
+
+      assert.equal(check(4, 4).valid, true);
+      const over = check(5, 4);
+      assert.equal(over.valid, false);
+      if (!over.valid) {
+        assert.equal(over.fieldErrors.numOfGuests, 'Your room sleeps up to 4 guests.');
+      }
+      assert.equal(check(20, null).valid, true);
+      assert.equal(check(21, null).valid, false);
+    });
+  });
+
   describe('comments omission & strict 5/6-key payload hygiene', () => {
     it('omits comments key completely when undefined, null (httpsCallable wire encoding), empty, or whitespace-only and strips extra keys', () => {
       for (const comments of [undefined, null, '', '   ', '\n\t  ']) {
@@ -366,9 +391,9 @@ describe('shared/flight-info.schema', () => {
       assert.equal(isValidMagicLinkCode('A'.repeat(42) + '/'), false);
     });
 
-    it('builds the exact 3 relative-dated seed trips and sorts unconfirmed trips above confirmed trips', () => {
+    it('builds the exact 6 relative-dated seed trips and sorts unconfirmed trips above confirmed trips', () => {
       const trips = buildSeedTrips('2026-12-27', '2026-12-27T12:00:00.000Z');
-      assert.equal(trips.length, 3);
+      assert.equal(trips.length, 6);
       assert.deepEqual(
         trips.map((t) => ({
           legID: t.legID,
@@ -402,6 +427,30 @@ describe('shared/flight-info.schema', () => {
             departureDate: '2027-02-04',
             arrivalConfirmed: true,
             submissionStatus: 'submitted',
+          },
+          {
+            legID: '906317',
+            resID: 648205,
+            arrivalDate: '2027-02-14',
+            departureDate: '2027-02-21',
+            arrivalConfirmed: false,
+            submissionStatus: 'not_submitted',
+          },
+          {
+            legID: '906482',
+            resID: 655471,
+            arrivalDate: '2027-02-28',
+            departureDate: '2027-03-04',
+            arrivalConfirmed: false,
+            submissionStatus: 'not_submitted',
+          },
+          {
+            legID: '907026',
+            resID: 661938,
+            arrivalDate: '2027-03-14',
+            departureDate: '2027-03-20',
+            arrivalConfirmed: false,
+            submissionStatus: 'not_submitted',
           },
         ]
       );

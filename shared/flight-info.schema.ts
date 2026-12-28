@@ -62,6 +62,7 @@ export interface InternationalTripDoc {
   developer: string;
   resortName: string;
   resortAddress: string;
+  arrivalAirport: string;
   roomType: string;
   arrivalDate: string;
   departureDate: string;
@@ -143,11 +144,29 @@ export type FlightInfoFieldErrors = Partial<Record<FlightInfoField | 'legID', st
 export interface ValidateFlightInfoOptions {
   readonly minDate: string;
   readonly maxDate?: string;
+  readonly maxGuests?: number | null;
 }
 
 export type FlightInfoValidationResult =
   | { readonly valid: true; readonly payload: FlightInfoPayload }
   | { readonly valid: false; readonly fieldErrors: FlightInfoFieldErrors };
+
+/**
+ * The most guests a room allows, read from the CRM room type: "Standard - Sleeps (4)" is 4 and
+ * "Standard - Sleeps (2a/2c)" is 2 adults + 2 children = 4. `null` if the room type doesn't say.
+ */
+export function getRoomCapacity(roomType: string): number | null {
+  const match = /Sleeps\s*\((?:(\d+)|(\d+)a\s*\/\s*(\d+)c)\)/i.exec(roomType);
+  if (!match) {
+    return null;
+  }
+  const [, total, adults, children] = match;
+  return total !== undefined ? Number(total) : Number(adults) + Number(children);
+}
+
+export function formatRoomCapacityError(capacity: number): string {
+  return `Your room sleeps up to ${capacity} guest${capacity === 1 ? '' : 's'}.`;
+}
 
 export function normalizeFlightNumber(raw: string): string {
   return raw.replace(/\s+/g, '').toUpperCase();
@@ -368,7 +387,7 @@ export function validateFlightInfoInput(
     if (trimmed.length === 0) {
       fieldErrors.arrivalTime = 'Arrival time is required.';
     } else if (!ARRIVAL_TIME_REGEX.test(trimmed)) {
-      fieldErrors.arrivalTime = 'Enter a valid 24-hour destination local time (HH:mm).';
+      fieldErrors.arrivalTime = 'Enter a valid arrival time, such as 2:35 PM or 14:35.';
     } else {
       cleanArrivalTime = trimmed;
     }
@@ -385,6 +404,8 @@ export function validateFlightInfoInput(
     rawNumOfGuests > MAX_GUESTS
   ) {
     fieldErrors.numOfGuests = `Number of guests must be a whole number between ${MIN_GUESTS} and ${MAX_GUESTS}.`;
+  } else if (typeof options.maxGuests === 'number' && rawNumOfGuests > options.maxGuests) {
+    fieldErrors.numOfGuests = formatRoomCapacityError(options.maxGuests);
   } else {
     cleanNumOfGuests = rawNumOfGuests;
   }

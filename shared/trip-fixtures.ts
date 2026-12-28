@@ -6,10 +6,26 @@ import {
   type InternationalTripDoc,
 } from './flight-info.schema';
 
+/** The state of a trip whose guest has not sent any flight details yet. */
+const NOT_SUBMITTED = {
+  arrivalConfirmed: false,
+  flightDetails: null,
+  lastAttemptedFlightDetails: null,
+  submissionStatus: 'not_submitted',
+  pendingStartedAt: null,
+  lastSubmissionId: null,
+  hasUncertainPriorAttempt: false,
+  submittedAt: null,
+  updatedAt: null,
+  editCount: 0,
+  lastError: null,
+  lastMode: null,
+} as const satisfies Partial<InternationalTripDoc>;
+
 /**
- * Builds the unified 3-trip non-PII international resort booking seed set relative to `baseIsoDate`
- * (provisioning/seeding day `today`), matching Section 5 of the technical specification across both
- * local emulators and production reviewer provisioning.
+ * Builds the six demo trips, dated relative to `baseIsoDate` (the day of seeding). The emulators and
+ * production reviewers get the same set. Resort names and addresses are public; every booking
+ * detail is made up.
  */
 export function buildSeedTrips(
   baseIsoDate: string,
@@ -19,79 +35,56 @@ export function buildSeedTrips(
     throw new Error(`Invalid baseIsoDate for trip seeding: ${baseIsoDate}`);
   }
 
-  const trip1Arrival = addDaysToIsoDate(baseIsoDate, 7);
-  const trip1Departure = addDaysToIsoDate(trip1Arrival, 4);
-
-  const trip2Arrival = addDaysToIsoDate(baseIsoDate, 21);
-  const trip2Departure = addDaysToIsoDate(trip2Arrival, 5);
-
-  const trip3Arrival = addDaysToIsoDate(baseIsoDate, 35);
-  const trip3Departure = addDaysToIsoDate(trip3Arrival, 4);
+  const stay = (daysUntilCheckIn: number, numOfNights: number) => {
+    const arrivalDate = addDaysToIsoDate(baseIsoDate, daysUntilCheckIn);
+    return {
+      arrivalDate,
+      departureDate: addDaysToIsoDate(arrivalDate, numOfNights),
+      numOfNights,
+    };
+  };
+  const cancunStay = stay(35, 4);
 
   return [
     {
+      ...NOT_SUBMITTED,
       resID: 551056,
       legID: '904218',
       confirmationNumber: 'INTL-829-8841',
       category: 'international',
       reservationStatus: 'Confirmed',
       salesOffice: 'WEST',
-      arrivalConfirmed: false,
       destination: 'Cabo San Lucas, MX',
       developer: 'Villa Group',
       resortName: 'Villa Del Palmar Cabo',
       resortAddress:
         'Camino Viejo a San Jose Km .6, Tourist Corridor, El Medano, Cabo San Lucas, B.C.S., Mexico 23450',
+      arrivalAirport: 'Los Cabos International Airport (SJD)',
       roomType: 'Standard - Sleeps (4)',
-      arrivalDate: trip1Arrival,
-      departureDate: trip1Departure,
-      numOfNights: 4,
+      ...stay(7, 4),
       numInParty: 3,
       numOfAdults: 2,
       numOfChildren: 1,
-      flightDetails: null,
-      lastAttemptedFlightDetails: null,
-      submissionStatus: 'not_submitted',
-      pendingStartedAt: null,
-      lastSubmissionId: null,
-      hasUncertainPriorAttempt: false,
-      submittedAt: null,
-      updatedAt: null,
-      editCount: 0,
-      lastError: null,
-      lastMode: null,
     },
     {
+      ...NOT_SUBMITTED,
       resID: 551056,
       legID: '904295',
       confirmationNumber: 'INTL-862-3319',
       category: 'international',
       reservationStatus: 'Confirmed',
       salesOffice: 'EAST',
-      arrivalConfirmed: false,
       destination: 'Punta Cana, DR',
       developer: 'Sirenis Hotels & Resorts',
       resortName: 'Grand Sirenis Punta Cana Resort',
       resortAddress:
         'Carretera Uvero Alto, Punta Cana, La Altagracia, Dominican Republic 23000',
+      arrivalAirport: 'Punta Cana International Airport (PUJ)',
       roomType: 'Deluxe Junior Suite - Sleeps (4)',
-      arrivalDate: trip2Arrival,
-      departureDate: trip2Departure,
-      numOfNights: 5,
+      ...stay(21, 5),
       numInParty: 2,
       numOfAdults: 2,
       numOfChildren: 0,
-      flightDetails: null,
-      lastAttemptedFlightDetails: null,
-      submissionStatus: 'not_submitted',
-      pendingStartedAt: null,
-      lastSubmissionId: null,
-      hasUncertainPriorAttempt: false,
-      submittedAt: null,
-      updatedAt: null,
-      editCount: 0,
-      lastError: null,
-      lastMode: null,
     },
     {
       resID: 612840,
@@ -105,17 +98,16 @@ export function buildSeedTrips(
       developer: 'Wyndham',
       resortName: 'Wyndham Grand Cancun',
       resortAddress: 'Blvd. Kukulcan Km 16.5, Zona Hotelera, Cancún, Q.R., Mexico 77500',
+      arrivalAirport: 'Cancún International Airport (CUN)',
       roomType: 'Standard - Sleeps (2a/2c)',
-      arrivalDate: trip3Arrival,
-      departureDate: trip3Departure,
-      numOfNights: 4,
+      ...cancunStay,
       numInParty: 4,
       numOfAdults: 2,
       numOfChildren: 2,
       flightDetails: {
         airline: 'Delta Air Lines',
         flightNumber: 'DL1482',
-        arrivalDate: trip3Arrival,
+        arrivalDate: cancunStay.arrivalDate,
         arrivalTime: '14:35',
         numOfGuests: 4,
         comments: 'Two checked suitcases and one stroller',
@@ -130,6 +122,63 @@ export function buildSeedTrips(
       editCount: 0,
       lastError: null,
       lastMode: 'dry_run',
+    },
+    {
+      ...NOT_SUBMITTED,
+      resID: 648205,
+      legID: '906317',
+      confirmationNumber: 'INTL-763-6153',
+      category: 'international',
+      reservationStatus: 'Confirmed',
+      salesOffice: 'EAST',
+      destination: 'Mijas, Spain',
+      developer: 'Club La Costa',
+      resortName: 'Ramada Hotel & Suites by Wyndham Costa del Sol',
+      resortAddress: 'Carretera de Cádiz, Km 206, Mijas Costa, Málaga, Spain 29649',
+      arrivalAirport: 'Málaga-Costa del Sol Airport (AGP)',
+      roomType: 'Two Bedroom Suite - Sleeps (6)',
+      ...stay(49, 7),
+      numInParty: 5,
+      numOfAdults: 4,
+      numOfChildren: 1,
+    },
+    {
+      ...NOT_SUBMITTED,
+      resID: 655471,
+      legID: '906482',
+      confirmationNumber: 'INTL-846-2097',
+      category: 'international',
+      reservationStatus: 'Confirmed',
+      salesOffice: 'EAST',
+      destination: 'Dubai, UAE',
+      developer: 'The First Group',
+      resortName: 'TRYP by Wyndham Dubai',
+      resortAddress: 'Al Saef 1 Street, Barsha Heights, Dubai, United Arab Emirates',
+      arrivalAirport: 'Dubai International Airport (DXB)',
+      roomType: 'Deluxe Room - Sleeps (2a/1c)',
+      ...stay(63, 4),
+      numInParty: 3,
+      numOfAdults: 2,
+      numOfChildren: 1,
+    },
+    {
+      ...NOT_SUBMITTED,
+      resID: 661938,
+      legID: '907026',
+      confirmationNumber: 'INTL-937-4418',
+      category: 'international',
+      reservationStatus: 'Confirmed',
+      salesOffice: 'WEST',
+      destination: 'Bali, Indonesia',
+      developer: 'Anantara Vacation Club',
+      resortName: 'Anantara Vacation Club at Avani Seminyak Bali',
+      resortAddress: 'Jl. Drupadi No. 28, Seminyak, Kuta, Bali, Indonesia 80361',
+      arrivalAirport: 'Ngurah Rai International Airport (DPS)',
+      roomType: 'Studio Suite - Sleeps (2)',
+      ...stay(77, 6),
+      numInParty: 2,
+      numOfAdults: 2,
+      numOfChildren: 0,
     },
   ];
 }

@@ -1,6 +1,21 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { getRoomCapacity } from './flight-info.schema';
 import { buildSeedTrips, buildTripDateRefresh } from './trip-fixtures';
+
+describe('buildSeedTrips', () => {
+  const trips = buildSeedTrips('2027-01-01');
+
+  it('gives every trip its own numbers, an airport code and a room its party fits in', () => {
+    assert.equal(new Set(trips.map((t) => t.legID)).size, trips.length);
+    assert.equal(new Set(trips.map((t) => t.confirmationNumber)).size, trips.length);
+    for (const trip of trips) {
+      assert.match(trip.arrivalAirport, / \([A-Z]{3}\)$/, trip.resortName);
+      assert.equal(trip.numOfAdults + trip.numOfChildren, trip.numInParty, trip.resortName);
+      assert.ok(trip.numInParty <= getRoomCapacity(trip.roomType)!, trip.resortName);
+    }
+  });
+});
 
 describe('buildTripDateRefresh', () => {
   const [unsubmitted, , confirmed] = buildSeedTrips('2027-01-01', '2027-01-01T00:00:00.000Z');

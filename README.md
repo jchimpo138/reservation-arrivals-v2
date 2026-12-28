@@ -25,8 +25,8 @@ Choose **Sign in with Google** and pick a demo account from the emulator's list:
 
 | Account | What it shows |
 | --- | --- |
-| `traveler@example.com` | Three trips: two that need flight details and one already confirmed |
-| `reviewer@example.com` | A first sign-in, which creates the same three trips on demand |
+| `traveler@example.com` | Six trips: five that need flight details and one already confirmed |
+| `reviewer@example.com` | A first sign-in, which creates the same six trips on demand |
 | `notrips@example.com` | The "no upcoming trips" page |
 
 Demo data is created fresh on every start, with dates relative to today.
@@ -95,12 +95,15 @@ flowchart LR
 
 | Field | Rule |
 | --- | --- |
-| Airline | 2 to 100 characters, with at least 2 letters |
+| Airline | 2 to 100 characters, with at least 2 letters. The form suggests airlines, but any name is accepted |
 | Flight number | Airline code (2-character IATA or 3-letter ICAO), then 1 to 4 digits and an optional letter. Spaces and case are ignored: `aa 100` becomes `AA100` |
 | Arrival date | A real date, no earlier than today and no later than check-out |
-| Arrival time | 24-hour `HH:mm`, local time at the destination |
-| Guests | A whole number from 1 to 20 |
+| Arrival time | Local time at the destination. Shown in the visitor's own 12- or 24-hour format; stored and sent as 24-hour `HH:mm` |
+| Guests | From 1 to the number the room sleeps, or 20 if the room type doesn't say |
 | Comments | Optional, up to 500 characters; left out of the request when blank |
+
+Choosing a listed airline fills in its flight number prefix. The guest can change it, because codeshare
+and connecting flights often use another airline's code.
 
 The form also warns, without blocking, when the arrival date differs from check-in or the guest count
 differs from the reservation.

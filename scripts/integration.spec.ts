@@ -198,7 +198,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
     ]);
     assert.equal(importResult.errors.length, 0, 'Expected zero Auth importUsers errors');
 
-    // Seed Firestore user + 3 trips for traveler
+    // Seed Firestore user + 6 trips for traveler
     const nowIso = new Date().toISOString();
     await adminDb.collection('users').doc(TRAVELER_UID).set({ seededAt: nowIso });
     for (const trip of buildSeedTrips(todayIso, nowIso)) {
@@ -315,7 +315,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         where('departureDate', '>=', todayIso)
       );
       const tripsSnap = await getDocs(tripsQuery);
-      assert.equal(tripsSnap.size, 3);
+      assert.equal(tripsSnap.size, 6);
 
       // Client writes to own user or trip docs MUST fail
       await expectPermissionDenied(() =>
@@ -439,6 +439,35 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
           return true;
         }
       );
+
+      // More guests than the room sleeps (Trip 1: "Sleeps (4)") is refused before the trip is locked
+      await assert.rejects(
+        () =>
+          callTraveler({
+            legID: '904218',
+            flightDetails: {
+              airline: 'American Airlines',
+              flightNumber: 'AA100',
+              arrivalDate: addDaysToIsoDate(todayIso, 7),
+              arrivalTime: '15:00',
+              numOfGuests: 5,
+            },
+          }),
+        (err: unknown) => {
+          const fnErr = err as {
+            code?: string;
+            details?: { fieldErrors?: Record<string, string> };
+          };
+          assert.equal(fnErr.code, 'functions/invalid-argument');
+          assert.deepEqual(fnErr.details?.fieldErrors, {
+            numOfGuests: 'Your room sleeps up to 4 guests.',
+          });
+          return true;
+        }
+      );
+      const untouched = await adminDb.doc(`users/${TRAVELER_UID}/trips/904218`).get();
+      assert.equal(untouched.data()?.['submissionStatus'], 'not_submitted');
+      assert.equal(untouched.data()?.['lastAttemptedFlightDetails'], null);
     });
 
     it('rejects 0-trip user and expired trips with functions/permission-denied', async () => {
@@ -942,7 +971,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       );
       assert.deepEqual((await callUnverified({})).data, { provisioned: false });
 
-      // Verified seeded reviewer -> provisioned: true + 3 trips created relative to clientLocalDate (even when client is UTC-1d at 11pm EST!)
+      // Verified seeded reviewer -> provisioned: true + 6 trips created relative to clientLocalDate (even when client is UTC-1d at 11pm EST!)
       const lateNightLocalDate = addDaysToIsoDate(todayIso, -1);
       const reviewerClient = createTestClient('verified-reviewer-client');
       await signInWithCustomToken(
@@ -961,7 +990,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       const provisionedTripsSnap = await getDocs(
         collection(reviewerClient.db, 'users', REVIEWER_UID, 'trips')
       );
-      assert.equal(provisionedTripsSnap.size, 3);
+      assert.equal(provisionedTripsSnap.size, 6);
       const byLeg = new Map<string, InternationalTripDoc>();
       provisionedTripsSnap.forEach((d) => {
         byLeg.set(d.id, d.data() as InternationalTripDoc);
@@ -1064,7 +1093,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         where('departureDate', '>=', todayIso)
       );
       const snap = await getDocs(q);
-      assert.equal(snap.size, 3);
+      assert.equal(snap.size, 6);
     });
   });
 
@@ -1138,12 +1167,12 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         lastSubmissionId: 'reviewer-submission',
         editCount: 2,
       };
-      for (const trip of [submitted, oldTrips[1], oldTrips[2]]) {
+      for (const trip of [submitted, ...oldTrips.slice(1)]) {
         await adminDb.doc(`${tripsPath}/${trip.legID}`).set(trip);
       }
       const refreshed = runSeeder();
       assert.equal(refreshed.status, 0, refreshed.output);
-      assert.match(refreshed.output, /3 trip\(s\) moved/);
+      assert.match(refreshed.output, /6 trip\(s\) moved/);
       assert.equal((await adminDb.doc(claimPath).get()).data()?.['claimedUid'], SEEDED_UID);
 
       const trips = await readTrips();
@@ -1176,7 +1205,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       assert.equal(skipped.status, 1, skipped.output);
       assert.match(skipped.output, /SKIPPED/);
 
-      // --reset restores the original three trips, including the one being submitted
+      // --reset restores the original trips, including the one being submitted
       const reset = runSeeder('--reset');
       assert.equal(reset.status, 0, reset.output);
       const baseline = buildSeedTrips(addDaysToIsoDate(trip1.arrivalDate, -7));

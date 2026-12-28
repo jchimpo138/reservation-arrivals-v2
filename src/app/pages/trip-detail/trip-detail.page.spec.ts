@@ -104,7 +104,7 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector<HTMLInputElement>('#field-arrival-date')?.value).toBe('2027-01-03');
-    expect(el.querySelector<HTMLInputElement>('#field-num-guests')?.value).toBe('3');
+    expect(el.querySelector('#field-num-guests')?.textContent).toBe('3');
     expect(el.querySelector<HTMLInputElement>('#field-airline')?.value).toBe('');
 
     // Delayed trip where scheduled arrivalDate < localToday clamps default to localToday
@@ -157,7 +157,7 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
 
     expect(el.querySelector<HTMLInputElement>('#field-airline')?.value).toBe('Delta Air Lines');
     expect(el.querySelector<HTMLInputElement>('#field-flight-number')?.value).toBe('DL1482');
-    expect(el.querySelector<HTMLInputElement>('#field-num-guests')?.value).toBe('4');
+    expect(el.querySelector('#field-num-guests')?.textContent).toBe('4');
   });
 
   it('validates client-side with aria-invalid, normalizes flightNumber, omits blank comments, and shows non-blocking soft warnings', async () => {
@@ -180,7 +180,7 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
     setInput(el, '#field-flight-number', 'aa 100');
     setInput(el, '#field-arrival-date', '2027-01-04'); // scheduled is 2027-01-03
     setInput(el, '#field-arrival-time', '15:30');
-    setInput(el, '#field-num-guests', '2'); // reservation party is 3
+    el.querySelector<HTMLButtonElement>('#guests-decrease')?.click(); // reservation party is 3
     setInput(el, '#field-comments', '   ');
     await fixture.whenStable();
 
@@ -206,6 +206,12 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
     );
     expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
       seedTrips[0].resortAddress
+    );
+    expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
+      'Los Cabos International Airport (SJD)'
+    );
+    expect(el.querySelector('.trip-meta')?.textContent).toContain(
+      'Los Cabos International Airport (SJD)'
     );
   });
 
@@ -378,6 +384,132 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
     backLink.focus();
     await fixture.whenStable();
     expect(document.activeElement).toBe(backLink);
+  });
+
+  it('fills in the airline code, but keeps a different code the guest types', async () => {
+    const { fixture, submitFlightInfo } = setup({ legID: '904218', status: 'ready' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const flight = el.querySelector('#field-flight-number') as HTMLInputElement;
+    const chooseAirline = async (name: string) => {
+      setInput(el, '#field-airline', name);
+      await fixture.whenStable();
+      return flight.value;
+    };
+    const typeFlight = async (value: string) => {
+      setInput(el, '#field-flight-number', value);
+      flight.dispatchEvent(new Event('blur'));
+      await fixture.whenStable();
+      return flight.value;
+    };
+
+    const options = [...el.querySelectorAll('#airline-options option')];
+    expect(options.map((o) => o.getAttribute('value'))).toContain('Delta Air Lines');
+    expect(el.querySelector('#field-airline')?.getAttribute('list')).toBe('airline-options');
+
+    expect(await chooseAirline('Delta Air Lines')).toBe('DL');
+    expect(await chooseAirline('United Airlines')).toBe('UA');
+    expect(await typeFlight('1482')).toBe('UA1482'); // typed over the selected code
+    expect(await chooseAirline('Delta Air Lines')).toBe('DL1482');
+    expect(await typeFlight('af 1482')).toBe('AF1482'); // codeshare
+    expect(await chooseAirline('My Charter Co')).toBe('AF1482');
+
+    setInput(el, '#field-arrival-time', '14:35');
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(submitFlightInfo.mock.calls[0][1]).toMatchObject({
+      airline: 'My Charter Co',
+      flightNumber: 'AF1482',
+      arrivalTime: '14:35',
+    });
+  });
+
+  it('steps the guest count between 1 and what the room sleeps', async () => {
+    const { fixture, submitFlightInfo } = setup({ legID: '904218', status: 'ready' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const minus = el.querySelector('#guests-decrease') as HTMLButtonElement;
+    const plus = el.querySelector('#guests-increase') as HTMLButtonElement;
+    const press = async (button: HTMLButtonElement, times: number) => {
+      for (let i = 0; i < times; i += 1) {
+        button.click();
+      }
+      await fixture.whenStable();
+      return el.querySelector('#field-num-guests')?.textContent;
+    };
+
+    expect(el.querySelector('#hint-num-guests')?.textContent).toContain('sleeps up to 4');
+    plus.focus();
+    expect(await press(plus, 5)).toBe('4');
+    expect(plus.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(plus);
+    expect(el.querySelector('#warn-num-guests')?.textContent).toContain('3 guest(s)');
+
+    expect(await press(minus, 9)).toBe('1');
+    expect(minus.getAttribute('aria-disabled')).toBe('true');
+    expect(plus.getAttribute('aria-disabled')).toBe('false');
+
+    setInput(el, '#field-airline', 'Delta Air Lines');
+    setInput(el, '#field-flight-number', 'DL1482');
+    setInput(el, '#field-arrival-time', '14:35');
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(submitFlightInfo.mock.calls[0][1].numOfGuests).toBe(1);
+  });
+
+  it('blocks saved details above the room limit until the guest count is lowered', async () => {
+    const overbooked: InternationalTripDoc = {
+      ...seedTrips[2],
+      lastAttemptedFlightDetails: { ...seedTrips[2].flightDetails!, numOfGuests: 7 },
+    };
+    const { fixture, submitFlightInfo } = setup({
+      legID: '905104',
+      status: 'ready',
+      trips: [overbooked],
+    });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const form = el.querySelector('form') as HTMLFormElement;
+    expect(el.querySelector('#field-num-guests')?.textContent).toBe('7');
+
+    form.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(submitFlightInfo).not.toHaveBeenCalled();
+    expect(el.querySelector('#err-num-guests')?.textContent).toContain('sleeps up to 4 guests');
+    expect(document.activeElement?.id).toBe('guests-decrease');
+
+    el.querySelector<HTMLButtonElement>('#guests-increase')?.click();
+    await fixture.whenStable();
+    expect(el.querySelector('#field-num-guests')?.textContent).toBe('7');
+
+    (document.activeElement as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(el.querySelector('#err-num-guests')).toBeNull();
+    form.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(submitFlightInfo.mock.calls[0][1].numOfGuests).toBe(4);
+  });
+
+  it('adds and removes common comments, and stops at the length limit', async () => {
+    const { fixture } = setup({ legID: '904218', status: 'ready' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const comments = el.querySelector('#field-comments') as HTMLTextAreaElement;
+    const chip = el.querySelector('.chip') as HTMLButtonElement;
+
+    chip.click();
+    await fixture.whenStable();
+    expect(comments.value).toBe('Child car seat needed.');
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+
+    chip.click();
+    await fixture.whenStable();
+    expect(comments.value).toBe('');
+    expect(chip.getAttribute('aria-pressed')).toBe('false');
+
+    setInput(el, '#field-comments', 'x'.repeat(490));
+    await fixture.whenStable();
+    expect(chip.disabled).toBe(true);
   });
 
   it('redirects unknown legID to /trips, empty status to /no-trips, and renders retry banner on error', async () => {
