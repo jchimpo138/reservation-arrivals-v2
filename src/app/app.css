@@ -41,6 +41,11 @@
   color: #374151;
 }
 
+.sign-out-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .app-main {
   max-width: 960px;
   width: 100%;

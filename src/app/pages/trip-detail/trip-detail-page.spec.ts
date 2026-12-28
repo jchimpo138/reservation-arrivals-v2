@@ -87,7 +87,7 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(TripDetailPage);
-    return { fixture, retry, navigateSpy, submitFlightInfo, trips, status, user };
+    return { fixture, retry, navigateSpy, submitFlightInfo, trips, status, user, nowMs };
   }
 
   function setInput(el: HTMLElement, selector: string, value: string): void {
@@ -218,9 +218,16 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
 
   it('locks submit button with 30s copy while in flight and maps all 6 outcomes + server fieldErrors', async () => {
     let resolveRpc!: (value: FlightSubmissionCallResult) => void;
+    // Another tab's submission is running, which is what "already in progress" is about
+    const pendingTrip: InternationalTripDoc = {
+      ...seedTrips[0],
+      submissionStatus: 'pending',
+      pendingStartedAt: '2026-12-27T17:59:50.000Z',
+    };
     const { fixture, submitFlightInfo } = setup({
       legID: '904218',
       status: 'ready',
+      trips: [pendingTrip],
       submitImpl: () =>
         new Promise<FlightSubmissionCallResult>((resolve) => {
           resolveRpc = resolve;
@@ -442,6 +449,77 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
     backLink.focus();
     await fixture.whenStable();
     expect(document.activeElement).toBe(backLink);
+  });
+
+  it('says so when the server rejects the details without naming a field', async () => {
+    const { fixture, submitFlightInfo } = setup({ legID: '905104', status: 'ready' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const form = el.querySelector('form') as HTMLFormElement;
+
+    // The second names a field this version of the page doesn't have
+    const unknownField = Object.fromEntries([['terminal', 'Terminal is required.']]);
+    for (const fieldErrors of [{}, unknownField]) {
+      submitFlightInfo.mockResolvedValueOnce({
+        kind: 'validation_error',
+        fieldErrors,
+        message: 'Please check each field and try again.',
+      });
+      form.dispatchEvent(new Event('submit'));
+      await fixture.whenStable();
+      const banner = el.querySelector('[data-testid="outcome-banner"]');
+      expect(banner?.textContent).toContain('Details not accepted');
+      expect(banner?.textContent).toContain('Please check each field and try again.');
+      expect(banner?.getAttribute('role')).toBe('alert');
+      expect(document.activeElement).toBe(banner);
+    }
+
+    // Nothing is marked as wrong, so the same details can be sent again
+    form.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(submitFlightInfo).toHaveBeenCalledTimes(3);
+    expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
+      'Flight details confirmed'
+    );
+  });
+
+  it('stops saying "please wait" once the other submission is over', async () => {
+    const pending: Partial<InternationalTripDoc> = {
+      submissionStatus: 'pending',
+      pendingStartedAt: '2026-12-27T17:59:50.000Z', // 10 seconds ago
+    };
+    const { fixture, submitFlightInfo, trips, nowMs } = setup({
+      legID: '905104',
+      status: 'ready',
+      trips: [{ ...seedTrips[2], ...pending }],
+    });
+    submitFlightInfo.mockResolvedValue({ kind: 'outcome', outcome: 'already_in_progress' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    setInput(el, '#field-comments', 'Typed in this tab');
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    const banner = el.querySelector('[data-testid="outcome-banner"]');
+    expect(banner?.textContent).toContain('already in progress—please wait');
+    expect(document.activeElement).toBe(banner);
+
+    trips.set([{ ...seedTrips[2], submissionStatus: 'submitted', pendingStartedAt: null }]);
+    await fixture.whenStable();
+    expect(banner?.textContent).not.toContain('please wait');
+    expect(banner?.textContent).toContain('This attempt was not sent');
+    expect(document.activeElement).toBe(banner);
+    expect(el.querySelector<HTMLTextAreaElement>('#field-comments')?.value).toBe(
+      'Typed in this tab'
+    );
+
+    // Without any answer, the server lets a new submission through after 45 seconds
+    trips.set([{ ...seedTrips[2], ...pending }]);
+    await fixture.whenStable();
+    expect(banner?.textContent).toContain('please wait');
+    nowMs.update((ms) => ms + 35_000);
+    await fixture.whenStable();
+    expect(banner?.textContent).toContain('This attempt was not sent');
   });
 
   it('fills in the airline code, but keeps a different code the guest types', async () => {

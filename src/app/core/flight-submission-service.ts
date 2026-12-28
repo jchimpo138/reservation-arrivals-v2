@@ -19,6 +19,7 @@ export type FlightSubmissionCallResult =
   | {
       readonly kind: 'validation_error';
       readonly fieldErrors: FlightInfoFieldErrors;
+      /** For when `fieldErrors` doesn't say which field is wrong. */
       readonly message: string;
     }
   | {
@@ -72,7 +73,7 @@ export class FlightSubmissionService {
         mode: response.data.mode,
       };
     } catch (error: unknown) {
-      const fnErr = error as { code?: unknown; details?: unknown; message?: unknown };
+      const fnErr = error as { code?: unknown; details?: unknown };
       const code = typeof fnErr?.code === 'string' ? fnErr.code : '';
 
       if (code === 'functions/invalid-argument') {
@@ -80,9 +81,7 @@ export class FlightSubmissionService {
           kind: 'validation_error',
           fieldErrors: extractFieldErrors(fnErr.details),
           message:
-            typeof fnErr.message === 'string' && fnErr.message.length > 0
-              ? fnErr.message
-              : 'Please correct the highlighted fields and try again.',
+            "We couldn't accept these details, and nothing was sent to the resort. Please check each field and try again.",
         };
       }
 

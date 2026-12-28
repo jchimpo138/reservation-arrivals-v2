@@ -51,12 +51,26 @@ const OUTCOME_FEEDBACK: Record<SubmitFlightInfoOutcome, SubmissionFeedback> = {
   },
 };
 
-/** Rejected fields are not covered here: the form shows those next to the field. */
+/** Replaces "already in progress" once that other submission is over. */
+const EARLIER_SUBMISSION_ENDED: SubmissionFeedback = {
+  tone: 'info',
+  heading: 'Earlier submission ended',
+  message:
+    'Its result is shown in the reservation above. This attempt was not sent—please review the details below and submit again if needed.',
+};
+
+/**
+ * `isRunning` is whether any submission for the trip is still being sent. The form shows rejected
+ * fields itself, so a validation error only needs describing when it doesn't name one.
+ */
 export function describeSubmission(
-  result: Exclude<FlightSubmissionCallResult, { kind: 'validation_error' }>,
+  result: FlightSubmissionCallResult,
   payload: FlightInfoPayload,
+  isRunning: boolean,
 ): SubmissionFeedback {
   switch (result.kind) {
+    case 'validation_error':
+      return { tone: 'danger', heading: 'Details not accepted', message: result.message };
     case 'unauthenticated':
       return { tone: 'danger', heading: 'Sign-in required', message: result.message };
     case 'permission_denied':
@@ -64,6 +78,9 @@ export function describeSubmission(
     case 'transport_error':
       return { tone: 'warning', heading: 'Connection interrupted', message: result.message };
     case 'outcome': {
+      if (result.outcome === 'already_in_progress' && !isRunning) {
+        return EARLIER_SUBMISSION_ENDED;
+      }
       const feedback = OUTCOME_FEEDBACK[result.outcome];
       return result.outcome === 'submitted'
         ? { ...feedback, receipt: payload, isDryRun: result.mode === 'dry_run' }

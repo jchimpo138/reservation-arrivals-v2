@@ -23,6 +23,7 @@ import {
   validateTree,
   type FieldTree,
   type TreeValidationResult,
+  type ValidationError,
 } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import {
@@ -33,9 +34,14 @@ import {
   normalizeFlightNumber,
   validateFlightInfoInput,
   type FlightInfoFieldErrors,
+  type FlightInfoPayload,
   type InternationalTripDoc,
 } from '../../../../shared/flight-info.schema';
-import { FlightSubmissionService } from '../../core/flight-submission-service';
+import {
+  FlightSubmissionService,
+  type FlightSubmissionCallResult,
+} from '../../core/flight-submission-service';
+import { isSubmissionRunning } from '../../core/trip-status';
 import { TripsService } from '../../core/trips-service';
 import { applyAirlineCode, findAirlineCode } from './airline-codes';
 import { AirlineFields } from './airline-fields';
@@ -43,7 +49,7 @@ import { CommentsField } from './comments-field';
 import { fromPayload, type FlightFormValue } from './flight-form-value';
 import { GuestStepper } from './guest-stepper';
 import { OutcomeBanner } from './outcome-banner';
-import { describeSubmission, type SubmissionFeedback } from './submission-feedback';
+import { describeSubmission } from './submission-feedback';
 
 const FIELD_NAMES = [
   'airline',
@@ -59,6 +65,11 @@ const INCOMPLETE_MESSAGES: FlightInfoFieldErrors = {
   arrivalDate: 'Arrival date is required.',
   arrivalTime: 'Arrival time is required.',
 };
+
+interface AnsweredSubmission {
+  readonly result: FlightSubmissionCallResult;
+  readonly payload: FlightInfoPayload;
+}
 
 function joinIds(...ids: Array<string | false>): string | null {
   return ids.filter(Boolean).join(' ') || null;
@@ -160,7 +171,15 @@ export class FlightForm {
     return messages;
   });
 
-  protected readonly feedback = signal<SubmissionFeedback | null>(null);
+  private readonly isRunning = computed(() =>
+    isSubmissionRunning(this.trip(), this.tripsService.nowMs()),
+  );
+  private readonly answered = signal<AnsweredSubmission | null>(null);
+  /** Follows the trip, so "please wait" doesn't outlast the submission it is about. */
+  protected readonly feedback = computed(() => {
+    const answered = this.answered();
+    return answered && describeSubmission(answered.result, answered.payload, this.isRunning());
+  });
   protected readonly wasReset = signal(false);
 
   protected readonly canReset = computed(() =>
@@ -228,16 +247,20 @@ export class FlightForm {
     }
 
     this.restoreFocus(focusedAtSubmit);
-    if (result.kind === 'validation_error') {
+    const errors =
+      result.kind === 'validation_error' ? this.toFormErrors(result.fieldErrors) : [];
+    if (errors.length > 0) {
       this.showErrors.set(true);
-      return this.toFormErrors(result.fieldErrors);
+    } else {
+      this.answered.set({ result, payload });
     }
-    this.feedback.set(describeSubmission(result, payload));
-    return [];
+    return errors;
   }
 
   /** Attaches each message to its field, and one about the trip itself to the form as a whole. */
-  private toFormErrors(messages: FlightInfoFieldErrors): TreeValidationResult {
+  private toFormErrors(
+    messages: FlightInfoFieldErrors,
+  ): ValidationError.WithOptionalFieldTree[] {
     const errors = FIELD_NAMES.filter((name) => messages[name]).map((name) => ({
       kind: 'flightInfo',
       message: messages[name],
@@ -250,7 +273,7 @@ export class FlightForm {
 
   private clearMessages(): void {
     this.showErrors.set(false);
-    this.feedback.set(null);
+    this.answered.set(null);
     this.wasReset.set(false);
   }
 

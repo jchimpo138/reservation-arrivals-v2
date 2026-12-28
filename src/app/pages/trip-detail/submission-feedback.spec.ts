@@ -13,12 +13,14 @@ describe('describeSubmission', () => {
     const submitted = describeSubmission(
       { kind: 'outcome', outcome: 'submitted', mode: 'live' },
       payload,
+      false,
     );
     expect(submitted).toMatchObject({ tone: 'success', receipt: payload, isDryRun: false });
 
     const uncertain = describeSubmission(
       { kind: 'outcome', outcome: 'uncertain_timeout', mode: 'dry_run' },
       payload,
+      false,
     );
     expect(uncertain.receipt).toBeUndefined();
   });
@@ -26,7 +28,7 @@ describe('describeSubmission', () => {
   it('passes on the reason when the request itself was refused or lost', () => {
     const message = 'Reason';
     const headings = (['unauthenticated', 'permission_denied', 'transport_error'] as const).map(
-      (kind) => describeSubmission({ kind, message }, payload),
+      (kind) => describeSubmission({ kind, message }, payload, false),
     );
     expect(headings).toEqual([
       { tone: 'danger', heading: 'Sign-in required', message },

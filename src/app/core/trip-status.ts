@@ -34,6 +34,11 @@ export function isPendingLockStale(trip: InternationalTripDoc, nowMs: number): b
   return nowMs - startedMs >= PENDING_LOCK_STALE_MS;
 }
 
+/** Whether a submission for the trip is being sent right now, from this tab or any other. */
+export function isSubmissionRunning(trip: InternationalTripDoc, nowMs: number): boolean {
+  return trip.submissionStatus === 'pending' && !isPendingLockStale(trip, nowMs);
+}
+
 export function getTripCardStatusView(
   trip: InternationalTripDoc,
   nowMs: number,

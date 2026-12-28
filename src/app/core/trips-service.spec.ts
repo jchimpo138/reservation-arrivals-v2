@@ -20,6 +20,7 @@ describe('TripsService (real state machine)', () => {
     let snapshotNext: ((payload: TripsSnapshotPayload) => void) | null = null;
     let snapshotError: ((err: unknown) => void) | null = null;
     const unsubscribeSpy = vi.fn();
+    let pauseForSignOut: () => () => void = () => () => undefined;
 
     const dataSource: {
       subscribeActiveTrips: ReturnType<typeof vi.fn>;
@@ -49,6 +50,10 @@ describe('TripsService (real state machine)', () => {
           provide: AuthService,
           useValue: {
             user: userSignal.asReadonly(),
+            registerBeforeSignOut: (pause: () => () => void) => {
+              pauseForSignOut = pause;
+              return () => undefined;
+            },
           },
         },
         {
@@ -66,6 +71,7 @@ describe('TripsService (real state machine)', () => {
       unsubscribeSpy,
       emitSnapshot: (payload: TripsSnapshotPayload) => snapshotNext?.(payload),
       emitError: (err: unknown) => snapshotError?.(err),
+      pauseForSignOut: () => pauseForSignOut(),
     };
   }
 
@@ -195,6 +201,43 @@ describe('TripsService (real state machine)', () => {
     expect(service.status()).toBe('loading');
     emitSnapshot({ trips: sampleTrips, fromCache: false });
     expect(service.trips()).toEqual([]);
+  });
+
+  it('carries on with live updates when signing out fails', () => {
+    const { service, userSignal, dataSource, unsubscribeSpy, emitSnapshot, pauseForSignOut } =
+      setup();
+    userSignal.set({ uid: 'u-1' } as User);
+    TestBed.tick();
+    emitSnapshot({ trips: sampleTrips, fromCache: false });
+
+    const resume = pauseForSignOut();
+    expect(unsubscribeSpy).toHaveBeenCalledTimes(1);
+    expect(service.trips().length).toBe(6);
+
+    resume();
+    expect(dataSource.subscribeActiveTrips).toHaveBeenCalledTimes(2);
+    emitSnapshot({ trips: [sampleTrips[0]], fromCache: false });
+    expect(service.trips().length).toBe(1);
+  });
+
+  it('stays stopped if the account is gone by then, or if there were no live updates', async () => {
+    const { userSignal, dataSource, emitSnapshot, pauseForSignOut } = setup();
+    userSignal.set({ uid: 'u-1' } as User);
+    TestBed.tick();
+    const resumeFirst = pauseForSignOut();
+    userSignal.set({ uid: 'u-2' } as User);
+    resumeFirst();
+    expect(dataSource.subscribeActiveTrips).toHaveBeenCalledTimes(1);
+
+    // Checking with the server stops the listener, and starts it again itself when done
+    TestBed.tick();
+    dataSource.fetchActiveTripsFromServer.mockResolvedValueOnce(sampleTrips);
+    emitSnapshot({ trips: [], fromCache: true });
+    pauseForSignOut()();
+    expect(dataSource.subscribeActiveTrips).toHaveBeenCalledTimes(2);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(dataSource.subscribeActiveTrips).toHaveBeenCalledTimes(3);
   });
 
   it('does not retry-loop on ensureReviewerTrips failure and unsubscribes cleanly on sign-out', async () => {

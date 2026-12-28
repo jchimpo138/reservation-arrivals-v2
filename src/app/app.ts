@@ -58,8 +58,8 @@ export class App {
     }
     this.signingOut.set(true);
     try {
-      this.hadAuthenticatedUser = false;
       await this.authService.signOut();
+      this.hadAuthenticatedUser = false; // Goes to /login itself, below
       await this.router.navigate(['/login']);
     } finally {
       this.signingOut.set(false);

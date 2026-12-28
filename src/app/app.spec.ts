@@ -21,10 +21,14 @@ class StubLoginComponent {}
 describe('App', () => {
   const userSignal = signal<User | null>(null);
   const authReadySignal = signal<boolean>(false);
+  const signOutFailedSignal = signal<boolean>(false);
+  const signOut = vi.fn<() => Promise<void>>();
 
   function configureWithRoutes(extraRoutes: Parameters<typeof provideRouter>[0] = []) {
     userSignal.set(null);
     authReadySignal.set(false);
+    signOutFailedSignal.set(false);
+    signOut.mockReset().mockResolvedValue(undefined);
     return TestBed.configureTestingModule({
       imports: [App],
       providers: [
@@ -34,7 +38,8 @@ describe('App', () => {
           useValue: {
             user: userSignal.asReadonly(),
             authReady: authReadySignal.asReadonly(),
-            signOut: vi.fn().mockResolvedValue(undefined),
+            signOutFailed: signOutFailedSignal.asReadonly(),
+            signOut,
           },
         },
       ],
@@ -59,6 +64,36 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('traveler@example.com');
     expect(compiled.querySelector('button')?.textContent?.trim()).toBe('Sign Out');
+  });
+
+  it('says when signing out failed, and keeps keyboard focus on the button', async () => {
+    await configureWithRoutes([{ path: 'login', component: StubLoginComponent }]);
+    userSignal.set({ email: 'traveler@example.com' } as User);
+    authReadySignal.set(true);
+    let settle!: () => void;
+    signOut.mockReturnValueOnce(new Promise((resolve) => (settle = resolve)));
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const button = el.querySelector('button') as HTMLButtonElement;
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+
+    button.focus();
+    button.click();
+    await fixture.whenStable();
+    expect(button.textContent?.trim()).toBe('Signing out…');
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    button.click(); // Ignored while the first one is running
+    expect(signOut).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(button);
+
+    signOutFailedSignal.set(true);
+    await fixture.whenStable();
+    expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      "We couldn't sign you out. Please try again."
+    );
+    settle();
+    await fixture.whenStable();
   });
 
   it('does NOT redirect cold-start signed-out visitors opening a slow lazy /magic-link route to /login', async () => {
@@ -123,6 +158,18 @@ describe('App', () => {
     expect(navigateSpy).not.toHaveBeenCalled();
 
     // Another browser tab signs out -> onAuthStateChanged sets user to null
+    userSignal.set(null);
+    await fixture.whenStable();
+    expect(navigateSpy).toHaveBeenCalledWith(['/login'], { replaceUrl: true });
+
+    // The same goes after signing out failed here
+    navigateSpy.mockClear();
+    userSignal.set({ uid: 'u-1' } as User);
+    await fixture.whenStable();
+    signOut.mockRejectedValueOnce(new Error('storage is blocked'));
+    await expect(fixture.componentInstance['signOut']()).rejects.toThrow('storage is blocked');
+    await fixture.whenStable();
+    expect(navigateSpy).not.toHaveBeenCalled();
     userSignal.set(null);
     await fixture.whenStable();
     expect(navigateSpy).toHaveBeenCalledWith(['/login'], { replaceUrl: true });

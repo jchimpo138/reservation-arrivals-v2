@@ -10,12 +10,17 @@
           <button
             type="button"
             class="btn btn-secondary"
-            [disabled]="signingOut()"
+            [attr.aria-disabled]="signingOut()"
             (click)="signOut()"
           >
             {{ signingOut() ? 'Signing out…' : 'Sign Out' }}
           </button>
         </nav>
+      }
+      @if (authService.signOutFailed()) {
+        <p class="banner banner-danger sign-out-error" role="alert">
+          We couldn't sign you out. Please try again.
+        </p>
       }
     </div>
   </header>

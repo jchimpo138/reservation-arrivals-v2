@@ -18,7 +18,7 @@
         <button
           type="button"
           class="btn btn-secondary"
-          [disabled]="switching()"
+          [attr.aria-disabled]="switching()"
           (click)="switchAccount()"
         >
           Sign Out / Switch Account
@@ -34,7 +34,7 @@
       <button
         type="button"
         class="btn btn-primary"
-        [disabled]="switching()"
+        [attr.aria-disabled]="switching()"
         (click)="switchAccount()"
       >
         {{ switching() ? 'Signing out…' : 'Sign Out / Switch Account' }}

@@ -67,13 +67,13 @@ export class TripsService {
       this.nowMsSignal.set(Date.now());
     }, 5_000);
 
-    const unregisterBeforeSignOut = this.authService.registerBeforeSignOut?.(() => {
-      this.teardownListener();
-    });
+    const unregisterBeforeSignOut = this.authService.registerBeforeSignOut(() =>
+      this.pauseLiveUpdates(),
+    );
 
     this.destroyRef.onDestroy(() => {
       clearInterval(timerId);
-      unregisterBeforeSignOut?.();
+      unregisterBeforeSignOut();
       this.teardownListener();
     });
 
@@ -121,6 +121,18 @@ export class TripsService {
       status: 'error',
       errorMessage: TRIPS_LOAD_ERROR_MESSAGE,
     }));
+  }
+
+  /** Returns how to start the updates again, if they were on and the account is still signed in. */
+  private pauseLiveUpdates(): () => void {
+    const uid = untracked(this.uid);
+    const wasListening = this.activeUnsubscribe !== null;
+    this.teardownListener();
+    return () => {
+      if (uid !== null && wasListening && this.isSignedInAs(uid)) {
+        this.startSubscription(uid);
+      }
+    };
   }
 
   private teardownListener(): void {

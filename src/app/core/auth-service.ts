@@ -1,4 +1,4 @@
-import { computed, DestroyRef, inject, Service, signal } from '@angular/core';
+import { computed, DestroyRef, inject, linkedSignal, Service, signal } from '@angular/core';
 import {
   GoogleAuthProvider,
   onAuthStateChanged,
@@ -17,11 +17,18 @@ export class AuthService {
   private readonly userSignal = signal<User | null>(this.firebase.auth.currentUser);
   private readonly readySignal = signal<boolean>(false);
 
+  // Starts over when the account changes, such as after signing out in another tab
+  private readonly signOutFailedSignal = linkedSignal<User | null, boolean>({
+    source: this.userSignal,
+    computation: () => false,
+  });
+
   readonly user = this.userSignal.asReadonly();
   readonly authReady = this.readySignal.asReadonly();
   readonly isAuthenticated = computed(() => this.userSignal() !== null);
+  readonly signOutFailed = this.signOutFailedSignal.asReadonly();
 
-  private readonly beforeSignOutCallbacks = new Set<() => void>();
+  private readonly beforeSignOutCallbacks = new Set<() => () => void>();
 
   constructor() {
     const unsubscribe = onAuthStateChanged(this.firebase.auth, (nextUser) => {
@@ -31,10 +38,14 @@ export class AuthService {
     this.destroyRef.onDestroy(() => unsubscribe());
   }
 
-  registerBeforeSignOut(callback: () => void): () => void {
-    this.beforeSignOutCallbacks.add(callback);
+  /**
+   * Runs `pause` just before signing out. What it returns runs if signing out then fails, to pick
+   * up again for the account that is still signed in.
+   */
+  registerBeforeSignOut(pause: () => () => void): () => void {
+    this.beforeSignOutCallbacks.add(pause);
     return () => {
-      this.beforeSignOutCallbacks.delete(callback);
+      this.beforeSignOutCallbacks.delete(pause);
     };
   }
 
@@ -63,15 +74,18 @@ export class AuthService {
   }
 
   async signOut(): Promise<void> {
-    for (const callback of this.beforeSignOutCallbacks) {
-      callback();
-    }
+    this.signOutFailedSignal.set(false);
+    const resumeCallbacks = [...this.beforeSignOutCallbacks].map((pause) => pause());
     try {
       await firebaseSignOut(this.firebase.auth);
       this.userSignal.set(null);
     } catch (error) {
-      // Restore currentUser signal reference if signOut failed so listeners can recover
+      // The browser couldn't clear the saved sign-in, so Firebase keeps the account signed in
       this.userSignal.set(this.firebase.auth.currentUser);
+      this.signOutFailedSignal.set(true);
+      for (const resume of resumeCallbacks) {
+        resume();
+      }
       throw error;
     }
   }
