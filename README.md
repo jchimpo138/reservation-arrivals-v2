@@ -83,6 +83,7 @@ flowchart LR
 | `ensureReviewerTrips` | Creates demo trips the first time an authorized reviewer signs in |
 | `getResorts` | Lists the resorts whose arrivals the signed-in account may open |
 | `getResortArrivals` | Returns one of those resorts' upcoming pickups, the guests still missing flight details and those who need no pickup |
+| `refreshDemoGuests` | Runs every hour on the deployed site. Gives made-up guests a new stay once they have arrived |
 
 `shared/` holds the validation rules and trip data used by both the browser and the functions.
 
@@ -99,6 +100,9 @@ flowchart LR
 - **Guests can opt out of the pickup,** for example to rent a car or take a taxi, and change their mind
   later. The trip then needs no flight details, and resort staff see it under "No Pickup Needed". The
   reservation service has no field for this, so the choice is saved only in Firestore.
+- **What a guest types isn't lost.** Unsent flight details are still there after a look at another page,
+  marked as not sent. Reloading the site clears them.
+- **A resort's page goes by the date at the resort,** not by that of whoever is looking at it.
 - **Resort staff see only what a pickup needs.** They get the guest's name, flight, guest count, notes,
   check-in date and confirmation number for their own resort, through a function instead of database
   access. Staff need Google sign-in for it, so a guest's magic link can't open it.
@@ -222,7 +226,7 @@ visible to the others. The page says so. Every reviewer gets the same six trips,
 and with reservation, leg and confirmation numbers of their own.
 
 The script also adds 20 made-up guests, so that no resort's page is empty. They arrive over the next ten
-days. Run it again to start them from today.
+days, and get a new stay after that.
 
 Run it again at any time to add people, too. It also moves the trips of reviewers who have already signed
 in to new dates, keeping what they submitted. To put those trips back to their original state, add

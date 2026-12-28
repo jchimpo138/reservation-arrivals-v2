@@ -15,6 +15,11 @@
     }
   </div>
 
+  @if (showsKeptDetails()) {
+    <div class="banner banner-info" role="status">
+      We kept what you entered here. It hasn't been sent to the resort yet.
+    </div>
+  }
   @if (wasReset()) {
     <div class="banner banner-info" role="status">
       Form reset to your currently confirmed flight details.

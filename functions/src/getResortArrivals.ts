@@ -1,7 +1,7 @@
 import { getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import {
-  resolveClientLocalDate,
+  formatIsoDateInTimeZone,
   type InternationalTripDoc,
   type ResortArrivals,
 } from '../../shared/flight-info.schema';
@@ -19,6 +19,7 @@ export function buildResortArrivals(
   const arrivals: ResortArrivals = {
     resortName: resort.name,
     arrivalAirport: resort.arrivalAirport,
+    today,
     pickups: [],
     awaitingDetails: [],
     noPickup: [],
@@ -57,7 +58,7 @@ export function buildResortArrivals(
 }
 
 export const getResortArrivals = onCall(async (request): Promise<ResortArrivals> => {
-  const rawData = request.data as { resortId?: unknown; clientLocalDate?: unknown } | null;
+  const rawData = request.data as { resortId?: unknown } | null;
   const resorts = await readAccessibleResorts(request);
   const resortId = rawData?.resortId ?? resorts[0]?.id;
   const resort = resorts.find(({ id }) => id === resortId);
@@ -65,7 +66,7 @@ export const getResortArrivals = onCall(async (request): Promise<ResortArrivals>
     throw new HttpsError('permission-denied', 'This account has no access to this resort.');
   }
 
-  const today = resolveClientLocalDate(rawData?.clientLocalDate);
+  const today = formatIsoDateInTimeZone(resort.timeZone);
   const tripsSnap = await getFirestore()
     .collectionGroup('trips')
     .where('resortName', '==', resort.name)

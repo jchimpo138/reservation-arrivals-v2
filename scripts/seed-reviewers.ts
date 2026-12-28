@@ -26,7 +26,7 @@ import {
   PENDING_LOCK_STALE_MS,
   type InternationalTripDoc,
 } from '../shared/flight-info.schema';
-import { buildDemoGuestTrips } from '../shared/demo-guests';
+import { buildDemoGuestTrips, DEMO_GUEST_TRIP_PATHS } from '../shared/demo-guests';
 import { RESORTS } from '../shared/resorts';
 import { buildSeedTrips, buildTripDateRefresh } from '../shared/trip-fixtures';
 import { resolveProjectId } from './resolve-project-id.mjs';
@@ -189,12 +189,12 @@ async function seedDemoGuests(
   now: Date,
 ): Promise<number> {
   const seededAt = adminFirestore.FieldValue.serverTimestamp();
-  const trips = buildDemoGuestTrips(formatLocalIsoDate(now), now.toISOString());
+  const trips = buildDemoGuestTrips(now);
   const batch = db.batch();
   trips.forEach((trip, index) => {
-    const guestRef = db.collection('users').doc(`demo-guest-${index + 1}`);
-    batch.set(guestRef, { seededAt });
-    batch.set(guestRef.collection('trips').doc(trip.legID), trip);
+    const tripRef = db.doc(DEMO_GUEST_TRIP_PATHS[index]);
+    batch.set(tripRef.parent.parent!, { seededAt });
+    batch.set(tripRef, trip);
   });
   await batch.commit();
   return trips.length;

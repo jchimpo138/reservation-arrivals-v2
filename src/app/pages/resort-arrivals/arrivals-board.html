@@ -1,5 +1,6 @@
 <section aria-labelledby="pickups-heading">
   <h3 id="pickups-heading">Upcoming Pickups ({{ arrivals().pickups.length }})</h3>
+  <p class="sub">Dates and times are local to the resort.</p>
   @for (day of days(); track day.date) {
     <h4>
       {{ day.label }}{{ day.date | date: 'EEEE, MMMM d' }}

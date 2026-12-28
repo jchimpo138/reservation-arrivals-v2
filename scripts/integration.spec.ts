@@ -41,6 +41,7 @@ import {
 import {
   addDaysToIsoDate,
   diffIsoDateDays,
+  formatIsoDateInTimeZone,
   formatUtcIsoDate,
   getUtcMinus12hToday,
   type CreateMagicLinkRequest,
@@ -59,6 +60,7 @@ import {
   type SubmitFlightInfoRequest,
   type SubmitFlightInfoResponse,
 } from '../shared/flight-info.schema';
+import { moveDemoGuests } from '../functions/src/refreshDemoGuests';
 import { buildDemoGuestTrips } from '../shared/demo-guests';
 import { RESORTS } from '../shared/resorts';
 import { buildSeedTrips } from '../shared/trip-fixtures';
@@ -134,7 +136,7 @@ async function getResortArrivals(client: TestClient, resortId?: string): Promise
     client.functions,
     'getResortArrivals'
   );
-  return (await callable({ resortId, clientLocalDate: formatUtcIsoDate(new Date()) })).data;
+  return (await callable({ resortId })).data;
 }
 
 async function expectPermissionDenied(operation: () => Promise<unknown>): Promise<void> {
@@ -1316,7 +1318,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       assert.equal((await getResortArrivals(client)).resortName, 'TRYP by Wyndham Dubai');
 
       // Every resort has demo guests, whose dates start from today again on every run
-      const demoGuests = buildDemoGuestTrips(todayIso, 'now')
+      const demoGuests = buildDemoGuestTrips(new Date())
         .filter((t) => t.resortName === 'TRYP by Wyndham Dubai')
         .map((t) => t.name);
       assert.equal(demoGuests.length, 3);
@@ -1341,6 +1343,28 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       assert.equal(removed.status, 0, removed.output);
       assert.equal((await staffDoc.get()).exists, false);
       await expectPermissionDenied(() => getResortArrivals(client));
+    });
+
+    it('gives made-up guests a new stay once they have arrived, and nobody else', async () => {
+      const readTrips = async () => (await adminDb.collectionGroup('trips').get()).docs;
+      const isDemoGuest = (path: string) => path.startsWith('users/demo-guest-');
+      const before = new Map((await readTrips()).map((doc) => [doc.ref.path, doc.data()]));
+
+      const later = new Date(Date.now() + 14 * 86_400_000);
+      assert.equal(await moveDemoGuests(adminDb, later), 20);
+      assert.equal(await moveDemoGuests(adminDb, later), 0);
+      const after = await readTrips();
+      assert.equal(after.filter(({ ref }) => isDemoGuest(ref.path)).length, 20);
+      for (const doc of after) {
+        const [old, moved] = [before.get(doc.ref.path)!, doc.data()];
+        if (isDemoGuest(doc.ref.path)) {
+          assert.ok(moved['arrivalDate'] > old['arrivalDate'], doc.ref.path);
+          const landsOn = moved['flightDetails']?.arrivalDate ?? moved['arrivalDate'];
+          assert.equal(landsOn, moved['arrivalDate'], doc.ref.path);
+        } else {
+          assert.deepEqual(moved, old, doc.ref.path);
+        }
+      }
     });
   });
 
@@ -1375,7 +1399,11 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         checkInDate: booking.arrivalDate,
         hasUnconfirmedDetails: false,
       };
-      const empty = { resortName: RESORT.name, arrivalAirport: RESORT.arrivalAirport };
+      const empty = {
+        resortName: RESORT.name,
+        arrivalAirport: RESORT.arrivalAirport,
+        today: formatIsoDateInTimeZone(RESORT.timeZone),
+      };
       // Leaves out the demo guests, who stay at the same resort
       const readArrivals = async (): Promise<ResortArrivals> => {
         const all = await getResortArrivals(staff, RESORT.id);

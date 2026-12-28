@@ -8,7 +8,7 @@ import { buildSeedTrips, buildTripDateRefresh } from './trip-fixtures';
 describe('demo trips', () => {
   const trips = [
     ...buildSeedTrips('2027-01-01'),
-    ...buildDemoGuestTrips('2027-01-01', '2027-01-01T00:00:00.000Z'),
+    ...buildDemoGuestTrips(new Date('2027-01-01T00:00:00.000Z')),
   ];
 
   it('puts a name on every trip, each a different one at the same resort', () => {
@@ -29,7 +29,7 @@ describe('demo trips', () => {
   });
 
   it('has demo guests of every kind to show at each resort', () => {
-    const guests = buildDemoGuestTrips('2027-01-01', 'now');
+    const guests = buildDemoGuestTrips(new Date());
     for (const { name } of RESORTS) {
       const atResort = guests.filter((t) => t.resortName === name);
       assert.ok(atResort.some((t) => t.flightDetails), name);
@@ -43,7 +43,7 @@ describe('demo trips', () => {
     assert.equal(new Set(guests.map(([trip]) => trip.name)).size, guests.length);
     assert.ok(guests.every(([first, ...rest]) => rest.every((t) => t.name === first.name)));
 
-    const all = [...guests.flat(), ...buildDemoGuestTrips('2027-01-01', 'now')];
+    const all = [...guests.flat(), ...buildDemoGuestTrips(new Date())];
     assert.ok(all.every((t) => /^INTL-\d{3}-\d{4}$/.test(t.confirmationNumber)));
     assert.ok(all.every((t) => /^\d{6}$/.test(t.legID) && /^\d{6}$/.test(String(t.resID))));
     assert.equal(new Set(all.map((t) => t.confirmationNumber)).size, all.length);

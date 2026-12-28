@@ -1,10 +1,12 @@
 import {
   addDaysToIsoDate,
+  diffIsoDateDays,
+  formatIsoDateInTimeZone,
   type FlightInfoPayload,
   type InternationalTripDoc,
 } from './flight-info.schema';
 import { RESORTS, type ResortId } from './resorts';
-import { buildSeedTrips } from './trip-fixtures';
+import { buildSeedTrips, buildTripDateRefresh } from './trip-fixtures';
 
 interface DemoGuest {
   readonly resort: ResortId;
@@ -242,20 +244,29 @@ const DEMO_GUESTS: readonly DemoGuest[] = [
   },
 ];
 
-/** The made-up guests' bookings, arriving over the next ten days. */
-export function buildDemoGuestTrips(
-  baseIsoDate: string,
-  seededAtIso: string
-): InternationalTripDoc[] {
-  const seedTrips = buildSeedTrips(baseIsoDate);
+/** From one stay of a made-up guest to their next. Longer than the ten days they are spread over. */
+const DAYS_BETWEEN_STAYS = 11;
+
+/** Where each guest's booking is stored, in the order of `buildDemoGuestTrips`. */
+export const DEMO_GUEST_TRIP_PATHS = DEMO_GUESTS.map(
+  ({ legID }, index) => `users/demo-guest-${index + 1}/trips/${legID}`
+);
+
+/** The made-up guests' bookings, arriving within ten days of today's date at their resort. */
+export function buildDemoGuestTrips(now: Date): InternationalTripDoc[] {
+  const seededAtIso = now.toISOString();
+  const seedTrips = buildSeedTrips(seededAtIso.slice(0, 10));
 
   return DEMO_GUESTS.map((guest) => {
-    const { name: resortName } = RESORTS.find(({ id }) => id === guest.resort)!;
+    const { name: resortName, timeZone } = RESORTS.find(({ id }) => id === guest.resort)!;
     // Any trip to the same resort, for its room and address
     const resortTrip = seedTrips.find((trip) => trip.resortName === resortName)!;
     const [numOfAdults, numOfChildren] = guest.party;
     const numInParty = numOfAdults + numOfChildren;
-    const arrivalDate = addDaysToIsoDate(baseIsoDate, guest.daysUntilCheckIn);
+    const arrivalDate = addDaysToIsoDate(
+      formatIsoDateInTimeZone(timeZone, now),
+      guest.daysUntilCheckIn
+    );
     const flightDetails = guest.flight && {
       ...guest.flight,
       arrivalDate,
@@ -289,4 +300,18 @@ export function buildDemoGuestTrips(
       lastMode: flightDetails ? 'dry_run' : null,
     };
   });
+}
+
+/** The dates of a made-up guest's next stay, or `null` while they are still on their way. */
+export function buildNextDemoGuestStay(
+  trip: InternationalTripDoc,
+  now: Date
+): ReturnType<typeof buildTripDateRefresh> {
+  const { timeZone } = RESORTS.find(({ name }) => name === trip.resortName)!;
+  const daysPast = diffIsoDateDays(formatIsoDateInTimeZone(timeZone, now), trip.arrivalDate);
+  const stays = Math.ceil(daysPast / DAYS_BETWEEN_STAYS);
+  return buildTripDateRefresh(
+    trip,
+    addDaysToIsoDate(trip.arrivalDate, Math.max(0, stays) * DAYS_BETWEEN_STAYS)
+  );
 }

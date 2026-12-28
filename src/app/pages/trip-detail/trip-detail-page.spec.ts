@@ -1,4 +1,4 @@
-import { computed, signal } from '@angular/core';
+import { ApplicationRef, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import type { User } from 'firebase/auth';
@@ -89,7 +89,14 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(TripDetailPage);
-    return { fixture, retry, navigateSpy, submitFlightInfo, trips, status, user, nowMs };
+    /** Leaves the page, as the menu does, and opens the trip again. */
+    const reopen = async () => {
+      fixture.destroy();
+      const reopened = TestBed.createComponent(TripDetailPage);
+      await reopened.whenStable();
+      return reopened.nativeElement as HTMLElement;
+    };
+    return { fixture, retry, navigateSpy, submitFlightInfo, trips, status, user, nowMs, reopen };
   }
 
   function setInput(el: HTMLElement, selector: string, value: string): void {
@@ -421,6 +428,70 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
     status.set('ready');
     await fixture.whenStable();
     expect(airline()).toBe('My Charter Co');
+  });
+
+  it('keeps unsent details while the guest looks at another page, and says they are unsent', async () => {
+    const { fixture, trips, user, reopen } = setup({ legID: '904218', status: 'ready' });
+    await fixture.whenStable();
+    let el = fixture.nativeElement as HTMLElement;
+    const airline = () => el.querySelector<HTMLInputElement>('#field-airline')?.value;
+    const notice = "hasn't been sent to the resort yet";
+    setInput(el, '#field-airline', 'My Charter Co');
+    setInput(el, '#field-comments', 'Two car seats');
+    el.querySelector<HTMLButtonElement>('#guests-decrease')?.click();
+    await fixture.whenStable();
+    expect(el.textContent).not.toContain(notice);
+
+    el = await reopen();
+    expect(airline()).toBe('My Charter Co');
+    expect(el.querySelector<HTMLTextAreaElement>('#field-comments')?.value).toBe('Two car seats');
+    expect(el.querySelector('#field-num-guests')?.textContent).toBe('2');
+    expect(el.textContent).toContain(notice);
+
+    // The same trip number under another account starts from scratch
+    user.set({ uid: 'account-b' } as User);
+    el = await reopen();
+    expect(airline()).toBe('');
+    expect(el.textContent).not.toContain(notice);
+
+    // Once the trip has these details there is nothing left to keep, so later changes show up
+    user.set({ uid: 'account-a' } as User);
+    el = await reopen();
+    const sent = {
+      airline: 'My Charter Co',
+      flightNumber: '',
+      arrivalDate: '2027-01-03',
+      arrivalTime: '',
+      numOfGuests: 2,
+      comments: 'Two car seats',
+    };
+    const save = (flightDetails: FlightInfoPayload) =>
+      trips.update((all) =>
+        all.map((trip) => (trip.legID === '904218' ? { ...trip, flightDetails } : trip)),
+      );
+    save(sent);
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(el.textContent).not.toContain(notice);
+    save({ ...sent, airline: 'Changed Elsewhere' });
+    el = await reopen();
+    expect(airline()).toBe('Changed Elsewhere');
+    expect(el.textContent).not.toContain(notice);
+  });
+
+  it('never keeps a form that the guest left untouched', async () => {
+    const { fixture, trips, reopen } = setup({ legID: '905104', status: 'ready' });
+    await fixture.whenStable();
+    trips.update((all) =>
+      all.map((trip) =>
+        trip.flightDetails
+          ? { ...trip, flightDetails: { ...trip.flightDetails, airline: 'Changed Elsewhere' } }
+          : trip,
+      ),
+    );
+    await fixture.whenStable();
+    const el = await reopen();
+    expect(el.querySelector<HTMLInputElement>('#field-airline')?.value).toBe('Changed Elsewhere');
+    expect(el.textContent).not.toContain("hasn't been sent");
   });
 
   it('puts the form away for a guest who needs no pickup, and brings it back as it was', async () => {

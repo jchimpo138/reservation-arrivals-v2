@@ -9,7 +9,7 @@ import {
   resource,
 } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { formatLocalIsoDate, type ResortArrivals } from '../../../../shared/flight-info.schema';
+import type { ResortArrivals } from '../../../../shared/flight-info.schema';
 import { AuthService } from '../../core/auth-service';
 import { LocalTimePipe } from '../../core/local-time-pipe';
 import { pageTitle } from '../../core/page-title';
@@ -21,8 +21,7 @@ export const REFRESH_INTERVAL_MS = 60_000;
 interface ArrivalsList {
   readonly kind: 'ready';
   readonly arrivals: ResortArrivals;
-  /** The day the list was loaded, as `YYYY-MM-DD`, and the time as 24-hour `HH:mm`. */
-  readonly today: string;
+  /** When the list was loaded, on the viewer's own clock, as 24-hour `HH:mm`. */
   readonly updatedAt: string;
 }
 
@@ -106,10 +105,9 @@ export class ResortArrivalsPage {
   }
 
   private async load({ resortId }: ListRequest): Promise<Reply> {
-    const today = formatLocalIsoDate();
-    const result = await this.service.load(resortId, today);
+    const result = await this.service.load(resortId);
     return result.kind === 'ready'
-      ? { ...result, today, updatedAt: new Date().toTimeString().slice(0, 5) }
+      ? { ...result, updatedAt: new Date().toTimeString().slice(0, 5) }
       : { kind: result.kind };
   }
 }

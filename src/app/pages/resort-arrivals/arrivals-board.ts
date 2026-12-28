@@ -13,8 +13,6 @@ import { groupByDay } from './pickup-days';
 })
 export class ArrivalsBoard {
   readonly arrivals = input.required<ResortArrivals>();
-  /** The day the list was loaded, as `YYYY-MM-DD`. */
-  readonly today = input.required<string>();
 
-  protected readonly days = computed(() => groupByDay(this.arrivals().pickups, this.today()));
+  protected readonly days = computed(() => groupByDay(this.arrivals().pickups, this.arrivals().today));
 }

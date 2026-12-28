@@ -9,6 +9,7 @@ import {
   Injector,
   input,
   model,
+  type OnInit,
   signal,
   viewChild,
 } from '@angular/core';
@@ -46,7 +47,7 @@ import { TripsService } from '../../core/trips-service';
 import { applyAirlineCode, findAirlineCode } from './airline-codes';
 import { AirlineFields } from './airline-fields';
 import { CommentsField } from './comments-field';
-import { fromPayload, type FlightFormValue } from './flight-form-value';
+import { fromPayload, matchesTrip, type FlightFormValue } from './flight-form-value';
 import { GuestStepper } from './guest-stepper';
 import { OutcomeBanner } from './outcome-banner';
 import { describeSubmission } from './submission-feedback';
@@ -90,7 +91,7 @@ function joinIds(...ids: Array<string | false>): string | null {
   templateUrl: './flight-form.html',
   styleUrl: './flight-form.css',
 })
-export class FlightForm {
+export class FlightForm implements OnInit {
   private readonly submissionService = inject(FlightSubmissionService);
   private readonly tripsService = inject(TripsService);
   private readonly destroyRef = inject(DestroyRef);
@@ -182,6 +183,13 @@ export class FlightForm {
   });
   protected readonly wasReset = signal(false);
 
+  /** Until the next submission, tells returning guests that what they see was never sent. */
+  private readonly openedUnsent = signal(false);
+  private readonly isSaved = computed(() =>
+    matchesTrip(this.value(), this.trip(), this.localToday()),
+  );
+  protected readonly showsKeptDetails = computed(() => this.openedUnsent() && !this.isSaved());
+
   protected readonly canReset = computed(() =>
     Boolean(this.trip().flightDetails && this.trip().lastAttemptedFlightDetails),
   );
@@ -221,6 +229,10 @@ export class FlightForm {
       !!this.numOfGuestsWarning() && 'warn-num-guests',
     ),
   );
+
+  ngOnInit(): void {
+    this.openedUnsent.set(!this.isSaved());
+  }
 
   protected resetToConfirmed(): void {
     const confirmed = this.trip().flightDetails;
@@ -275,6 +287,7 @@ export class FlightForm {
     this.showErrors.set(false);
     this.answered.set(null);
     this.wasReset.set(false);
+    this.openedUnsent.set(false);
   }
 
   private focusFirstError(): boolean {

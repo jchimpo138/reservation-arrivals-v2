@@ -1,11 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { User } from 'firebase/auth';
-import {
-  addDaysToIsoDate,
-  formatLocalIsoDate,
-  type ResortArrivals,
-} from '../../../../shared/flight-info.schema';
+import { addDaysToIsoDate, type ResortArrivals } from '../../../../shared/flight-info.schema';
 import { AuthService } from '../../core/auth-service';
 import {
   ResortArrivalsService,
@@ -14,7 +10,8 @@ import {
 import { REFRESH_INTERVAL_MS, ResortArrivalsPage } from './resort-arrivals-page';
 
 describe('ResortArrivalsPage', () => {
-  const today = formatLocalIsoDate();
+  /** At the resort. The page must not use the date of whoever is looking. */
+  const today = '2027-03-01';
 
   function pickup(confirmationNumber: string, daysAhead: number, numOfGuests: number) {
     const arrivalDate = addDaysToIsoDate(today, daysAhead);
@@ -39,6 +36,7 @@ describe('ResortArrivalsPage', () => {
       arrivals: {
         resortName: 'Test Resort',
         arrivalAirport: 'Test Airport (TST)',
+        today,
         pickups: [],
         awaitingDetails: [],
         noPickup: [],
@@ -91,14 +89,14 @@ describe('ResortArrivalsPage', () => {
     );
     await fixture.whenStable();
 
-    expect(load).toHaveBeenCalledWith('test-resort', today);
+    expect(load).toHaveBeenCalledWith('test-resort');
     expect(document.title).toMatch(/^Test Resort \| /);
     const days = [...el.querySelectorAll('h4')].map((h) =>
       h.textContent!.replace(/\s+/g, ' ').trim(),
     );
     expect(days).toHaveLength(3);
-    expect(days[0]).toMatch(/^Today, .* · 2 pickups, 5 guests$/);
-    expect(days[1]).toMatch(/^Tomorrow, .* · 1 pickup, 1 guest$/);
+    expect(days[0]).toBe('Today, Monday, March 1 · 2 pickups, 5 guests');
+    expect(days[1]).toBe('Tomorrow, Tuesday, March 2 · 1 pickup, 1 guest');
     expect(days[2]).not.toMatch(/Today|Tomorrow/);
 
     const cards = [...el.querySelectorAll('.arrival')].map((c) => c.textContent!);
@@ -181,7 +179,7 @@ describe('ResortArrivalsPage', () => {
 
     fixture.componentRef.setInput('resortId', 'other-resort');
     await fixture.whenStable();
-    expect(load).toHaveBeenLastCalledWith('other-resort', today);
+    expect(load).toHaveBeenLastCalledWith('other-resort');
     expect(text()).toContain('Unable to load arrivals');
     expect(text()).not.toContain('C-1');
   });

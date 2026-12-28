@@ -6,9 +6,15 @@ import type { InternationalTripDoc } from '../../../../shared/flight-info.schema
 import { AuthService } from '../../core/auth-service';
 import { TripsService } from '../../core/trips-service';
 import { FlightForm } from './flight-form';
-import { EMPTY_FLIGHT_FORM, fromTrip, type FlightFormValue } from './flight-form-value';
+import {
+  EMPTY_FLIGHT_FORM,
+  fromTrip,
+  matchesTrip,
+  type FlightFormValue,
+} from './flight-form-value';
 import { PickupChoice } from './pickup-choice';
 import { TripSummary } from './trip-summary';
+import { UnsentFlightsService } from './unsent-flights-service';
 
 interface FormSource {
   readonly key: string;
@@ -25,6 +31,7 @@ export class TripDetailPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
+  private readonly unsentFlights = inject(UnsentFlightsService);
   protected readonly tripsService = inject(TripsService);
 
   private readonly legID = toSignal(
@@ -38,8 +45,9 @@ export class TripDetailPage {
     () => `${this.authService.user()?.uid ?? ''}/${this.legID()}`,
   );
   /**
-   * Filled in from the trip once. After that it is the guest's own: live updates and reloading the
-   * trips leave it alone, and only another account or trip starts it over.
+   * Filled in once: with what the guest left unsent earlier, or else from the trip. After that it is
+   * the guest's own: live updates and reloading the trips leave it alone, and only another account or
+   * trip starts it over.
    */
   protected readonly formValue = linkedSignal<FormSource, FlightFormValue>({
     source: () => ({ key: this.formKey(), trip: this.trip() }),
@@ -47,7 +55,12 @@ export class TripDetailPage {
       if (previous?.source.key === key && previous.value !== EMPTY_FLIGHT_FORM) {
         return previous.value;
       }
-      return trip ? fromTrip(trip, untracked(this.tripsService.localToday)) : EMPTY_FLIGHT_FORM;
+      if (!trip) {
+        return EMPTY_FLIGHT_FORM;
+      }
+      return (
+        this.unsentFlights.get(key) ?? fromTrip(trip, untracked(this.tripsService.localToday))
+      );
     },
   });
 
@@ -60,5 +73,17 @@ export class TripDetailPage {
         void this.router.navigate(['/trips'], { replaceUrl: true });
       }
     });
+    effect(() => {
+      const trip = this.trip();
+      if (trip && matchesTrip(this.formValue(), trip, this.tripsService.localToday())) {
+        this.unsentFlights.forget(this.formKey());
+      }
+    });
+  }
+
+  /** Only runs for changes made in the form, so an untouched form never counts as unsent. */
+  protected changeForm(value: FlightFormValue): void {
+    this.formValue.set(value);
+    this.unsentFlights.keep(this.formKey(), value);
   }
 }

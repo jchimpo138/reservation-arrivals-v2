@@ -94,6 +94,7 @@ describe('buildResortArrivals', () => {
     assert.deepEqual(buildResortArrivals(resort, [], today), {
       resortName: 'Quiet Resort',
       arrivalAirport: 'Test Airport (TST)',
+      today,
       pickups: [],
       awaitingDetails: [],
       noPickup: [],

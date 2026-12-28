@@ -26,7 +26,11 @@
         @for (key of [formKey()]; track key) {
           <app-pickup-choice [trip]="currentTrip" />
           @if (!currentTrip.pickupDeclined) {
-            <app-flight-form [trip]="currentTrip" [(value)]="formValue" />
+            <app-flight-form
+              [trip]="currentTrip"
+              [value]="formValue()"
+              (valueChange)="changeForm($event)"
+            />
           }
         }
       </div>

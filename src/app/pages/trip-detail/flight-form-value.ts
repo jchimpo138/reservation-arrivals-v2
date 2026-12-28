@@ -33,3 +33,15 @@ export function fromTrip(trip: InternationalTripDoc, localToday: string): Flight
         numOfGuests: trip.numInParty,
       };
 }
+
+/** Whether the form says the same as the trip, so there is nothing left to send. */
+export function matchesTrip(
+  value: FlightFormValue,
+  trip: InternationalTripDoc,
+  localToday: string,
+): boolean {
+  const saved = fromTrip(trip, localToday);
+  return (Object.keys(saved) as Array<keyof FlightFormValue>).every(
+    (name) => value[name] === saved[name],
+  );
+}

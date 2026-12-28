@@ -5,6 +5,7 @@ import {
   COMMENTS_MAX_LENGTH,
   diffIsoDateDays,
   FLIGHT_NUMBER_REGEX,
+  formatIsoDateInTimeZone,
   getRoomCapacity,
   getUtcMinus12hToday,
   isValidHttpHeaderValue,
@@ -343,6 +344,17 @@ describe('shared/flight-info.schema', () => {
       assert.equal(isValidHttpHeaderValue('token-part1\ntoken-part2'), false);
       assert.equal(isValidHttpHeaderValue('token-part1\rtoken-part2'), false);
       assert.equal(isValidHttpHeaderValue('null\u0000byte'), false);
+    });
+
+    it('knows the date in another time zone, daylight saving time included', () => {
+      const at = (utc: string) => (zone: string) => formatIsoDateInTimeZone(zone, new Date(utc));
+      const evening = at('2026-12-28T20:30:00.000Z');
+      assert.equal(evening('Asia/Dubai'), '2026-12-29');
+      assert.equal(evening('Asia/Makassar'), '2026-12-29');
+      assert.equal(evening('America/Mazatlan'), '2026-12-28');
+      assert.equal(at('2027-01-05T06:59:00.000Z')('America/Mazatlan'), '2027-01-04');
+      assert.equal(at('2027-07-01T22:30:00.000Z')('Europe/Madrid'), '2027-07-02');
+      assert.equal(at('2027-01-01T22:30:00.000Z')('Europe/Madrid'), '2027-01-01');
     });
 
     it('accepts browser clientLocalDate within [-1, +1] days of UTC and falls back outside that window', () => {

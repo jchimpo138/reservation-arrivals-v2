@@ -16,7 +16,10 @@ const { formatLocalIsoDate } = await tsImport(
   '../shared/flight-info.schema.ts',
   import.meta.url
 );
-const { buildDemoGuestTrips } = await tsImport('../shared/demo-guests.ts', import.meta.url);
+const { buildDemoGuestTrips, DEMO_GUEST_TRIP_PATHS } = await tsImport(
+  '../shared/demo-guests.ts',
+  import.meta.url
+);
 const { buildSeedTrips } = await tsImport('../shared/trip-fixtures.ts', import.meta.url);
 
 const PROJECT_ID = 'demo-flight-info';
@@ -195,10 +198,12 @@ async function main() {
   });
 
   // 5. Other guests' bookings at every resort
-  buildDemoGuestTrips(localToday, nowIso).forEach((trip, index) => {
-    const guestRef = db.collection('users').doc(`demo-guest-${index + 1}`);
-    batch.set(guestRef, { seededAt: adminFirestoreModule.FieldValue.serverTimestamp() });
-    batch.set(guestRef.collection('trips').doc(trip.legID), trip);
+  buildDemoGuestTrips(now).forEach((trip, index) => {
+    const tripRef = db.doc(DEMO_GUEST_TRIP_PATHS[index]);
+    batch.set(tripRef.parent.parent, {
+      seededAt: adminFirestoreModule.FieldValue.serverTimestamp(),
+    });
+    batch.set(tripRef, trip);
   });
 
   await batch.commit();
