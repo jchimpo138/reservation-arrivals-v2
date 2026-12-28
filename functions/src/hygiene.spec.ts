@@ -53,13 +53,14 @@ describe('automated backend & repository security/privacy hygiene audit', () => 
     assert.match(upstreamSource, /redirect:\s*['"]manual['"]/);
   });
 
-  it('enforces .gitignore rules for HANDOVER.md, .secret.local, .env*, and *.local.json', () => {
+  it('enforces .gitignore rules for HANDOVER.md, .secret.local, .env*, *.local.json, and *.local.ts', () => {
     const gitignore = readFileSync(resolve(rootDir, '.gitignore'), 'utf8');
     for (const requiredPattern of [
       'HANDOVER.md',
       'functions/.secret.local',
       'functions/.env*',
       'scripts/*.local.json',
+      'src/environments/*.local.ts',
     ]) {
       assert.equal(
         gitignore.includes(requiredPattern),

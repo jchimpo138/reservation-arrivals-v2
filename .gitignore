@@ -4,6 +4,8 @@ HANDOVER.md
 functions/.secret.local
 functions/.env*
 scripts/*.local.json
+src/environments/*.local.ts
+/*-catalog.json
 
 # Compiled output
 /dist

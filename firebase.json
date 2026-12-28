@@ -26,6 +26,10 @@
   ],
   "hosting": {
     "public": "dist/flight-info-app/browser",
+    "predeploy": [
+      "node scripts/verify-prod-deploy.mjs --hosting",
+      "npm run build:deploy"
+    ],
     "ignore": [
       "firebase.json",
       "**/.*",

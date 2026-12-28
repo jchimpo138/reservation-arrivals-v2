@@ -1,59 +1,190 @@
-# FlightInfoApp
+# Pre-Arrival International Flight Info
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.2.
+A web app where guests with an upcoming international resort stay submit their arrival flight, so the
+resort can plan the airport pickup. Guests sign in with Google or open a single-use link, see the
+trips that still need flight details first, and can edit what they sent.
 
-## Development server
+Built with Angular 22, Firebase Authentication, Cloud Firestore and Cloud Functions (Node.js 22). All
+reservations are made up; there is no real guest data in this repository.
 
-To start a local development server, run:
+## Run it locally
 
-```bash
-ng serve
-```
-
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+You need **Node.js 22 or newer** and **Java 21 or newer** (for the Firestore emulator). You don't need
+a Firebase account.
 
 ```bash
-ng generate component component-name
+npm install
+npm run dev:emulator
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Open <http://localhost:4200> once the terminal says the Angular server is ready. The script starts the
+Firebase emulators, adds the demo data and serves the app. It uses ports 4000, 4200, 5001, 8080 and 9099,
+and tells you if one is taken.
+
+Choose **Sign in with Google** and pick a demo account from the emulator's list:
+
+| Account | What it shows |
+| --- | --- |
+| `traveler@example.com` | Three trips: two that need flight details and one already confirmed |
+| `reviewer@example.com` | A first sign-in, which creates the same three trips on demand |
+| `notrips@example.com` | The "no upcoming trips" page |
+
+Demo data is created fresh on every start, with dates relative to today.
+
+### Test flight numbers
+
+The emulator simulates the reservation service, so nothing you submit leaves your computer. These
+flight numbers trigger each result:
+
+| Flight number | Simulates | Result in the app |
+| --- | --- | --- |
+| `ZZ9999` | No reply in time (after 0.5 s, not 30 s) | Delivery uncertain, draft saved |
+| `ZZ500` | A server error | Delivery uncertain, draft saved |
+| `ZZ401` | A rejected service token | Could not be authenticated, draft saved |
+| `ZZ422` | A rejected submission | Submission failed, draft saved |
+| `ZZ409` | A slow reply (3 s) | Confirmed. Submit from a second tab meanwhile to see "already in progress" |
+| Any other valid number, such as `DL1482` | Success | Confirmed |
+
+After an uncertain result, the trip keeps a warning until a later submission is confirmed.
+
+## Tests
 
 ```bash
-ng generate --help
+npm test                  # Type checks, unit tests, HTTP client tests and Angular tests
+npm run test:integration  # Security rules, functions and seeding against the emulators
 ```
 
-## Building
+Stop `npm run dev:emulator` before running the integration tests, because they use the same ports. No
+test contacts the live reservation service.
 
-To build the project run:
+## How it works
+
+```mermaid
+flowchart LR
+  Browser["Angular app"] -- "Google sign-in or custom token" --> Auth["Firebase Auth"]
+  Browser -- "live updates, read only" --> DB[("Firestore")]
+  Browser -- "callable functions" --> Fn["Cloud Functions"]
+  Fn -- "all writes" --> DB
+  Fn -- "service token" --> Secret["Secret Manager"]
+  Fn -- "HTTPS POST" --> Service["Reservation service"]
+```
+
+| Function | Purpose |
+| --- | --- |
+| `submitFlightInfo` | Checks ownership and input, locks the trip, sends the details and records the result |
+| `createMagicLink`, `redeemMagicLink` | Create and redeem single-use sign-in links that expire after 15 minutes |
+| `ensureReviewerTrips` | Creates demo trips the first time an authorized reviewer signs in |
+
+`shared/` holds the validation rules and trip data used by both the browser and the functions.
+
+### Design decisions
+
+- **The browser never writes to Firestore.** Security rules let users read only their own trips. Every
+  write goes through a function that checks the input again.
+- **A lost reply is not treated as a failure.** The reservation service can't be asked whether it
+  received something. After a timeout or server error the app says delivery is uncertain, rather than
+  implying that nothing was sent.
+- **One submission at a time per trip.** A 45-second lock stops double submissions, and each attempt has
+  an ID, so a late reply can't overwrite a newer attempt.
+- **A failed edit keeps the confirmed flight.** The new values are saved as a draft beside it.
+- **Links and reviewer emails are stored only as SHA-256 hashes.**
+- **A magic link signs the guest in to their whole account,** just like Google sign-in, not to a single
+  trip.
+
+### Validation rules
+
+| Field | Rule |
+| --- | --- |
+| Airline | 2 to 100 characters, with at least 2 letters |
+| Flight number | Airline code (2-character IATA or 3-letter ICAO), then 1 to 4 digits and an optional letter. Spaces and case are ignored: `aa 100` becomes `AA100` |
+| Arrival date | A real date, no earlier than today and no later than check-out |
+| Arrival time | 24-hour `HH:mm`, local time at the destination |
+| Guests | A whole number from 1 to 20 |
+| Comments | Optional, up to 500 characters; left out of the request when blank |
+
+The form also warns, without blocking, when the arrival date differs from check-in or the guest count
+differs from the reservation.
+
+## Deploy to Firebase
+
+The default project in `.firebaserc` exists only in the emulator, so pass `--project` with your own
+project ID each time. Replace `<project-id>` below. The three files you create in these steps are
+ignored by Git.
+
+### 1. Set up the project
+
+You need the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install). In the
+[Firebase console](https://console.firebase.google.com):
+
+1. Create a project on the Blaze plan, which Cloud Functions requires.
+2. Create a Firestore database.
+3. Turn on Google under Authentication > Sign-in method.
+4. Register a web app under Project settings.
+
+Then sign in to both command-line tools:
 
 ```bash
-ng build
+npx firebase login
+gcloud auth login
+gcloud auth application-default login
+gcloud auth application-default set-quota-project <project-id>
 ```
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+### 2. Allow magic links
 
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+The functions sign their own login tokens, so their service account needs permission to do that.
+`<project-number>` is under Project settings.
 
 ```bash
-ng test
+gcloud services enable compute.googleapis.com iamcredentials.googleapis.com --project <project-id>
 ```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
 
 ```bash
-ng e2e
+gcloud iam service-accounts add-iam-policy-binding <project-number>-compute@developer.gserviceaccount.com --member="serviceAccount:<project-number>-compute@developer.gserviceaccount.com" --role="roles/iam.serviceAccountTokenCreator" --project <project-id>
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+### 3. Add the settings
 
-## Additional Resources
+1. Save the reservation service token in Secret Manager:
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+   ```bash
+   npx firebase functions:secrets:set FLIGHT_INFO_TOKEN --project <project-id>
+   ```
+
+2. Create `functions/.env.<project-id>` with the name sent along with each submission:
+
+   ```ini
+   CANDIDATE_NAME="<Your Real Full Name>"
+   ```
+
+3. Copy `src/environments/environment.ts` to `src/environments/environment.prod.local.ts` and fill in the
+   `firebase` values printed by:
+
+   ```bash
+   npx firebase apps:sdkconfig web --project <project-id>
+   ```
+
+### 4. Deploy
+
+```bash
+npx firebase deploy --project <project-id>
+```
+
+Every deploy type-checks and bundles the functions and rebuilds the site. It stops before uploading
+anything if the name or the web settings are missing, still placeholders or meant for another project.
+
+### 5. Authorize reviewers
+
+Copy `scripts/seed-reviewers.example.json` to `scripts/seed-reviewers.local.json`, list the reviewers'
+Google account emails, then run:
+
+```bash
+npm run seed:prod -- --project <project-id>
+```
+
+This stores only a hash of each email. A reviewer's trips are created when they first sign in; anyone
+not on the list sees the "no upcoming trips" page.
+
+Run it again at any time to add reviewers. It also moves the trips of reviewers who have already signed
+in to new dates, keeping what they submitted. To put those trips back to their original state, add
+`--reset`. **This discards everything those reviewers submitted.**

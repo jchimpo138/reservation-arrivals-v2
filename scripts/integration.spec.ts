@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -35,6 +37,7 @@ import {
 
 import {
   addDaysToIsoDate,
+  diffIsoDateDays,
   formatUtcIsoDate,
   type CreateMagicLinkRequest,
   type CreateMagicLinkResponse,
@@ -1062,6 +1065,125 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       );
       const snap = await getDocs(q);
       assert.equal(snap.size, 3);
+    });
+  });
+
+  describe('6. seed-reviewers.ts hash-only reviewer authorization & claimed-trip refresh', () => {
+    const SEEDED_EMAIL = 'seeded.reviewer@example.com';
+    const SEEDED_UID = 'uid-seeded-reviewer';
+    const claimPath = `reviewerClaims/${sha256Hex(SEEDED_EMAIL)}`;
+    const tripsPath = `users/${SEEDED_UID}/trips`;
+    const listDir = mkdtempSync(join(tmpdir(), 'integration-reviewers-'));
+    const listPath = join(listDir, 'reviewers.json');
+
+    after(() => rmSync(listDir, { recursive: true, force: true }));
+
+    function runSeeder(...args: string[]) {
+      const result = spawnSync(
+        process.execPath,
+        [
+          resolve(__dirname, '../node_modules/tsx/dist/cli.mjs'),
+          resolve(__dirname, './seed-reviewers.ts'),
+          '--file',
+          listPath,
+          ...args,
+        ],
+        { encoding: 'utf8', env: process.env }
+      );
+      const output = result.stdout + result.stderr;
+      assert.doesNotMatch(output, /@/, 'Seeder output must not contain emails');
+      return { status: result.status, output };
+    }
+
+    async function readTrips(): Promise<InternationalTripDoc[]> {
+      const snap = await adminDb.collection(tripsPath).get();
+      return snap.docs.map((d) => d.data() as InternationalTripDoc);
+    }
+
+    it('authorizes by hash, lets the reviewer claim, then refreshes or resets their trips', async () => {
+      // Unclaimed: stores only the hash of the normalized email and creates no Auth user
+      writeFileSync(listPath, JSON.stringify([` ${SEEDED_EMAIL.toUpperCase()} `, SEEDED_EMAIL]));
+      const first = runSeeder();
+      assert.equal(first.status, 0, first.output);
+      assert.match(first.output, /Seeding 1 reviewer/);
+      const claim = (await adminDb.doc(claimPath).get()).data();
+      assert.deepEqual(Object.keys(claim ?? {}).sort(), ['claimedAt', 'claimedUid', 'seededAt']);
+      assert.equal(claim?.['claimedUid'], null);
+      assert.equal(claim?.['claimedAt'], null);
+      await assert.rejects(() => adminAuth.getUserByEmail(SEEDED_EMAIL), /no user record/i);
+
+      // The reviewer signs in and claims it through the real callable
+      await adminAuth.createUser({ uid: SEEDED_UID, email: SEEDED_EMAIL, emailVerified: true });
+      const client = createTestClient('seeded-reviewer-client');
+      await signInWithCustomToken(client.auth, await adminAuth.createCustomToken(SEEDED_UID));
+      const ensureTrips = httpsCallable<EnsureReviewerTripsRequest, EnsureReviewerTripsResponse>(
+        client.functions,
+        'ensureReviewerTrips'
+      );
+      assert.deepEqual((await ensureTrips({})).data, { provisioned: true });
+
+      // 40 days later: confirmed details and an in-progress draft move along with the stay
+      const oldTrips = buildSeedTrips(addDaysToIsoDate(todayIso, -40));
+      const submitted = {
+        ...oldTrips[0],
+        arrivalConfirmed: true,
+        submissionStatus: 'submitted' as const,
+        flightDetails: {
+          airline: 'Alaska Airlines',
+          flightNumber: 'AS204',
+          arrivalDate: oldTrips[0].arrivalDate,
+          arrivalTime: '15:20',
+          numOfGuests: 3,
+        },
+        lastSubmissionId: 'reviewer-submission',
+        editCount: 2,
+      };
+      for (const trip of [submitted, oldTrips[1], oldTrips[2]]) {
+        await adminDb.doc(`${tripsPath}/${trip.legID}`).set(trip);
+      }
+      const refreshed = runSeeder();
+      assert.equal(refreshed.status, 0, refreshed.output);
+      assert.match(refreshed.output, /3 trip\(s\) moved/);
+      assert.equal((await adminDb.doc(claimPath).get()).data()?.['claimedUid'], SEEDED_UID);
+
+      const trips = await readTrips();
+      const trip1 = trips.find((t) => t.legID === '904218')!;
+      const trip3 = trips.find((t) => t.legID === '905104')!;
+      const movedDays = diffIsoDateDays(trip1.arrivalDate, submitted.arrivalDate);
+      assert.ok(movedDays >= 39 && movedDays <= 41, `moved ${movedDays} days`);
+      assert.deepEqual(trip1, {
+        ...submitted,
+        arrivalDate: addDaysToIsoDate(submitted.arrivalDate, movedDays),
+        departureDate: addDaysToIsoDate(submitted.departureDate, movedDays),
+        flightDetails: {
+          ...submitted.flightDetails,
+          arrivalDate: addDaysToIsoDate(submitted.arrivalDate, movedDays),
+        },
+      });
+      assert.equal(trip3.flightDetails?.arrivalDate, trip3.arrivalDate);
+
+      // Running again straight away changes nothing
+      assert.match(runSeeder().output, /0 trip\(s\) moved/);
+      assert.deepEqual(await readTrips(), trips);
+
+      // A reviewer who is submitting right now is skipped, and their trips are not left locked
+      const tripRef = adminDb.doc(`${tripsPath}/${trip1.legID}`);
+      await tripRef.update({
+        submissionStatus: 'pending',
+        pendingStartedAt: new Date().toISOString(),
+      });
+      const skipped = runSeeder();
+      assert.equal(skipped.status, 1, skipped.output);
+      assert.match(skipped.output, /SKIPPED/);
+
+      // --reset restores the original three trips, including the one being submitted
+      const reset = runSeeder('--reset');
+      assert.equal(reset.status, 0, reset.output);
+      const baseline = buildSeedTrips(addDaysToIsoDate(trip1.arrivalDate, -7));
+      const withoutTimestamps = (list: InternationalTripDoc[]) =>
+        list.map((t) => ({ ...t, submittedAt: null, updatedAt: null }));
+      assert.deepEqual(withoutTimestamps(await readTrips()), withoutTimestamps(baseline));
+      assert.equal((await adminDb.doc(claimPath).get()).data()?.['claimedUid'], SEEDED_UID);
     });
   });
 });

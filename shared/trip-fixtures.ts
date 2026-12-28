@@ -1,6 +1,8 @@
 import {
   addDaysToIsoDate,
+  diffIsoDateDays,
   isValidIsoCalendarDate,
+  type FlightInfoPayload,
   type InternationalTripDoc,
 } from './flight-info.schema';
 
@@ -130,4 +132,32 @@ export function buildSeedTrips(
       lastMode: 'dry_run',
     },
   ];
+}
+
+/**
+ * Moves a provisioned trip forward so its check-in falls on `freshArrivalDate`, shifting the stay
+ * and any confirmed or drafted flight by the same number of days. Returns `null` when the trip is
+ * already on that date or later.
+ */
+export function buildTripDateRefresh(
+  trip: InternationalTripDoc,
+  freshArrivalDate: string
+): Pick<
+  InternationalTripDoc,
+  'arrivalDate' | 'departureDate' | 'flightDetails' | 'lastAttemptedFlightDetails'
+> | null {
+  const deltaDays = diffIsoDateDays(freshArrivalDate, trip.arrivalDate);
+  if (deltaDays <= 0) {
+    return null;
+  }
+
+  const shiftFlight = (flight: FlightInfoPayload | null): FlightInfoPayload | null =>
+    flight && { ...flight, arrivalDate: addDaysToIsoDate(flight.arrivalDate, deltaDays) };
+
+  return {
+    arrivalDate: freshArrivalDate,
+    departureDate: addDaysToIsoDate(trip.departureDate, deltaDays),
+    flightDetails: shiftFlight(trip.flightDetails),
+    lastAttemptedFlightDetails: shiftFlight(trip.lastAttemptedFlightDetails),
+  };
 }
