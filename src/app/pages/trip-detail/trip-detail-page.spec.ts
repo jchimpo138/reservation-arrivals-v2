@@ -214,6 +214,8 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
     expect(el.querySelector('.trip-meta')?.textContent).toContain(
       'Los Cabos International Airport (SJD)'
     );
+    expect(el.querySelector('.trip-meta')?.textContent).toContain(seedTrips[0].name);
+    expect(JSON.stringify(calledPayload)).not.toContain(seedTrips[0].name);
   });
 
   it('locks submit button with 30s copy while in flight and maps all 6 outcomes + server fieldErrors', async () => {

@@ -17,10 +17,9 @@
             <br />{{ pickup.flight.airline }}
           </p>
           <p>
-            <strong>
-              {{ pickup.flight.numOfGuests }}
-              {{ pickup.flight.numOfGuests === 1 ? 'guest' : 'guests' }}
-            </strong>
+            <strong>{{ pickup.name }}</strong>
+            <br />{{ pickup.flight.numOfGuests }}
+            {{ pickup.flight.numOfGuests === 1 ? 'guest' : 'guests' }}
           </p>
           <p>
             {{ pickup.confirmationNumber }}
@@ -55,10 +54,8 @@
           <p class="when">{{ booking.checkInDate | date: 'MMM d' }}</p>
           <p>Check-in</p>
           <p>
-            <strong>
-              {{ booking.numInParty }}
-              {{ booking.numInParty === 1 ? 'guest' : 'guests' }}
-            </strong>
+            <strong>{{ booking.name }}</strong>
+            <br />{{ booking.numInParty }} {{ booking.numInParty === 1 ? 'guest' : 'guests' }}
           </p>
           <p>{{ booking.confirmationNumber }}</p>
           @if (booking.hasUnconfirmedDetails) {

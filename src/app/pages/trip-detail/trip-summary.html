@@ -18,6 +18,10 @@
 
   <dl class="trip-meta">
     <div>
+      <dt>Name</dt>
+      <dd>{{ trip().name }}</dd>
+    </div>
+    <div>
       <dt>Scheduled Check-In / Check-Out</dt>
       <dd>
         {{ trip().arrivalDate }} to {{ trip().departureDate }} ({{ trip().numOfNights }} nights)

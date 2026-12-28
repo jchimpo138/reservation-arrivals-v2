@@ -179,6 +179,7 @@ async function main() {
   batch.set(reviewerClaimRef, {
     claimedUid: null,
     claimedAt: null,
+    guestNumber: 1,
     seededAt: adminFirestoreModule.FieldValue.serverTimestamp(),
   });
 

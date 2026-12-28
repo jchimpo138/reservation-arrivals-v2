@@ -32,7 +32,7 @@ export class TripDetailPage {
   );
   protected readonly trip = computed(() => this.tripsService.findTrip(this.legID()));
 
-  /** The account and trip the form belongs to. Trip numbers alone are not unique to an account. */
+  /** The account and trip the form belongs to. */
   protected readonly formKey = computed(
     () => `${this.authService.user()?.uid ?? ''}/${this.legID()}`,
   );

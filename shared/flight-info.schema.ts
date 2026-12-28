@@ -52,6 +52,8 @@ export interface InternationalTripDoc {
   resID: number;
   legID: string;
   confirmationNumber: string;
+  /** Who the booking is under, which can be someone other than the person signed in. */
+  name: string;
   category: 'international';
   reservationStatus: 'Confirmed';
   salesOffice: string;
@@ -137,6 +139,7 @@ export interface GetResortArrivalsRequest {
 
 interface ResortBooking {
   confirmationNumber: string;
+  name: string;
   checkInDate: string;
   /** The guest entered details that the reservation service has not confirmed. */
   hasUnconfirmedDetails: boolean;

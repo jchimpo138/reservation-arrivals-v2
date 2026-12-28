@@ -26,6 +26,7 @@ export function buildResortArrivals(
   for (const trip of active) {
     const booking = {
       confirmationNumber: trip.confirmationNumber,
+      name: trip.name,
       checkInDate: trip.arrivalDate,
       // Set while a submission is running, and kept if it failed or its reply was lost
       hasUnconfirmedDetails: trip.lastAttemptedFlightDetails !== null,

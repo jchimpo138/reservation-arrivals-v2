@@ -55,7 +55,11 @@ import {
   type SubmitFlightInfoRequest,
   type SubmitFlightInfoResponse,
 } from '../shared/flight-info.schema';
-import { buildSeedTrips } from '../shared/trip-fixtures';
+import {
+  buildDemoGuestTrips,
+  buildSeedTrips,
+  DEMO_STAFF_RESORT,
+} from '../shared/trip-fixtures';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const functionsRequire = createRequire(resolve(__dirname, '../functions/package.json'));
@@ -239,6 +243,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       .set({
         claimedUid: null,
         claimedAt: null,
+        guestNumber: 3,
         seededAt: adminFirestoreModule.FieldValue.serverTimestamp(),
       });
 
@@ -1011,14 +1016,15 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         collection(reviewerClient.db, 'users', REVIEWER_UID, 'trips')
       );
       assert.equal(provisionedTripsSnap.size, 6);
-      const byLeg = new Map<string, InternationalTripDoc>();
-      provisionedTripsSnap.forEach((d) => {
-        byLeg.set(d.id, d.data() as InternationalTripDoc);
-      });
-
-      assert.equal(byLeg.get('904218')?.arrivalDate, addDaysToIsoDate(lateNightLocalDate, 7));
-      assert.equal(byLeg.get('904295')?.arrivalDate, addDaysToIsoDate(lateNightLocalDate, 21));
-      assert.equal(byLeg.get('905104')?.arrivalDate, addDaysToIsoDate(lateNightLocalDate, 35));
+      const expectedTrips = buildSeedTrips(lateNightLocalDate, undefined, 3);
+      const summary = (id: string, t: InternationalTripDoc) =>
+        [id, t.legID, t.resID, t.confirmationNumber, t.name, t.arrivalDate].join(' ');
+      assert.deepEqual(
+        provisionedTripsSnap.docs.map((d) => summary(d.id, d.data() as InternationalTripDoc)),
+        expectedTrips.map((t) => summary(t.legID, t))
+      );
+      const reviewerLeg = expectedTrips[0].legID;
+      assert.notEqual(reviewerLeg, '904218'); // That one is the traveler's
 
       // Submit an edit on Trip 1, then call ensureReviewerTrips a SECOND time:
       // must return { provisioned: false } and MUST NOT overwrite the confirmed flight details!
@@ -1027,7 +1033,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         'submitFlightInfo'
       );
       const editOnReviewerTrip = await submitAsReviewer({
-        legID: '904218',
+        legID: reviewerLeg,
         flightDetails: {
           airline: 'Alaska Airlines',
           flightNumber: 'AS204',
@@ -1043,7 +1049,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       assert.deepEqual(secondProvisionCall.data, { provisioned: false });
 
       const afterRepeatSnap = await getDoc(
-        doc(reviewerClient.db, 'users', REVIEWER_UID, 'trips', '904218')
+        doc(reviewerClient.db, 'users', REVIEWER_UID, 'trips', reviewerLeg)
       );
       const afterRepeatTrip = afterRepeatSnap.data() as InternationalTripDoc;
       assert.equal(afterRepeatTrip.arrivalConfirmed, true);
@@ -1162,10 +1168,27 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       assert.equal(first.status, 0, first.output);
       assert.match(first.output, /Seeding 1 reviewer/);
       const claim = (await adminDb.doc(claimPath).get()).data();
-      assert.deepEqual(Object.keys(claim ?? {}).sort(), ['claimedAt', 'claimedUid', 'seededAt']);
+      assert.deepEqual(Object.keys(claim ?? {}).sort(), [
+        'claimedAt',
+        'claimedUid',
+        'guestNumber',
+        'seededAt',
+      ]);
       assert.equal(claim?.['claimedUid'], null);
       assert.equal(claim?.['claimedAt'], null);
       await assert.rejects(() => adminAuth.getUserByEmail(SEEDED_EMAIL), /no user record/i);
+
+      // Someone added later, even above them in the list, doesn't take their number
+      const guestNumber: number = claim?.['guestNumber'];
+      writeFileSync(listPath, JSON.stringify(['added.later@example.com', SEEDED_EMAIL]));
+      const second = runSeeder();
+      assert.equal(second.status, 0, second.output);
+      const claims = await adminDb.collection('reviewerClaims').get();
+      const numbers = claims.docs.map((d) => d.data()['guestNumber']).filter(Boolean);
+      assert.ok(numbers.length >= 2);
+      assert.equal(new Set(numbers).size, numbers.length);
+      assert.equal((await adminDb.doc(claimPath).get()).data()?.['guestNumber'], guestNumber);
+      writeFileSync(listPath, JSON.stringify([SEEDED_EMAIL]));
 
       // The reviewer signs in and claims it through the real callable
       await adminAuth.createUser({ uid: SEEDED_UID, email: SEEDED_EMAIL, emailVerified: true });
@@ -1176,9 +1199,13 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         'ensureReviewerTrips'
       );
       assert.deepEqual((await ensureTrips({})).data, { provisioned: true });
+      const [expected] = buildSeedTrips(todayIso, undefined, guestNumber);
+      const provisioned = (await readTrips()).find((t) => t.legID === expected.legID)!;
+      assert.equal(provisioned.name, expected.name);
+      assert.equal(provisioned.confirmationNumber, expected.confirmationNumber);
 
       // 40 days later: confirmed details and an in-progress draft move along with the stay
-      const oldTrips = buildSeedTrips(addDaysToIsoDate(todayIso, -40));
+      const oldTrips = buildSeedTrips(addDaysToIsoDate(todayIso, -40), undefined, guestNumber);
       const submitted = {
         ...oldTrips[0],
         arrivalConfirmed: true,
@@ -1202,8 +1229,8 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       assert.equal((await adminDb.doc(claimPath).get()).data()?.['claimedUid'], SEEDED_UID);
 
       const trips = await readTrips();
-      const trip1 = trips.find((t) => t.legID === '904218')!;
-      const trip3 = trips.find((t) => t.legID === '905104')!;
+      const trip1 = trips.find((t) => t.legID === oldTrips[0].legID)!;
+      const trip3 = trips.find((t) => t.legID === oldTrips[2].legID)!;
       const movedDays = diffIsoDateDays(trip1.arrivalDate, submitted.arrivalDate);
       assert.ok(movedDays >= 39 && movedDays <= 41, `moved ${movedDays} days`);
       assert.deepEqual(trip1, {
@@ -1234,7 +1261,11 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       // --reset restores the original trips, including the one being submitted
       const reset = runSeeder('--reset');
       assert.equal(reset.status, 0, reset.output);
-      const baseline = buildSeedTrips(addDaysToIsoDate(trip1.arrivalDate, -7));
+      const baseline = buildSeedTrips(
+        addDaysToIsoDate(trip1.arrivalDate, -7),
+        undefined,
+        guestNumber,
+      );
       const withoutTimestamps = (list: InternationalTripDoc[]) =>
         list.map((t) => ({ ...t, submittedAt: null, updatedAt: null }));
       assert.deepEqual(withoutTimestamps(await readTrips()), withoutTimestamps(baseline));
@@ -1258,6 +1289,21 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         'seededAt',
       ]);
       assert.equal((await getResortArrivals(client)).resortName, 'TRYP by Wyndham Dubai');
+      assert.doesNotMatch(granted.output, /Demo guests/);
+
+      // The demo resort comes with bookings, which start from today again on every run
+      writeFileSync(listPath, JSON.stringify([{ email, resort: DEMO_STAFF_RESORT }]));
+      const demoGuests = buildDemoGuestTrips(todayIso, 'now').map((t) => t.name);
+      const oldGuest = adminDb.doc('users/demo-guest-1/trips/908101');
+      for (let run = 0; run < 2; run += 1) {
+        const seeded = runSeeder();
+        assert.equal(seeded.status, 0, seeded.output);
+        assert.match(seeded.output, /Demo guests: 5 bookings/);
+        const { pickups, awaitingDetails } = await getResortArrivals(client);
+        const shown = new Set([...pickups, ...awaitingDetails].map((b) => b.name));
+        assert.ok(demoGuests.every((name) => shown.has(name)));
+        await oldGuest.update({ departureDate: '2020-01-06' }); // Long gone, until the next run
+      }
 
       writeFileSync(listPath, JSON.stringify([{ email, resort: null }]));
       const removed = runSeeder();
@@ -1286,6 +1332,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
 
       const base = {
         confirmationNumber: booking.confirmationNumber,
+        name: booking.name,
         checkInDate: booking.arrivalDate,
         hasUnconfirmedDetails: false,
       };

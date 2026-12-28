@@ -4,7 +4,8 @@
  * for reviewers who have already signed in, it rolls their trip dates forward.
  *
  * An entry such as { "email": "...", "resort": "Villa Del Palmar Cabo" } is a resort's staff member
- * instead: they can see that resort's arrivals. A `null` resort takes their access away.
+ * instead: they can see that resort's arrivals. A `null` resort takes their access away. Staff of
+ * `DEMO_STAFF_RESORT` also get demo bookings to look at, dated from today each time this runs.
  *
  *   npm run seed:prod -- --project <project-id>
  *   npm run seed:prod -- --project <project-id> --reset   Discard claimed reviewers' submissions
@@ -23,7 +24,12 @@ import {
   PENDING_LOCK_STALE_MS,
   type InternationalTripDoc,
 } from '../shared/flight-info.schema';
-import { buildSeedTrips, buildTripDateRefresh } from '../shared/trip-fixtures';
+import {
+  buildDemoGuestTrips,
+  buildSeedTrips,
+  buildTripDateRefresh,
+  DEMO_STAFF_RESORT,
+} from '../shared/trip-fixtures';
 import { resolveProjectId } from './resolve-project-id.mjs';
 
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -105,14 +111,38 @@ function hasSubmissionInFlight(trip: InternationalTripDoc): boolean {
   );
 }
 
+/** Reviewers keep the number they have, so running this again never renames their bookings. */
+async function assignGuestNumbers(
+  db: import('firebase-admin/firestore').Firestore,
+  emails: readonly string[],
+): Promise<number[]> {
+  const claims = await db.collection('reviewerClaims').get();
+  const numbers = new Map(claims.docs.map((doc) => [doc.id, doc.data()['guestNumber'] as number]));
+  const taken = new Set(numbers.values());
+  let next = 1;
+  return emails.map((email) => {
+    const current = numbers.get(hashEmail(email));
+    if (current !== undefined) {
+      return current;
+    }
+    while (taken.has(next)) {
+      next += 1;
+    }
+    taken.add(next);
+    return next;
+  });
+}
+
 /** Returns what was done, or `null` if the reviewer is submitting flight details right now. */
 async function seedReviewer(
   db: import('firebase-admin/firestore').Firestore,
   email: string,
-  freshTrips: readonly InternationalTripDoc[],
+  guestNumber: number,
+  now: Date,
   reset: boolean,
 ): Promise<string | null> {
   const claimRef = db.collection('reviewerClaims').doc(hashEmail(email));
+  const freshTrips = buildSeedTrips(formatLocalIsoDate(now), now.toISOString(), guestNumber);
 
   // In a transaction so a reviewer signing in at the same moment cannot lose their claim.
   return db.runTransaction(async (tx) => {
@@ -121,6 +151,7 @@ async function seedReviewer(
       tx.set(claimRef, {
         claimedUid: null,
         claimedAt: null,
+        guestNumber,
         seededAt: adminFirestore.FieldValue.serverTimestamp(),
       });
       return 'authorized, trips will be created at first sign-in';
@@ -154,6 +185,22 @@ async function seedReviewer(
   });
 }
 
+async function seedDemoGuests(
+  db: import('firebase-admin/firestore').Firestore,
+  now: Date,
+): Promise<number> {
+  const seededAt = adminFirestore.FieldValue.serverTimestamp();
+  const trips = buildDemoGuestTrips(formatLocalIsoDate(now), now.toISOString());
+  const batch = db.batch();
+  trips.forEach((trip, index) => {
+    const guestRef = db.collection('users').doc(`demo-guest-${index + 1}`);
+    batch.set(guestRef, { seededAt });
+    batch.set(guestRef.collection('trips').doc(trip.legID), trip);
+  });
+  await batch.commit();
+  return trips.length;
+}
+
 async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
@@ -172,11 +219,10 @@ async function main(): Promise<void> {
   }
 
   const now = new Date();
-  const freshTrips = buildSeedTrips(formatLocalIsoDate(now), now.toISOString());
   const { reviewers, staff } = loadAccessList(
     resolve(rootDir, values.file ?? DEFAULT_LIST),
     Boolean(emulatorHost),
-    new Set(freshTrips.map((trip) => trip.resortName)),
+    new Set(buildSeedTrips(formatLocalIsoDate(now)).map((trip) => trip.resortName)),
   );
 
   console.log(
@@ -199,10 +245,11 @@ async function main(): Promise<void> {
   const app = adminApp.initializeApp({ projectId });
   try {
     const db = adminFirestore.getFirestore(app);
+    const guestNumbers = await assignGuestNumbers(db, reviewers);
     for (const [index, email] of reviewers.entries()) {
       const label = `Reviewer ${index + 1}`;
       try {
-        const result = await seedReviewer(db, email, freshTrips, values.reset);
+        const result = await seedReviewer(db, email, guestNumbers[index], now, values.reset);
         if (result === null) {
           process.exitCode = 1;
         }
@@ -224,6 +271,10 @@ async function main(): Promise<void> {
       console.log(
         `  Staff ${index + 1}: ${resort ? `can see arrivals at ${resort}` : 'access removed'}`,
       );
+    }
+    if (staff.some(({ resort }) => resort === DEMO_STAFF_RESORT)) {
+      const count = await seedDemoGuests(db, now);
+      console.log(`  Demo guests: ${count} bookings at ${DEMO_STAFF_RESORT}, dated from today`);
     }
   } finally {
     await adminApp.deleteApp(app);

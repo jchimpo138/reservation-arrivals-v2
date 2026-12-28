@@ -22,14 +22,64 @@ const NOT_SUBMITTED = {
   lastMode: null,
 } as const satisfies Partial<InternationalTripDoc>;
 
+const FIRST_NAMES = [
+  'Jordan',
+  'Elena',
+  'Samuel',
+  'Mei',
+  'Tobias',
+  'Amara',
+  'Lucas',
+  'Ingrid',
+  'Rafael',
+  'Nadia',
+  'Theo',
+  'Claire',
+];
+const LAST_NAMES = [
+  'Riverton',
+  'Ashcombe',
+  'Fenwright',
+  'Hollisway',
+  'Marlowe',
+  'Okonwood',
+  'Pemberly',
+  'Quillan',
+  'Salcedo',
+  'Thornbury',
+  'Vasquell',
+];
+
+/** A made-up name. The lists differ in length by one, so the first 132 guests all differ. */
+function demoName(guestNumber: number): string {
+  const first = FIRST_NAMES[guestNumber % FIRST_NAMES.length];
+  return `${first} ${LAST_NAMES[guestNumber % LAST_NAMES.length]}`;
+}
+
+/** Moves a guest's booking numbers along, so that each belongs to one guest only, as in a real CRM. */
+function demoBookingNumbers(
+  trip: InternationalTripDoc,
+  guestNumber: number
+): Pick<InternationalTripDoc, 'resID' | 'legID' | 'confirmationNumber'> {
+  const shift = guestNumber * 137;
+  const digits = String(Number(trip.confirmationNumber.replace(/\D/g, '')) + shift);
+  return {
+    resID: trip.resID + shift,
+    legID: String(Number(trip.legID) + shift),
+    confirmationNumber: `INTL-${digits.slice(0, 3)}-${digits.slice(3)}`,
+  };
+}
+
 /**
  * Builds the six demo trips, dated relative to `baseIsoDate` (the day of seeding). The emulators and
- * production reviewers get the same set. Resort names and addresses are public; every booking
- * detail is made up.
+ * production reviewers get the same set. Resort names and addresses are public; every guest name and
+ * booking detail is made up. `guestNumber` gives each guest their own name and booking numbers: each
+ * reviewer has one, and 0 is the emulator's traveler.
  */
 export function buildSeedTrips(
   baseIsoDate: string,
-  seededAtIso: string = new Date().toISOString()
+  seededAtIso: string = new Date().toISOString(),
+  guestNumber = 0
 ): InternationalTripDoc[] {
   if (!isValidIsoCalendarDate(baseIsoDate)) {
     throw new Error(`Invalid baseIsoDate for trip seeding: ${baseIsoDate}`);
@@ -44,13 +94,15 @@ export function buildSeedTrips(
     };
   };
   const cancunStay = stay(35, 4);
+  const name = demoName(guestNumber);
 
-  return [
+  const trips: InternationalTripDoc[] = [
     {
       ...NOT_SUBMITTED,
       resID: 551056,
       legID: '904218',
       confirmationNumber: 'INTL-829-8841',
+      name,
       category: 'international',
       reservationStatus: 'Confirmed',
       salesOffice: 'WEST',
@@ -71,6 +123,7 @@ export function buildSeedTrips(
       resID: 551056,
       legID: '904295',
       confirmationNumber: 'INTL-862-3319',
+      name,
       category: 'international',
       reservationStatus: 'Confirmed',
       salesOffice: 'EAST',
@@ -89,6 +142,7 @@ export function buildSeedTrips(
       resID: 612840,
       legID: '905104',
       confirmationNumber: 'INTL-893-7742',
+      name,
       category: 'international',
       reservationStatus: 'Confirmed',
       salesOffice: 'WEST',
@@ -127,6 +181,7 @@ export function buildSeedTrips(
       resID: 648205,
       legID: '906317',
       confirmationNumber: 'INTL-763-6153',
+      name,
       category: 'international',
       reservationStatus: 'Confirmed',
       salesOffice: 'EAST',
@@ -146,6 +201,7 @@ export function buildSeedTrips(
       resID: 655471,
       legID: '906482',
       confirmationNumber: 'INTL-846-2097',
+      name,
       category: 'international',
       reservationStatus: 'Confirmed',
       salesOffice: 'EAST',
@@ -165,6 +221,7 @@ export function buildSeedTrips(
       resID: 661938,
       legID: '907026',
       confirmationNumber: 'INTL-937-4418',
+      name,
       category: 'international',
       reservationStatus: 'Confirmed',
       salesOffice: 'WEST',
@@ -180,12 +237,13 @@ export function buildSeedTrips(
       numOfChildren: 0,
     },
   ];
+  return trips.map((trip) => ({ ...trip, ...demoBookingNumbers(trip, guestNumber) }));
 }
 
-/** The resort whose arrivals the emulator's staff account can see. */
+/** The resort with other demo guests, for trying out the staff page. */
 export const DEMO_STAFF_RESORT = 'Villa Del Palmar Cabo';
 
-/** Other guests' made-up bookings at `DEMO_STAFF_RESORT`, used only in the emulator. */
+/** Other guests' made-up bookings at `DEMO_STAFF_RESORT`, arriving over the next three days. */
 export function buildDemoGuestTrips(
   baseIsoDate: string,
   seededAtIso: string
@@ -196,7 +254,7 @@ export function buildDemoGuestTrips(
     daysUntilCheckIn: number,
     booking: Pick<
       InternationalTripDoc,
-      'resID' | 'legID' | 'confirmationNumber' | 'numOfAdults' | 'numOfChildren'
+      'resID' | 'legID' | 'confirmationNumber' | 'name' | 'numOfAdults' | 'numOfChildren'
     >,
     flight?: Pick<FlightInfoPayload, 'airline' | 'flightNumber' | 'arrivalTime' | 'comments'>
   ): InternationalTripDoc => {
@@ -227,6 +285,7 @@ export function buildDemoGuestTrips(
       resID: 670388,
       legID: '908103',
       confirmationNumber: 'INTL-951-2786',
+      name: 'Marcus Bellweather',
       numOfAdults: 2,
       numOfChildren: 0,
     },
@@ -245,6 +304,7 @@ export function buildDemoGuestTrips(
         resID: 670114,
         legID: '908101',
         confirmationNumber: 'INTL-871-1204',
+        name: 'Priya Ramanathan',
         numOfAdults: 2,
         numOfChildren: 0,
       },
@@ -256,6 +316,7 @@ export function buildDemoGuestTrips(
         resID: 670251,
         legID: '908102',
         confirmationNumber: 'INTL-908-5530',
+        name: 'Ana Sofía Castellanos',
         numOfAdults: 2,
         numOfChildren: 2,
       },
@@ -277,6 +338,7 @@ export function buildDemoGuestTrips(
         resID: 670419,
         legID: '908104',
         confirmationNumber: 'INTL-318-6647',
+        name: 'Owen Lindqvist',
         numOfAdults: 3,
         numOfChildren: 0,
       },
@@ -286,6 +348,7 @@ export function buildDemoGuestTrips(
       resID: 670562,
       legID: '908105',
       confirmationNumber: 'INTL-427-9015',
+      name: 'Naomi Adeyemi',
       numOfAdults: 2,
       numOfChildren: 0,
     }),

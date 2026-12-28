@@ -1,13 +1,48 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { getRoomCapacity } from './flight-info.schema';
-import { buildDemoGuestTrips, buildSeedTrips, buildTripDateRefresh } from './trip-fixtures';
+import {
+  buildDemoGuestTrips,
+  buildSeedTrips,
+  buildTripDateRefresh,
+  DEMO_STAFF_RESORT,
+} from './trip-fixtures';
 
 describe('demo trips', () => {
   const trips = [
     ...buildSeedTrips('2027-01-01'),
     ...buildDemoGuestTrips('2027-01-01', '2027-01-01T00:00:00.000Z'),
   ];
+
+  it('puts a name on every trip, each a different one at the staff resort', () => {
+    assert.ok(trips.every((t) => /^\p{L}+( \p{L}+)+$/u.test(t.name)));
+    const atResort = trips.filter((t) => t.resortName === DEMO_STAFF_RESORT);
+    assert.equal(new Set(atResort.map((t) => t.name)).size, atResort.length);
+  });
+
+  it('gives every reviewer the same trips under their own name and booking numbers', () => {
+    const guests = Array.from({ length: 132 }, (_, n) => buildSeedTrips('2027-01-01', 'now', n));
+    assert.equal(new Set(guests.map(([trip]) => trip.name)).size, guests.length);
+    assert.ok(guests.every(([first, ...rest]) => rest.every((t) => t.name === first.name)));
+
+    const all = [...guests.flat(), ...buildDemoGuestTrips('2027-01-01', 'now')];
+    assert.ok(all.every((t) => /^INTL-\d{3}-\d{4}$/.test(t.confirmationNumber)));
+    assert.ok(all.every((t) => /^\d{6}$/.test(t.legID) && /^\d{6}$/.test(String(t.resID))));
+    assert.equal(new Set(all.map((t) => t.confirmationNumber)).size, all.length);
+    assert.equal(new Set(all.map((t) => t.legID)).size, all.length);
+
+    // A reservation can have several legs, but only ever belongs to one guest
+    const reservations = new Set(all.map((t) => t.resID));
+    assert.equal(new Set(all.map((t) => `${t.resID} ${t.name}`)).size, reservations.size);
+    assert.ok(guests.every(([first, second]) => first.resID === second.resID));
+
+    const { name, resID, legID, confirmationNumber } = guests[0][0];
+    assert.deepEqual(
+      [name, resID, legID, confirmationNumber],
+      ['Jordan Riverton', 551056, '904218', 'INTL-829-8841'],
+    );
+    assert.deepEqual({ ...guests[7][0], name, resID, legID, confirmationNumber }, guests[0][0]);
+  });
 
   it('gives every trip its own numbers, an airport code and a room its party fits in', () => {
     assert.equal(new Set(trips.map((t) => t.legID)).size, trips.length);

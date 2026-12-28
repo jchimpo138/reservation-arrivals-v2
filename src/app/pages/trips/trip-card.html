@@ -13,6 +13,10 @@
 
   <dl class="trip-meta">
     <div>
+      <dt>Name</dt>
+      <dd>{{ trip().name }}</dd>
+    </div>
+    <div>
       <dt>Confirmation #</dt>
       <dd>{{ trip().confirmationNumber }} (Res #{{ trip().resID }} · Leg {{ trip().legID }})</dd>
     </div>

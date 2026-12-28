@@ -89,6 +89,7 @@ describe('TripsDashboardPage', () => {
     ]);
 
     expect(cards[0].textContent).toContain('Check-in within 7 days');
+    expect(cards[0].textContent).toContain(trip1.name);
     expect(cards[0].textContent).toContain('Los Cabos International Airport (SJD)');
     expect(cards[2].textContent).toContain('Cancún International Airport (CUN)');
     expect(cards[1].textContent).toContain('Submission Failed — Action Needed');

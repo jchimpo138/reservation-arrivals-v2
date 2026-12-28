@@ -20,6 +20,7 @@ describe('ResortArrivalsPage', () => {
     const arrivalDate = addDaysToIsoDate(today, daysAhead);
     return {
       confirmationNumber,
+      name: `Guest of ${confirmationNumber}`,
       checkInDate: arrivalDate,
       hasUnconfirmedDetails: false,
       flight: {
@@ -78,6 +79,7 @@ describe('ResortArrivalsPage', () => {
         awaitingDetails: [
           {
             confirmationNumber: 'C-5',
+            name: 'Ana Test',
             checkInDate: today,
             numInParty: 2,
             hasUnconfirmedDetails: false,
@@ -99,7 +101,9 @@ describe('ResortArrivalsPage', () => {
     const cards = [...el.querySelectorAll('.arrival')].map((c) => c.textContent!);
     expect(cards[0]).not.toContain('not confirmed');
     expect(cards[2]).toContain('New details not confirmed');
+    expect(cards[0]).toContain('Guest of C-1');
     expect(cards[4]).toContain('C-5');
+    expect(cards[4]).toContain('Ana Test');
     expect(text()).toContain('Waiting for Flight Details (1)');
   });
 

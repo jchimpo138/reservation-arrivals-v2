@@ -10,6 +10,7 @@ import { hashEmail } from './emailHash';
 interface ReviewerClaimDoc {
   claimedUid: string | null;
   claimedAt: Timestamp | null;
+  guestNumber: number;
   seededAt?: Timestamp;
 }
 
@@ -71,7 +72,7 @@ export const ensureReviewerTrips = onCall(
 
       const now = new Date();
       const baseIsoDate = resolveClientLocalDate(rawData['clientLocalDate'], now);
-      const seedTrips = buildSeedTrips(baseIsoDate, now.toISOString());
+      const seedTrips = buildSeedTrips(baseIsoDate, now.toISOString(), claim.guestNumber);
       for (const trip of seedTrips) {
         tx.set(userRef.collection('trips').doc(trip.legID), trip);
       }

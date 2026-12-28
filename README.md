@@ -27,7 +27,7 @@ Choose **Sign in with Google** and pick a demo account from the emulator's list:
 | Account | What it shows |
 | --- | --- |
 | `traveler@example.com` | Six trips: five that need flight details and one already confirmed |
-| `reviewer@example.com` | A first sign-in, which creates the same six trips on demand |
+| `reviewer@example.com` | A first sign-in, which creates the same six trips under another name |
 | `notrips@example.com` | The "no upcoming trips" page |
 | `resort@example.com` | Staff of Villa Del Palmar Cabo. Signing in opens its arrivals |
 
@@ -93,9 +93,9 @@ flowchart LR
 - **One submission at a time per trip.** A 45-second lock stops double submissions, and each attempt has
   an ID, so a late reply can't overwrite a newer attempt.
 - **A failed edit keeps the confirmed flight.** The new values are saved as a draft beside it.
-- **Resort staff see only what a pickup needs.** They get the flight, guest count, notes, check-in date and
-  confirmation number for their own resort, through a function instead of database access. It accepts only
-  Google sign-in, so a guest's magic link can't open it.
+- **Resort staff see only what a pickup needs.** They get the guest's name, flight, guest count, notes,
+  check-in date and confirmation number for their own resort, through a function instead of database
+  access. It accepts only Google sign-in, so a guest's magic link can't open it.
 - **Links and the emails of reviewers and staff are stored only as SHA-256 hashes.**
 - **A magic link signs the guest in to their whole account,** just like Google sign-in, not to a single
   trip.
@@ -207,9 +207,12 @@ the access away again.
 Signing in takes staff straight to that page. Staff who also have trips of their own see those first, and
 open `/resort` themselves.
 
-Staff see every account's bookings at their resort, notes included. Each reviewer gets the same six
-trips, so expect one copy of a booking per reviewer.
+Staff see every account's bookings at their resort, notes included. Every reviewer gets the same six
+trips, but under a made-up name and with reservation, leg and confirmation numbers of their own.
 
-Run it again at any time to add people. It also moves the trips of reviewers who have already signed
+Giving someone access to Villa Del Palmar Cabo also adds five demo bookings there, so the page isn't
+empty. They arrive over the next three days. Run the script again to start them from today.
+
+Run it again at any time to add people, too. It also moves the trips of reviewers who have already signed
 in to new dates, keeping what they submitted. To put those trips back to their original state, add
 `--reset`. **This discards everything those reviewers submitted.**

@@ -46,6 +46,19 @@ describe('buildResortArrivals', () => {
     );
   });
 
+  it('passes on the name, with or without a flight', () => {
+    const { pickups, awaitingDetails } = buildResortArrivals(
+      'Any',
+      [
+        { ...landing('landing', today, '10:00'), name: 'Ana Test' },
+        { ...dueOn('due', today), name: 'Ben Test' },
+      ],
+      today,
+    );
+    assert.equal(pickups[0].name, 'Ana Test');
+    assert.equal(awaitingDetails[0].name, 'Ben Test');
+  });
+
   it('keeps the confirmed flight and flags a newer change that is not confirmed', () => {
     const trip = landing('changed', today, '10:00');
     const draft = { ...trip.flightDetails!, arrivalTime: '18:00' };

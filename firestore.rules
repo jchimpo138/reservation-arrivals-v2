@@ -20,6 +20,7 @@ rules_version = '2';
 //   - resID: int (required, immutable) - simulated CRM reservation ID
 //   - legID: string (required, immutable) - matches document ID {legId}
 //   - confirmationNumber: string (required, immutable) - booking confirmation code
+//   - name: string (required) - who the booking is under
 //   - category: string (required, enum: ['international']) - trip category
 //   - reservationStatus: string (required, enum: ['Confirmed']) - booking status
 //   - salesOffice: string (required) - booking office code
@@ -67,6 +68,7 @@ rules_version = '2';
 // Fields:
 //   - claimedUid: string | null (required) - UID that claimed reviewer seed trips
 //   - claimedAt: timestamp | null (required) - first claim timestamp
+//   - guestNumber: int (required, positive) - gives the reviewer's trips their own name and numbers
 //   - seededAt: timestamp (optional) - hash seed timestamp
 //
 // Collection: resortStaff (server-only)
