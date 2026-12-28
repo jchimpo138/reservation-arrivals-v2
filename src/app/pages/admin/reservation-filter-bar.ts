@@ -17,7 +17,7 @@ export class ReservationFilterBar {
   protected readonly resorts = RESORTS;
   protected readonly statuses = [
     ...Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label })),
-    { value: 'unconfirmed', label: 'Newest Details Not Confirmed' },
+    { value: 'unconfirmed', label: 'Sent but Not Confirmed' },
   ];
   protected readonly isFiltering = computed(() => Object.values(this.filters()).some(Boolean));
 

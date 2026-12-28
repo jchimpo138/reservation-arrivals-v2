@@ -12,7 +12,12 @@ export interface SubmissionFeedback {
   /** The details the resort received. Only set once it has confirmed them. */
   readonly receipt?: FlightInfoPayload;
   readonly isDryRun?: boolean;
+  /** The message tells the guest to choose "Send Again", so the button has to say that. */
+  readonly offersSendAgain?: true;
 }
+
+const STILL_FILLED_IN =
+  "Your details are still filled in below, and it's fine to send them more than once.";
 
 const OUTCOME_FEEDBACK: Record<SubmitFlightInfoOutcome, SubmissionFeedback> = {
   submitted: {
@@ -25,19 +30,20 @@ const OUTCOME_FEEDBACK: Record<SubmitFlightInfoOutcome, SubmissionFeedback> = {
     tone: 'danger',
     heading: 'Submission could not be authenticated',
     message:
-      'Server configuration error authenticating with the reservation service. Your draft is saved—please contact support.',
+      "There's a problem on our side, so the resort hasn't received your flight details. Please contact support.",
   },
   upstream_error: {
     tone: 'danger',
     heading: 'Submission failed',
     message:
-      "We couldn't complete your submission. Your draft is saved—please review and try again.",
+      "Your flight details didn't go through, so the resort doesn't have them yet. Please check them below, then choose Send Again.",
+    offersSendAgain: true,
   },
   uncertain_timeout: {
     tone: 'warning',
-    heading: 'Delivery uncertain',
-    message:
-      "We didn't receive confirmation within 30 seconds (or the upstream service had an interruption), so your flight details may or may not have been received. Your draft is saved—you may resubmit below if needed.",
+    heading: 'Not confirmed yet',
+    message: `We tried twice, but couldn't confirm that the resort received your flight details. Please wait a few minutes, then choose Send Again. ${STILL_FILLED_IN}`,
+    offersSendAgain: true,
   },
   already_in_progress: {
     tone: 'info',
@@ -54,9 +60,10 @@ const OUTCOME_FEEDBACK: Record<SubmitFlightInfoOutcome, SubmissionFeedback> = {
 /** Replaces "already in progress" once that other submission is over. */
 const EARLIER_SUBMISSION_ENDED: SubmissionFeedback = {
   tone: 'info',
-  heading: 'Earlier submission ended',
+  heading: 'These details were not sent',
   message:
-    'Its result is shown in the reservation above. This attempt was not sent—please review the details below and submit again if needed.',
+    'Another submission for this trip was still running. It has finished now, so please choose Send Again to send the details below.',
+  offersSendAgain: true,
 };
 
 /**
@@ -76,7 +83,12 @@ export function describeSubmission(
     case 'permission_denied':
       return { tone: 'danger', heading: 'Reservation unavailable', message: result.message };
     case 'transport_error':
-      return { tone: 'warning', heading: 'Connection interrupted', message: result.message };
+      return {
+        tone: 'warning',
+        heading: 'Connection interrupted',
+        message: `We lost the connection before we got an answer. Please check your internet connection, then choose Send Again. ${STILL_FILLED_IN}`,
+        offersSendAgain: true,
+      };
     case 'outcome': {
       if (result.outcome === 'already_in_progress' && !isRunning) {
         return EARLIER_SUBMISSION_ENDED;

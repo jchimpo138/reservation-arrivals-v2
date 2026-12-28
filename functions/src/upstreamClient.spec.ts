@@ -349,6 +349,7 @@ describe('functions/src/upstreamClient (real node:http contract)', () => {
     });
     assert.equal(refusedResult.outcome, 'upstream_error');
     assert.match(refusedResult.lastError ?? '', /ECONNREFUSED/);
+    assert.equal(refusedResult.connectionRefused, true);
   });
 
   describe('shouldUseDryRun & ZZ* dry-run simulator', () => {
@@ -405,14 +406,18 @@ describe('functions/src/upstreamClient (real node:http contract)', () => {
         delays.push(ms);
       };
 
-      assert.equal((await simulateDryRunUpstream('zz 9999', recordDelay)).outcome, 'uncertain_timeout');
-      assert.equal((await simulateDryRunUpstream('ZZ500', recordDelay)).outcome, 'uncertain_timeout');
-      assert.equal((await simulateDryRunUpstream('ZZ401', recordDelay)).outcome, 'upstream_auth_error');
-      assert.equal((await simulateDryRunUpstream('ZZ422', recordDelay)).outcome, 'upstream_error');
-      assert.equal((await simulateDryRunUpstream('ZZ409', recordDelay)).outcome, 'submitted');
-      assert.equal((await simulateDryRunUpstream('DL1482', recordDelay)).outcome, 'submitted');
+      assert.equal((await simulateDryRunUpstream('zz 9999', 1, recordDelay)).outcome, 'uncertain_timeout');
+      assert.equal((await simulateDryRunUpstream('ZZ500', 1, recordDelay)).outcome, 'uncertain_timeout');
+      assert.equal((await simulateDryRunUpstream('ZZ401', 1, recordDelay)).outcome, 'upstream_auth_error');
+      assert.equal((await simulateDryRunUpstream('ZZ422', 1, recordDelay)).outcome, 'upstream_error');
+      assert.equal((await simulateDryRunUpstream('ZZ409', 1, recordDelay)).outcome, 'submitted');
+      assert.equal((await simulateDryRunUpstream('DL1482', 1, recordDelay)).outcome, 'submitted');
 
       assert.deepEqual(delays, [500, 100, 3000]);
+
+      // Only goes through when it is sent again
+      assert.equal((await simulateDryRunUpstream('ZZ503', 1)).outcome, 'uncertain_timeout');
+      assert.equal((await simulateDryRunUpstream('ZZ503', 2)).outcome, 'submitted');
     });
   });
 });

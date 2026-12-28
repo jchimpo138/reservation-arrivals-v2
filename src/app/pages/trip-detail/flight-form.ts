@@ -47,7 +47,7 @@ import { TripsService } from '../../core/trips-service';
 import { applyAirlineCode, findAirlineCode } from './airline-codes';
 import { AirlineFields } from './airline-fields';
 import { CommentsField } from './comments-field';
-import { fromPayload, matchesTrip, type FlightFormValue } from './flight-form-value';
+import { fromPayload, isConfirmed, matchesTrip, type FlightFormValue } from './flight-form-value';
 import { GuestStepper } from './guest-stepper';
 import { OutcomeBanner } from './outcome-banner';
 import { describeSubmission } from './submission-feedback';
@@ -70,6 +70,15 @@ const INCOMPLETE_MESSAGES: FlightInfoFieldErrors = {
 interface AnsweredSubmission {
   readonly result: FlightSubmissionCallResult;
   readonly payload: FlightInfoPayload;
+}
+
+/** Whether the trip can still show that the details arrived after all. */
+function isUnsettled(result: FlightSubmissionCallResult): boolean {
+  return (
+    result.kind === 'transport_error' ||
+    (result.kind === 'outcome' &&
+      ['uncertain_timeout', 'already_in_progress', 'superseded'].includes(result.outcome))
+  );
 }
 
 function joinIds(...ids: Array<string | false>): string | null {
@@ -176,10 +185,21 @@ export class FlightForm implements OnInit {
     isSubmissionRunning(this.trip(), this.tripsService.nowMs()),
   );
   private readonly answered = signal<AnsweredSubmission | null>(null);
-  /** Follows the trip, so "please wait" doesn't outlast the submission it is about. */
+  /** Follows the trip, so nothing outlasts the submission it is about or the resort's own answer. */
   protected readonly feedback = computed(() => {
     const answered = this.answered();
-    return answered && describeSubmission(answered.result, answered.payload, this.isRunning());
+    if (!answered) {
+      return null;
+    }
+    const { result, payload } = answered;
+    const trip = this.trip();
+    return describeSubmission(
+      isUnsettled(result) && isConfirmed(payload, trip)
+        ? { kind: 'outcome', outcome: 'submitted', mode: trip.lastMode ?? undefined }
+        : result,
+      payload,
+      this.isRunning(),
+    );
   });
   protected readonly wasReset = signal(false);
 
@@ -187,6 +207,10 @@ export class FlightForm implements OnInit {
   private readonly openedUnsent = signal(false);
   private readonly isSaved = computed(() =>
     matchesTrip(this.value(), this.trip(), this.localToday()),
+  );
+  /** Still true when the guest comes back later, until they change something. */
+  private readonly holdsUnconfirmedDetails = computed(
+    () => this.trip().lastAttemptedFlightDetails !== null && !this.isRunning() && this.isSaved(),
   );
   protected readonly showsKeptDetails = computed(() => this.openedUnsent() && !this.isSaved());
 
@@ -196,6 +220,9 @@ export class FlightForm implements OnInit {
   protected readonly submitLabel = computed(() => {
     if (this.flightForm().submitting()) {
       return 'Submitting flight details… this may take up to 30 seconds';
+    }
+    if (this.feedback()?.offersSendAgain || this.holdsUnconfirmedDetails()) {
+      return 'Send Again';
     }
     return this.trip().flightDetails ? 'Update Flight Details' : 'Submit Flight Details';
   });

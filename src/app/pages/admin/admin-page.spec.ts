@@ -85,7 +85,7 @@ describe('AdminPage', () => {
     }
     expect(ana).toContain('Needs Info');
     expect(ana).not.toContain('not confirmed');
-    for (const part of ['Flight Confirmed', 'Newest details not confirmed', 'TA204', 'Jan 10,']) {
+    for (const part of ['Flight Confirmed', 'Change sent but not confirmed', 'TA204', 'Jan 10,']) {
       expect(ben).toContain(part);
     }
     expect(cai).toContain('No Pickup Needed');

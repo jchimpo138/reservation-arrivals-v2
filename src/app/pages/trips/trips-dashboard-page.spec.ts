@@ -102,7 +102,7 @@ describe('TripsDashboardPage', () => {
     // Group 2 keeps Flight Confirmed + original DL1482 summary + draft chip
     expect(cards[2].textContent).toContain('Flight Confirmed');
     expect(cards[2].textContent).toContain('DL1482');
-    expect(cards[2].textContent).toContain('Draft edit saved — not yet confirmed');
+    expect(cards[2].textContent).toContain('Change Not Confirmed');
 
     const copyBtn = cards[0].querySelector('button') as HTMLButtonElement;
     copyBtn.click();

@@ -7,7 +7,8 @@ import {
 export const DEFAULT_UPSTREAM_ENDPOINT_URL =
   'https://reservation-service.example/flightInfo';
 
-export const DEFAULT_UPSTREAM_TIMEOUT_MS = 30_000;
+/** For one try. Replies have taken up to 10.6 seconds after a cold start. */
+export const DEFAULT_UPSTREAM_TIMEOUT_MS = 15_000;
 
 export type UpstreamPostOutcome =
   | 'submitted'
@@ -19,6 +20,8 @@ export interface UpstreamPostResult {
   readonly outcome: UpstreamPostOutcome;
   readonly httpStatus: number | null;
   readonly lastError: string | null;
+  /** The service couldn't be reached, so nothing was sent. */
+  readonly connectionRefused?: true;
 }
 
 export interface PostFlightInfoUpstreamOptions {
@@ -56,9 +59,11 @@ export function shouldUseDryRun(
 
 /**
  * Deterministic `ZZ*` test flight number simulator active only during emulator `DRY_RUN` mode.
+ * `attempt` is 2 when the same details are sent again after a first try without an answer.
  */
 export async function simulateDryRunUpstream(
   flightNumber: string,
+  attempt = 1,
   delayFn: (ms: number) => Promise<void> = (ms) =>
     new Promise((resolve) => {
       setTimeout(resolve, ms);
@@ -81,6 +86,14 @@ export async function simulateDryRunUpstream(
         httpStatus: 500,
         lastError: 'Upstream server error (500)',
       };
+    case 'ZZ503':
+      return attempt === 1
+        ? {
+            outcome: 'uncertain_timeout',
+            httpStatus: 503,
+            lastError: 'Upstream server error (503)',
+          }
+        : { outcome: 'submitted', httpStatus: 200, lastError: null };
     case 'ZZ401':
       return {
         outcome: 'upstream_auth_error',
@@ -174,8 +187,8 @@ function isAbortError(error: unknown, signalAborted: boolean): boolean {
 }
 
 /**
- * Posts the 5-or-6-field `FlightInfoPayload` to the challenge endpoint with a 30-second
- * `AbortController` timeout and maps every HTTP/network outcome deterministically.
+ * Posts the 5-or-6-field `FlightInfoPayload` to the challenge endpoint once, with an
+ * `AbortController` timeout, and maps every HTTP/network outcome deterministically.
  */
 export async function postFlightInfoUpstream(
   payload: FlightInfoPayload,
@@ -247,6 +260,7 @@ export async function postFlightInfoUpstream(
         outcome: 'upstream_error',
         httpStatus: null,
         lastError: `Upstream connection refused before send (${errorCode})`,
+        connectionRefused: true,
       };
     }
     return {

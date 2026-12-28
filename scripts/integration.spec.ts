@@ -738,6 +738,24 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       assert.equal(trip2.hasUncertainPriorAttempt, false);
       assert.equal(trip2.editCount, 0);
       assert.equal(trip2.flightDetails?.flightNumber, 'B6123');
+
+      // 5. ZZ503 -> fails at first, but the automatic second try gets through
+      const retriedRes = await callTraveler({
+        legID: '904295',
+        flightDetails: {
+          airline: 'JetBlue Airways',
+          flightNumber: 'ZZ503',
+          arrivalDate: trip2Arrival,
+          arrivalTime: '16:30',
+          numOfGuests: 2,
+        },
+      });
+      assert.equal(retriedRes.data.outcome, 'submitted');
+      trip2 = (await trip2Ref.get()).data() as InternationalTripDoc;
+      assert.equal(trip2.submissionStatus, 'submitted');
+      assert.equal(trip2.hasUncertainPriorAttempt, false);
+      assert.equal(trip2.flightDetails?.flightNumber, 'ZZ503');
+      assert.equal(trip2.lastAttemptedFlightDetails, null);
     });
 
     it('preserves prior confirmed flightDetails during failed Group 2 edits and increments editCount on clean edit', async () => {

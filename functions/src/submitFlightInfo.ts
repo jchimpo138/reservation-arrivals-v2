@@ -15,6 +15,7 @@ import {
   type SubmitFlightInfoResponse,
 } from '../../shared/flight-info.schema';
 import { isSubmissionRunning, readActiveTrip } from './activeTrip';
+import { sendWithRetry } from './sendWithRetry';
 import {
   postFlightInfoUpstream,
   shouldUseDryRun,
@@ -116,13 +117,12 @@ export const submitFlightInfo = onCall(
       return { outcome: lockResult.outcome };
     }
 
-    // 2. Upstream HTTP POST (or deterministic emulator dry-run simulation)
-    const upstreamResult = isDryRun
-      ? await simulateDryRunUpstream(cleanPayload.flightNumber)
-      : await postFlightInfoUpstream(cleanPayload, {
-          token,
-          candidate,
-        });
+    // 2. Upstream HTTP POST (or deterministic emulator dry-run simulation), at most twice
+    const upstreamResult = await sendWithRetry((attempt) =>
+      isDryRun
+        ? simulateDryRunUpstream(cleanPayload.flightNumber, attempt)
+        : postFlightInfoUpstream(cleanPayload, { token, candidate })
+    );
 
     // 3. Fenced Final Write Transaction: abort mutation if a newer retry superseded `lastSubmissionId`
     const finalOutcome = await db.runTransaction<SubmitFlightInfoResponse>(async (tx) => {

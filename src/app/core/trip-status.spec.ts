@@ -19,7 +19,7 @@ describe('trip-status badge & staleness derivation', () => {
     expect(view2.showUrgencyChip).toBe(false);
   });
 
-  it('automatically flips pending badge from Submitting… (<45s) to amber Delivery Uncertain (>=45s)', () => {
+  it('automatically flips pending badge from Submitting… (<45s) to amber Sent but Not Confirmed (>=45s)', () => {
     const startedIso = new Date(baseNowMs).toISOString();
     const pendingTrip = {
       ...trip1,
@@ -32,7 +32,10 @@ describe('trip-status badge & staleness derivation', () => {
     expect(isPendingLockStale(pendingTrip, baseNowMs + 44_999)).toBe(false);
 
     const staleView = getTripCardStatusView(pendingTrip, baseNowMs + 45_000, localToday);
-    expect(staleView.primaryBadge).toEqual({ label: 'Delivery Uncertain', tone: 'warning' });
+    expect(staleView.primaryBadge).toEqual({
+      label: 'Sent but Not Confirmed',
+      tone: 'warning',
+    });
     expect(staleView.isStalePending).toBe(true);
   });
 
@@ -48,6 +51,21 @@ describe('trip-status badge & staleness derivation', () => {
       tone: 'danger',
     });
     expect(view.showPersistentUncertaintyPill).toBe(true);
+  });
+
+  it('asks to send again only when that is what the guest should do', () => {
+    const asks = (changes: Partial<typeof trip2>) =>
+      getTripCardStatusView({ ...trip2, ...changes }, baseNowMs, localToday)
+        .showPersistentUncertaintyPill;
+    const sentAt = (ago: number) => ({
+      submissionStatus: 'pending' as const,
+      pendingStartedAt: new Date(baseNowMs - ago).toISOString(),
+    });
+    const uncertain = { hasUncertainPriorAttempt: true, submissionStatus: 'uncertain_timeout' as const };
+    expect(asks(uncertain)).toBe(true);
+    expect(asks({ ...uncertain, ...sentAt(5_000) })).toBe(false); // Being sent again right now
+    expect(asks(sentAt(50_000))).toBe(true); // Never got an answer at all
+    expect(asks({ ...uncertain, pickupDeclined: true })).toBe(false);
   });
 
   it('asks nothing of a guest who needs no pickup, whether or not a flight was confirmed', () => {
@@ -78,7 +96,7 @@ describe('trip-status badge & staleness derivation', () => {
     const draftView = getTripCardStatusView(confirmedWithFailedEditDraft, baseNowMs, localToday);
     expect(draftView.primaryBadge).toEqual({ label: 'Flight Confirmed', tone: 'confirmed' });
     expect(draftView.secondaryChip).toEqual({
-      label: 'Draft edit saved — not yet confirmed',
+      label: 'Change Not Confirmed',
       tone: 'warning',
     });
 
@@ -90,7 +108,7 @@ describe('trip-status badge & staleness derivation', () => {
     const activeEditView = getTripCardStatusView(confirmedWithActiveEdit, baseNowMs, localToday);
     expect(activeEditView.primaryBadge.label).toBe('Flight Confirmed');
     expect(activeEditView.secondaryChip).toEqual({
-      label: 'Edit in progress…',
+      label: 'Sending Change…',
       tone: 'pending',
     });
   });

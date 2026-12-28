@@ -266,18 +266,18 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
     await fixture.whenStable();
     expect(submitBtn?.disabled).toBe(false);
     expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
-      "We didn't receive confirmation within 30 seconds"
+      "We tried twice, but couldn't confirm that the resort received your flight details."
     );
 
     // Remaining outcomes + server fieldErrors
     const cases: Array<[FlightSubmissionCallResult, string]> = [
       [
         { kind: 'outcome', outcome: 'upstream_auth_error', mode: 'dry_run' },
-        'Server configuration error authenticating with the reservation service.',
+        "There's a problem on our side",
       ],
       [
         { kind: 'outcome', outcome: 'upstream_error', mode: 'dry_run' },
-        "We couldn't complete your submission. Your draft is saved—please review and try again.",
+        "Your flight details didn't go through, so the resort doesn't have them yet.",
       ],
       [
         { kind: 'outcome', outcome: 'already_in_progress' },
@@ -604,7 +604,7 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
     trips.set([{ ...seedTrips[2], submissionStatus: 'submitted', pendingStartedAt: null }]);
     await fixture.whenStable();
     expect(banner?.textContent).not.toContain('please wait');
-    expect(banner?.textContent).toContain('This attempt was not sent');
+    expect(banner?.textContent).toContain('choose Send Again to send the details below');
     expect(document.activeElement).toBe(banner);
     expect(el.querySelector<HTMLTextAreaElement>('#field-comments')?.value).toBe(
       'Typed in this tab'
@@ -616,7 +616,64 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
     expect(banner?.textContent).toContain('please wait');
     nowMs.update((ms) => ms + 35_000);
     await fixture.whenStable();
-    expect(banner?.textContent).toContain('This attempt was not sent');
+    expect(banner?.textContent).toContain('choose Send Again to send the details below');
+  });
+
+  it('offers to send unconfirmed details again, now or later, until something else is entered', async () => {
+    const { fixture, submitFlightInfo, trips, reopen } = setup({ legID: '905104', status: 'ready' });
+    submitFlightInfo.mockResolvedValue({ kind: 'outcome', outcome: 'uncertain_timeout' });
+    await fixture.whenStable();
+    let el = fixture.nativeElement as HTMLElement;
+    const label = () => el.querySelector('button[type="submit"]')?.textContent?.trim();
+    expect(label()).toBe('Update Flight Details');
+
+    setInput(el, '#field-comments', 'Two car seats');
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(label()).toBe('Send Again');
+
+    const sent = submitFlightInfo.mock.calls[0][1];
+    trips.set([
+      {
+        ...seedTrips[2],
+        submissionStatus: 'uncertain_timeout',
+        hasUncertainPriorAttempt: true,
+        lastAttemptedFlightDetails: sent,
+      },
+    ]);
+    el = await reopen();
+    expect(label()).toBe('Send Again');
+    expect(el.textContent).toContain(PERSISTENT_UNCERTAINTY_MESSAGE);
+    expect(el.querySelector<HTMLTextAreaElement>('#field-comments')?.value).toBe('Two car seats');
+
+    [...el.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Reset to confirmed details'))!
+      .click();
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(label()).toBe('Update Flight Details');
+  });
+
+  it('turns a lost reply into the confirmation once the trip shows that the details arrived', async () => {
+    const { fixture, submitFlightInfo, trips } = setup({ legID: '905104', status: 'ready' });
+    submitFlightInfo.mockResolvedValue({ kind: 'transport_error' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const banner = () => el.querySelector('[data-testid="outcome-banner"]')?.textContent;
+    setInput(el, '#field-comments', 'Two car seats');
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(banner()).toContain('Connection interrupted');
+
+    const sent = submitFlightInfo.mock.calls[0][1];
+    trips.set([{ ...seedTrips[2], lastAttemptedFlightDetails: sent }]);
+    await fixture.whenStable();
+    expect(banner()).toContain('Connection interrupted');
+
+    trips.set([{ ...seedTrips[2], flightDetails: sent }]);
+    await fixture.whenStable();
+    expect(banner()).toContain('Flight details confirmed');
+    expect(banner()).toContain('Two car seats');
+    expect(el.querySelector('button[type="submit"]')?.textContent).toContain('Update');
   });
 
   it('fills in the airline code, but keeps a different code the guest types', async () => {

@@ -20,7 +20,7 @@ export interface TripCardStatusView {
 }
 
 export const PERSISTENT_UNCERTAINTY_MESSAGE =
-  'Note: An earlier submission attempt timed out or lost connection and may have already arrived.';
+  "We couldn't confirm that the resort received your latest flight details. Please send them again.";
 
 export function isPendingLockStale(trip: InternationalTripDoc, nowMs: number): boolean {
   if (trip.submissionStatus !== 'pending') {
@@ -47,14 +47,16 @@ export function getTripCardStatusView(
   const stalePending = isPendingLockStale(trip, nowMs);
   const urgencyCutoff = addDaysToIsoDate(localToday, 7);
   const showUrgencyChip = !trip.arrivalConfirmed && trip.arrivalDate <= urgencyCutoff;
-  const showPersistentUncertaintyPill = trip.hasUncertainPriorAttempt === true;
+  // Asks the guest to send again, so not while that is happening
+  const showPersistentUncertaintyPill =
+    (trip.hasUncertainPriorAttempt === true || stalePending) && !isSubmissionRunning(trip, nowMs);
 
   if (trip.pickupDeclined) {
     return {
       primaryBadge: { label: 'No Pickup Needed', tone: 'confirmed' },
       secondaryChip: null,
       showUrgencyChip: false,
-      showPersistentUncertaintyPill,
+      showPersistentUncertaintyPill: false,
       isStalePending: stalePending,
     };
   }
@@ -65,12 +67,12 @@ export function getTripCardStatusView(
     let secondaryChip: StatusChip | null = null;
     if (trip.submissionStatus === 'pending') {
       secondaryChip = stalePending
-        ? { label: 'Edit delivery uncertain — draft saved', tone: 'warning' }
-        : { label: 'Edit in progress…', tone: 'pending' };
+        ? { label: 'Change Sent but Not Confirmed', tone: 'warning' }
+        : { label: 'Sending Change…', tone: 'pending' };
     } else if (trip.submissionStatus === 'uncertain_timeout') {
-      secondaryChip = { label: 'Edit delivery uncertain — draft saved', tone: 'warning' };
+      secondaryChip = { label: 'Change Sent but Not Confirmed', tone: 'warning' };
     } else if (trip.lastAttemptedFlightDetails !== null) {
-      secondaryChip = { label: 'Draft edit saved — not yet confirmed', tone: 'warning' };
+      secondaryChip = { label: 'Change Not Confirmed', tone: 'warning' };
     }
 
     return {
@@ -90,11 +92,11 @@ export function getTripCardStatusView(
       break;
     case 'pending':
       primaryBadge = stalePending
-        ? { label: 'Delivery Uncertain', tone: 'warning' }
+        ? { label: 'Sent but Not Confirmed', tone: 'warning' }
         : { label: 'Submitting…', tone: 'pending' };
       break;
     case 'uncertain_timeout':
-      primaryBadge = { label: 'Delivery Uncertain', tone: 'warning' };
+      primaryBadge = { label: 'Sent but Not Confirmed', tone: 'warning' };
       break;
     case 'failed':
       primaryBadge = { label: 'Submission Failed — Action Needed', tone: 'danger' };

@@ -45,14 +45,16 @@ flight numbers trigger each result:
 
 | Flight number | Simulates | Result in the app |
 | --- | --- | --- |
-| `ZZ9999` | No reply in time (after 0.5 s, not 30 s) | Delivery uncertain, draft saved |
-| `ZZ500` | A server error | Delivery uncertain, draft saved |
-| `ZZ401` | A rejected service token | Could not be authenticated, draft saved |
-| `ZZ422` | A rejected submission | Submission failed, draft saved |
+| `ZZ503` | A server error, but only on the first try | Confirmed by the automatic second try |
+| `ZZ9999` | No reply in time, twice (after 0.5 s each, not 15 s) | Not confirmed yet, with a **Send Again** button |
+| `ZZ500` | A server error, twice | Not confirmed yet, with a **Send Again** button |
+| `ZZ401` | A rejected service token | Could not be authenticated |
+| `ZZ422` | A rejected submission | Submission failed, with a **Send Again** button |
 | `ZZ409` | A slow reply (3 s) | Confirmed. Submit from a second tab meanwhile to see "already in progress" |
 | Any other valid number, such as `DL1482` | Success | Confirmed |
 
-After an uncertain result, the trip keeps a warning until a later submission is confirmed.
+When details are not confirmed, the form keeps them, and the trip asks the guest to send them again until
+a later submission is confirmed.
 
 ## Tests
 
@@ -93,12 +95,13 @@ flowchart LR
 
 - **The browser never writes to Firestore.** Security rules let users read only their own trips. Every
   write goes through a function that checks the input again.
-- **A lost reply is not treated as a failure.** The reservation service can't be asked whether it
-  received something. After a timeout or server error the app says delivery is uncertain, rather than
-  implying that nothing was sent.
+- **A submission without an answer is sent once more.** Each try has 15 seconds. The reservation service
+  can't be asked whether it received something, so it may get the same details twice.
+- **A lost reply is not treated as a failure.** If the second try gets no answer either, the app says that
+  the details are not confirmed yet and to send them again, so guests never have to guess.
 - **One submission at a time per trip.** A 45-second lock stops double submissions, and each attempt has
   an ID, so a late reply can't overwrite a newer attempt.
-- **A failed edit keeps the confirmed flight.** The new values are saved as a draft beside it.
+- **A failed edit keeps the confirmed flight.** The form still shows the new values, to send again.
 - **Guests can opt out of the pickup,** for example to rent a car or take a taxi, and change their mind
   later. The trip then needs no flight details, and resort staff see it under "No Pickup Needed". The
   reservation service has no field for this, so the choice is saved only in Firestore.

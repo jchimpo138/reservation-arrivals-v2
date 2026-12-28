@@ -32,7 +32,6 @@ export type FlightSubmissionCallResult =
     }
   | {
       readonly kind: 'transport_error';
-      readonly message: string;
     };
 
 function extractFieldErrors(details: unknown): FlightInfoFieldErrors {
@@ -99,11 +98,7 @@ export class FlightSubmissionService {
         };
       }
 
-      return {
-        kind: 'transport_error',
-        message:
-          "We couldn't confirm whether your submission reached the reservation service due to a connection interruption. Please review and try again if needed.",
-      };
+      return { kind: 'transport_error' };
     }
   }
 }

@@ -87,10 +87,7 @@ describe('FlightSubmissionService', () => {
   });
 
   it('never claims to know the result when no usable reply came back', async () => {
-    const unknown = {
-      kind: 'transport_error',
-      message: expect.stringContaining("We couldn't confirm whether your submission reached"),
-    };
+    const unknown = { kind: 'transport_error' };
 
     fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     expect(await submit()).toEqual(unknown);

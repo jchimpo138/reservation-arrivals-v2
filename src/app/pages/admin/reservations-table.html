@@ -48,7 +48,9 @@
               {{ statusLabels[reservation.status] }}
             </span>
             @if (reservation.hasUnconfirmedDetails) {
-              <span class="sub unconfirmed">Newest details not confirmed</span>
+              <span class="sub unconfirmed">
+                {{ reservation.flight ? 'Change sent' : 'Sent' }} but not confirmed
+              </span>
             }
           </td>
           <td class="date">

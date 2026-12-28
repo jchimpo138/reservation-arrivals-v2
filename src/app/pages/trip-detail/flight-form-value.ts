@@ -34,14 +34,27 @@ export function fromTrip(trip: InternationalTripDoc, localToday: string): Flight
       };
 }
 
+/** Whether the resort has confirmed exactly these details, and nothing newer was sent since. */
+export function isConfirmed(payload: FlightInfoPayload, trip: InternationalTripDoc): boolean {
+  const { flightDetails, lastAttemptedFlightDetails } = trip;
+  return (
+    flightDetails !== null &&
+    lastAttemptedFlightDetails === null &&
+    isSameFlight(fromPayload(payload), fromPayload(flightDetails))
+  );
+}
+
 /** Whether the form says the same as the trip, so there is nothing left to send. */
 export function matchesTrip(
   value: FlightFormValue,
   trip: InternationalTripDoc,
   localToday: string,
 ): boolean {
-  const saved = fromTrip(trip, localToday);
-  return (Object.keys(saved) as Array<keyof FlightFormValue>).every(
-    (name) => value[name] === saved[name],
+  return isSameFlight(value, fromTrip(trip, localToday));
+}
+
+function isSameFlight(a: FlightFormValue, b: FlightFormValue): boolean {
+  return (Object.keys(EMPTY_FLIGHT_FORM) as Array<keyof FlightFormValue>).every(
+    (name) => a[name] === b[name],
   );
 }
