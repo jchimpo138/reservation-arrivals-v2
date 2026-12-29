@@ -6,6 +6,11 @@ import {
   type InternationalTripDoc,
 } from '../../shared/flight-info.schema';
 
+/** Whether check-out day has passed everywhere, so that no guest is cut off early. */
+export function isStayOver({ departureDate }: InternationalTripDoc): boolean {
+  return departureDate < getUtcMinus12hToday();
+}
+
 /** Reads a trip that its guest may still change, and refuses one that is missing or over. */
 export async function readActiveTrip(
   tx: Transaction,
@@ -17,7 +22,7 @@ export async function readActiveTrip(
     trip.category !== 'international' ||
     trip.reservationStatus !== 'Confirmed' ||
     typeof trip.departureDate !== 'string' ||
-    trip.departureDate < getUtcMinus12hToday()
+    isStayOver(trip)
   ) {
     throw new HttpsError('permission-denied', 'No matching active international trip.');
   }

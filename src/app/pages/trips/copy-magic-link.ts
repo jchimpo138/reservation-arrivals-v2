@@ -1,5 +1,5 @@
 import { Component, inject, input, signal } from '@angular/core';
-import { MAGIC_LINK_DAYS_AFTER_CHECK_IN } from '../../../../shared/flight-info.schema';
+import { copyToClipboard } from '../../core/clipboard';
 import { MagicLinkService } from '../../core/magic-link-service';
 
 type CopyState =
@@ -17,25 +17,15 @@ export class CopyMagicLink {
 
   readonly legID = input.required<string>();
 
-  protected readonly daysAfterCheckIn = MAGIC_LINK_DAYS_AFTER_CHECK_IN;
   protected readonly state = signal<CopyState>({ status: 'idle' });
 
   protected async copyLink(): Promise<void> {
     this.state.set({ status: 'generating' });
     try {
       const { url } = await this.magicLinkService.createMagicLink(this.legID());
-      this.state.set({ status: 'ready', url, copied: await this.copyToClipboard(url) });
+      this.state.set({ status: 'ready', url, copied: await copyToClipboard(url) });
     } catch {
       this.state.set({ status: 'error' });
-    }
-  }
-
-  private async copyToClipboard(text: string): Promise<boolean> {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      return false; // Blocked by the browser, or not a secure page
     }
   }
 }

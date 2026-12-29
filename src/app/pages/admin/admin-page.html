@@ -36,7 +36,8 @@
 
       <p class="banner banner-info">
         This is a demo, so every tester can open this page. It shows all testers' reservations, under
-        made-up names.
+        made-up names. You can create magic links for the made-up guests and for your own trips, but
+        not for other testers, because a link opens the whole account.
       </p>
 
       @if (data.refreshFailed) {
@@ -55,7 +56,14 @@
         }
       </p>
       @if (shown().length > 0) {
-        <app-reservations-table [reservations]="shown()" [(sort)]="sort" />
+        <app-reservations-table
+          [reservations]="shown()"
+          [(sort)]="sort"
+          (linkRequested)="linkFor.set($event)"
+        />
+      }
+      @if (linkFor(); as reservation) {
+        <app-magic-link-dialog [reservation]="reservation" (closed)="linkFor.set(null)" />
       }
     }
   }

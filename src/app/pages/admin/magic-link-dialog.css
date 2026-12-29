@@ -1,0 +1,56 @@
+dialog {
+  width: min(34rem, calc(100vw - 2rem));
+  padding: 1.5rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  color: var(--ink-body);
+  box-shadow: var(--shadow-elevated);
+}
+
+dialog::backdrop {
+  background: rgb(16 32 22 / 55%);
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 500;
+  color: var(--brand-dark);
+}
+
+p {
+  text-wrap: pretty;
+}
+
+.sub {
+  margin: 0.35rem 0 1rem;
+  color: var(--ink-muted);
+  font-size: 0.93rem;
+}
+
+.form-field + .sub {
+  margin-top: 0.65rem;
+}
+
+#magic-link-url {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+}
+
+.copy-result {
+  margin: 0;
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+
+.copy-result:not(:empty) {
+  margin-bottom: 0.85rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}

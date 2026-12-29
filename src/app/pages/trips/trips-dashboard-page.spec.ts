@@ -143,8 +143,8 @@ describe('TripsDashboardPage', () => {
     expect(createMagicLink).toHaveBeenCalledWith('904218');
     const urlInput = cards[0].querySelector('input.magic-link-input') as HTMLInputElement;
     expect(urlInput?.value).toContain('/magic-link?code=');
-    expect(cards[0].querySelector('.output .message')?.textContent).toMatch(
-      /works until 3 days after\s+check-in/
+    expect(cards[0].querySelector('.output .message')?.textContent).toContain(
+      'works through check-out day'
     );
   });
 

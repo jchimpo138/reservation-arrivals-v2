@@ -15,9 +15,6 @@ export const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 export const LEG_ID_REGEX = /^[A-Za-z0-9_-]{1,64}$/;
 export const MAGIC_LINK_CODE_REGEX = /^[A-Za-z0-9_-]{32,64}$/;
 
-// Magic links keep working after check-in, in case the guest's flight is delayed
-export const MAGIC_LINK_DAYS_AFTER_CHECK_IN = 3;
-
 // 45-second stale lock threshold (shared between Cloud Function lock takeover & Angular badge fallback)
 export const PENDING_LOCK_STALE_MS = 45_000;
 
@@ -203,6 +200,8 @@ export interface Reservation {
   status: ReservationStatus;
   /** The guest entered details that the reservation service has not confirmed. */
   hasUnconfirmedDetails: boolean;
+  /** The caller may make a magic link for this trip, which isn't over. */
+  canCreateMagicLink: boolean;
   flight: Pick<FlightInfoPayload, 'flightNumber' | 'arrivalDate' | 'arrivalTime'> | null;
 }
 

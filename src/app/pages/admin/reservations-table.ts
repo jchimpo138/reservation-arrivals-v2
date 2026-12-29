@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, input, model } from '@angular/core';
+import { Component, input, model, output } from '@angular/core';
 import type { Reservation } from '../../../../shared/flight-info.schema';
 import { LocalTimePipe } from '../../core/local-time-pipe';
 import { STATUS_LABELS, type ReservationSort, type SortColumn } from './reservation-list';
@@ -15,6 +15,7 @@ export class ReservationsTable {
   /** Already filtered and sorted. */
   readonly reservations = input.required<readonly Reservation[]>();
   readonly sort = model.required<ReservationSort>();
+  readonly linkRequested = output<Reservation>();
 
   protected readonly statusLabels = STATUS_LABELS;
   protected readonly columns: ReadonlyArray<{ readonly id: SortColumn; readonly label: string }> = [

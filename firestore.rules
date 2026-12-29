@@ -60,7 +60,7 @@ rules_version = '2';
 //   - uid: string (required, immutable) - target Firebase Auth UID
 //   - legID: string (required, immutable) - target trip leg identifier
 //   - createdAt: timestamp (required, immutable) - creation timestamp
-// A link can be opened again until 3 days after its trip's arrivalDate
+// A link can be opened again through its trip's departureDate
 //
 // Collection: reviewerClaims (server-only)
 // Document ID: {emailHash} (64-char hex SHA-256 hash of normalized reviewer email)

@@ -4,6 +4,7 @@ import type { User } from 'firebase/auth';
 import type { Reservation } from '../../../../shared/flight-info.schema';
 import { RESORTS } from '../../../../shared/resorts';
 import { AuthService } from '../../core/auth-service';
+import { MagicLinkService } from '../../core/magic-link-service';
 import { ReservationsService, type ReservationsResult } from '../../core/reservations-service';
 import { AdminPage } from './admin-page';
 
@@ -19,6 +20,7 @@ describe('AdminPage', () => {
     numOfGuests: 2,
     status: 'needs-info',
     hasUnconfirmedDetails: false,
+    canCreateMagicLink: true,
     flight: null,
   };
   const reservations: Reservation[] = [
@@ -30,13 +32,14 @@ describe('AdminPage', () => {
       resortName: RESORTS[1].name,
       status: 'confirmed',
       hasUnconfirmedDetails: true,
+      canCreateMagicLink: false,
       flight: {
         flightNumber: 'TA204',
         arrivalDate: '2027-01-10',
         arrivalTime: '15:20',
       },
     },
-    { ...base, name: 'Cai Test', legID: '905104', status: 'no-pickup' },
+    { ...base, name: 'Cai Test', legID: '905104', status: 'no-pickup', canCreateMagicLink: false },
   ];
   const ready: ReservationsResult = { kind: 'ready', reservations };
 
@@ -46,8 +49,10 @@ describe('AdminPage', () => {
     for (const result of results) {
       load.mockReturnValueOnce(Promise.resolve(result));
     }
+    const createMagicLink = vi.fn<MagicLinkService['createMagicLink']>();
     TestBed.configureTestingModule({
       providers: [
+        { provide: MagicLinkService, useValue: { createMagicLink } },
         { provide: ReservationsService, useValue: { load } },
         { provide: AuthService, useValue: { user } },
       ],
@@ -69,7 +74,7 @@ describe('AdminPage', () => {
       field.dispatchEvent(new Event('input'));
       await fixture.whenStable();
     };
-    return { fixture, el, user, load, text, names, button, click, choose };
+    return { fixture, el, user, load, createMagicLink, text, names, button, click, choose };
   }
 
   it('lists what matters about each trip', async () => {
@@ -148,6 +153,75 @@ describe('AdminPage', () => {
     expect(load).toHaveBeenCalledTimes(3);
     expect(names()).toEqual(['Dee Test', 'Ana Test']);
     expect(text()).not.toContain("Couldn't refresh the list");
+  });
+
+  describe('magic links', () => {
+    const url = 'https://site.example/magic-link?code=abc';
+    const writeText = vi.fn<(text: string) => Promise<void>>();
+
+    beforeEach(() => {
+      // Neither exists in the test browser
+      HTMLDialogElement.prototype.showModal = function () {
+        this.open = true;
+      };
+      HTMLDialogElement.prototype.close = function () {
+        this.open = false;
+        this.dispatchEvent(new Event('close'));
+      };
+      vi.stubGlobal('navigator', { clipboard: { writeText: writeText.mockReset() } });
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('offers one only where the server says so, and says why another tester has none', async () => {
+      const past: Reservation = { ...base, name: 'Dee Test', legID: '905200', status: 'past' };
+      const { el } = await setup({
+        kind: 'ready',
+        reservations: [...reservations, { ...past, canCreateMagicLink: false }],
+      });
+      const cells = [...el.querySelectorAll('tbody tr td:last-child')].map((cell) =>
+        cell.textContent!.replace(/\s+/g, ' ').trim(),
+      );
+      expect(cells).toEqual([
+        'Create Link for Ana Test, leg 904218',
+        'Another tester',
+        'Another tester',
+        '',
+      ]);
+    });
+
+    it('shows the link to copy, and says that nothing is emailed', async () => {
+      const { el, createMagicLink, click, text } = await setup(ready);
+      createMagicLink.mockResolvedValue({ code: 'abc', url });
+      expect(el.querySelector('dialog')).toBeNull();
+
+      await click('Create Link');
+      expect(createMagicLink).toHaveBeenCalledExactlyOnceWith('904218');
+      expect(el.querySelector('dialog')!.open).toBe(true);
+      expect(text()).toContain('Magic Link for Ana Test');
+      expect(text()).toContain("This demo doesn't send emails");
+      expect(el.querySelector<HTMLInputElement>('#magic-link-url')!.value).toBe(url);
+
+      writeText.mockRejectedValueOnce(new Error('Blocked'));
+      await click('Copy Link');
+      expect(text()).toContain('Your browser blocked copying');
+      await click('Copy Link');
+      expect(writeText).toHaveBeenLastCalledWith(url);
+      expect(text()).toContain('Link copied.');
+
+      await click('Close');
+      expect(el.querySelector('dialog')).toBeNull();
+    });
+
+    it('offers another try when the link could not be created', async () => {
+      const { el, createMagicLink, click, text } = await setup(ready);
+      createMagicLink.mockRejectedValueOnce(new Error('Offline'));
+      createMagicLink.mockResolvedValueOnce({ code: 'abc', url });
+      await click('Create Link');
+      expect(text()).toContain("Couldn't create the link");
+      await click('Try Again');
+      expect(text()).not.toContain("Couldn't create the link");
+      expect(el.querySelector<HTMLInputElement>('#magic-link-url')!.value).toBe(url);
+    });
   });
 
   it('offers another try after a failed first load', async () => {

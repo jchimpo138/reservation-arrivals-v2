@@ -21,6 +21,7 @@ describe('reservation list', () => {
       numOfGuests: 2,
       status: 'needs-info',
       hasUnconfirmedDetails: false,
+      canCreateMagicLink: false,
       flight: null,
       ...overrides,
     };

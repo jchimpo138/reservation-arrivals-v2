@@ -3,6 +3,7 @@ import type { Reservation } from '../../../../shared/flight-info.schema';
 import { AuthService } from '../../core/auth-service';
 import { LocalTimePipe } from '../../core/local-time-pipe';
 import { ReservationsService } from '../../core/reservations-service';
+import { MagicLinkDialog } from './magic-link-dialog';
 import { ReservationFilterBar } from './reservation-filter-bar';
 import {
   DEFAULT_SORT,
@@ -27,7 +28,7 @@ type Reply = LoadedList | { readonly kind: 'denied' | 'error' };
 /** Every reservation at every resort, to search, filter and sort. */
 @Component({
   selector: 'app-admin-page',
-  imports: [LocalTimePipe, ReservationFilterBar, ReservationsTable],
+  imports: [LocalTimePipe, MagicLinkDialog, ReservationFilterBar, ReservationsTable],
   templateUrl: './admin-page.html',
   styleUrl: './admin-page.css',
 })
@@ -61,6 +62,9 @@ export class AdminPage {
       this.sort(),
     ),
   );
+
+  /** Whose magic link is being shown. */
+  protected readonly linkFor = signal<Reservation | null>(null);
 
   protected refresh(): void {
     this.reply.reload();

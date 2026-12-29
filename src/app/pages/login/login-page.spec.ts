@@ -91,7 +91,7 @@ describe('LoginPage', () => {
     await fixture.whenStable();
     const note = (fixture.nativeElement as HTMLElement).querySelector('.auth-footnote');
     const text = note?.textContent?.replace(/\s+/g, ' ');
-    expect(text).toContain('until 3 days after check-in');
+    expect(text).toContain('through your check-out day');
     expect(text).not.toContain('anytime');
   });
 

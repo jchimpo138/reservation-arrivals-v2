@@ -1,4 +1,6 @@
+/* Positioned, so that the text for screen readers scrolls along and never widens the page */
 .scroller {
+  position: relative;
   overflow-x: auto;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
@@ -15,7 +17,7 @@ table {
 
 th,
 td {
-  padding: 0.7rem 0.75rem;
+  padding: 0.7rem 0.5rem;
   text-align: left;
   vertical-align: top;
 }
@@ -37,7 +39,7 @@ thead th {
 
 thead button {
   width: 100%;
-  padding: 0.75rem;
+  padding: 0.75rem 0.5rem;
   border: 0;
   background: none;
   color: var(--ink-strong);
@@ -54,6 +56,11 @@ thead button:focus-visible {
   outline-offset: -3px;
 }
 
+thead .plain {
+  padding: 0.75rem 0.5rem;
+  color: var(--ink-strong);
+}
+
 .arrow {
   color: var(--ink-muted);
   font-size: 0.75rem;
@@ -64,7 +71,7 @@ thead button:focus-visible {
 }
 
 .resort {
-  min-width: 9rem;
+  min-width: 8.5rem;
 }
 
 .date {
@@ -81,6 +88,13 @@ thead button:focus-visible {
   display: block;
   margin-top: 0.2rem;
   white-space: normal;
+}
+
+.create-link {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
 }
 
 .badge {

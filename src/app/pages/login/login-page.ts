@@ -2,7 +2,6 @@ import { Component, inject, signal } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { filter, firstValueFrom } from 'rxjs';
-import { MAGIC_LINK_DAYS_AFTER_CHECK_IN } from '../../../../shared/flight-info.schema';
 import { AuthService } from '../../core/auth-service';
 import { TripsService } from '../../core/trips-service';
 
@@ -20,7 +19,6 @@ export class LoginPage {
 
   private readonly queryParams = inject(ActivatedRoute).snapshot.queryParamMap;
   protected readonly forResort = this.queryParams.get('for') === 'resort';
-  protected readonly linkDaysAfterCheckIn = MAGIC_LINK_DAYS_AFTER_CHECK_IN;
   protected readonly signingIn = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 

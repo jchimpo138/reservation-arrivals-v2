@@ -3,13 +3,11 @@ import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { onCall } from 'firebase-functions/v2/https';
 import {
-  addDaysToIsoDate,
-  getUtcMinus12hToday,
   isValidMagicLinkCode,
-  MAGIC_LINK_DAYS_AFTER_CHECK_IN,
   type InternationalTripDoc,
   type RedeemMagicLinkResponse,
 } from '../../shared/flight-info.schema';
+import { isStayOver } from './activeTrip';
 
 interface MagicLinkDoc {
   uid: string;
@@ -38,13 +36,9 @@ export const redeemMagicLink = onCall(
     }
     const { uid, legID } = linkSnap.data() as MagicLinkDoc;
 
-    // Uses the trip's current check-in date, so the link still fits if the stay is moved
+    // Uses the trip's current check-out date, so the link still fits if the stay is moved
     const tripSnap = await db.collection('users').doc(uid).collection('trips').doc(legID).get();
-    if (!tripSnap.exists) {
-      return { status: 'invalid_or_expired' };
-    }
-    const { arrivalDate } = tripSnap.data() as InternationalTripDoc;
-    if (getUtcMinus12hToday() > addDaysToIsoDate(arrivalDate, MAGIC_LINK_DAYS_AFTER_CHECK_IN)) {
+    if (!tripSnap.exists || isStayOver(tripSnap.data() as InternationalTripDoc)) {
       return { status: 'invalid_or_expired' };
     }
 

@@ -12,11 +12,9 @@
   <div class="output banner banner-info" role="status">
     <p class="message">
       @if (link.copied) {
-        Customer magic link copied to clipboard (works until {{ daysAfterCheckIn }} days after
-        check-in):
+        Customer magic link copied to clipboard (works through check-out day):
       } @else {
-        Customer magic link generated (works until {{ daysAfterCheckIn }} days after check-in —
-        copy below):
+        Customer magic link generated (works through check-out day — copy below):
       }
     </p>
     <label class="sr-only" [for]="'ml-url-' + legID()">Customer magic link URL</label>

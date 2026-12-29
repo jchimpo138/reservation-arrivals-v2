@@ -26,6 +26,7 @@
             </button>
           </th>
         }
+        <th scope="col" class="plain">Magic Link</th>
       </tr>
     </thead>
     <tbody>
@@ -61,6 +62,20 @@
               </span>
             } @else {
               <span class="sub">None</span>
+            }
+          </td>
+          <td>
+            @if (reservation.canCreateMagicLink) {
+              <button
+                type="button"
+                class="btn btn-secondary create-link"
+                (click)="linkRequested.emit(reservation)"
+              >
+                Create Link
+                <span class="sr-only">for {{ reservation.name }}, leg {{ reservation.legID }}</span>
+              </button>
+            } @else if (reservation.status !== 'past') {
+              <span class="sub">Another tester</span>
             }
           </td>
         </tr>

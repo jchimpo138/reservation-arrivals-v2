@@ -62,7 +62,7 @@ import {
   type SubmitFlightInfoResponse,
 } from '../shared/flight-info.schema';
 import { moveDemoGuests } from '../functions/src/refreshDemoGuests';
-import { buildDemoGuestTrips } from '../shared/demo-guests';
+import { buildDemoGuestTrips, DEMO_GUEST_TRIP_PATHS } from '../shared/demo-guests';
 import { RESORTS } from '../shared/resorts';
 import { buildSeedTrips } from '../shared/trip-fixtures';
 
@@ -138,6 +138,14 @@ async function getResortArrivals(client: TestClient, resortId?: string): Promise
     'getResortArrivals'
   );
   return (await callable({ resortId })).data;
+}
+
+async function createMagicLink(client: TestClient, legID: string): Promise<string> {
+  const callable = httpsCallable<CreateMagicLinkRequest, CreateMagicLinkResponse>(
+    client.functions,
+    'createMagicLink'
+  );
+  return (await callable({ legID })).data.code;
 }
 
 async function getReservations(client: TestClient): Promise<GetReservationsResponse> {
@@ -907,7 +915,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
   });
 
   describe('3. createMagicLink & redeemMagicLink expiry, switch-guard & token-mint flow', () => {
-    it('stores only a hash, asks before switching accounts, opens again, and stops working 3 days after check-in', async () => {
+    it('stores only a hash, asks before switching accounts, opens again, and stops working after check-out day', async () => {
       const createUnauth = httpsCallable<CreateMagicLinkRequest, CreateMagicLinkResponse>(
         unauthClient.functions,
         'createMagicLink'
@@ -976,22 +984,23 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         assert.equal(cred.user.uid, TRAVELER_UID);
       }
 
-      // The same link opens again until 3 days after check-in, and follows a stay that is moved
+      // The same link opens again through check-out day, and follows a stay that is moved
       const tripRef = adminDb.doc(`users/${TRAVELER_UID}/trips/904218`);
-      const { arrivalDate } = (await tripRef.get()).data() as InternationalTripDoc;
-      const statusWithCheckIn = async (daysFromToday: number) => {
+      const { departureDate } = (await tripRef.get()).data() as InternationalTripDoc;
+      const statusWithCheckOut = async (daysFromToday: number) => {
         await tripRef.update({
-          arrivalDate: addDaysToIsoDate(getUtcMinus12hToday(), daysFromToday),
+          departureDate: addDaysToIsoDate(getUtcMinus12hToday(), daysFromToday),
         });
         return (await redeemUnauth({ code: created.data.code })).data.status;
       };
       try {
-        assert.equal(await statusWithCheckIn(7), 'redeemed');
-        assert.equal(await statusWithCheckIn(-3), 'redeemed');
-        assert.equal(await statusWithCheckIn(-4), 'invalid_or_expired');
-        assert.equal(await statusWithCheckIn(1), 'redeemed');
+        assert.equal(await statusWithCheckOut(7), 'redeemed');
+        assert.equal(await statusWithCheckOut(0), 'redeemed');
+        assert.equal(await statusWithCheckOut(-1), 'invalid_or_expired');
+        await expectPermissionDenied(() => createMagicLink(travelerClient, '904218'));
+        assert.equal(await statusWithCheckOut(1), 'redeemed');
       } finally {
-        await tripRef.update({ arrivalDate });
+        await tripRef.update({ departureDate });
       }
     });
   });
@@ -1539,6 +1548,61 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         await signInWithGoogle(client, email);
         await expectPermissionDenied(() => getReservations(client));
       }
+    });
+
+    it("lets testers make links for made-up guests and themselves, never for each other", async () => {
+      const guestTrips = buildDemoGuestTrips(new Date());
+      await Promise.all(
+        guestTrips.map((trip, index) => adminDb.doc(DEMO_GUEST_TRIP_PATHS[index]).set(trip))
+      );
+      const tester = createTestClient('link-tester-client');
+      const uid = await signInWithGoogle(tester, TESTER_EMAIL);
+      const [ownTrip, ownPastTrip] = buildSeedTrips(todayIso, undefined, 90);
+      await adminDb.doc(`users/${uid}/trips/${ownTrip.legID}`).set(ownTrip);
+      await adminDb.doc(`users/${uid}/trips/${ownPastTrip.legID}`).set({
+        ...ownPastTrip,
+        arrivalDate: addDaysToIsoDate(todayIso, -10),
+        departureDate: addDaysToIsoDate(todayIso, -5),
+      });
+
+      // Every trip on the Admin page: the link works where the button shows, and only there
+      const { reservations } = await getReservations(tester);
+      const offered = reservations.filter(({ canCreateMagicLink }) => canCreateMagicLink);
+      assert.deepEqual(
+        offered.map(({ legID }) => legID).sort(),
+        [ownTrip, ...guestTrips].map(({ legID }) => legID).sort()
+      );
+      for (const { legID, canCreateMagicLink } of reservations) {
+        if (canCreateMagicLink) {
+          await createMagicLink(tester, legID);
+        } else {
+          await expectPermissionDenied(() => createMagicLink(tester, legID));
+        }
+      }
+      assert.ok(reservations.some((r) => !r.canCreateMagicLink && r.status !== 'past'));
+
+      // The link opens the made-up guest's trip, with none of the tester's access
+      const [guestTrip] = guestTrips;
+      const code = await createMagicLink(tester, guestTrip.legID);
+      const opened = createTestClient('admin-link-opened');
+      const redeem = httpsCallable<RedeemMagicLinkRequest, RedeemMagicLinkResponse>(
+        opened.functions,
+        'redeemMagicLink'
+      );
+      const reply = (await redeem({ code })).data;
+      assert.ok(reply.status === 'redeemed');
+      assert.equal(reply.legID, guestTrip.legID);
+      const { user } = await signInWithCustomToken(opened.auth, reply.customToken);
+      assert.equal(`users/${user.uid}/trips/${guestTrip.legID}`, DEMO_GUEST_TRIP_PATHS[0]);
+      await expectPermissionDenied(() => getReservations(opened));
+
+      // Nobody else can use it to get into a made-up guest's account
+      for (const client of [travelerClient, opened]) {
+        await expectPermissionDenied(() => createMagicLink(client, guestTrips[1].legID));
+      }
+      const staff = createTestClient('link-staff-client');
+      await signInWithGoogle(staff, STAFF_EMAIL);
+      await expectPermissionDenied(() => createMagicLink(staff, guestTrip.legID));
     });
 
     it('refuses visitors, guests, and staff who came in through a magic link', async () => {

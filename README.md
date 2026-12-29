@@ -82,7 +82,7 @@ flowchart LR
 | --- | --- |
 | `submitFlightInfo` | Checks ownership and input, locks the trip, sends the details and records the result |
 | `setPickupDeclined` | Records that a guest doesn't need a pickup, or changed their mind |
-| `createMagicLink`, `redeemMagicLink` | Create and open sign-in links that work until 3 days after check-in |
+| `createMagicLink`, `redeemMagicLink` | Create and open sign-in links that work through check-out day |
 | `ensureReviewerTrips` | Creates demo trips the first time an authorized reviewer signs in |
 | `getResorts` | Lists the resorts whose arrivals the signed-in account may open |
 | `getResortArrivals` | Returns one of those resorts' upcoming pickups, the guests still missing flight details and those who need no pickup |
@@ -115,13 +115,16 @@ flowchart LR
   access. Staff need Google sign-in for it, so a guest's magic link can't open it.
 - **Reviewers can open every resort's page and Admin,** because this is a demo. They keep that menu when
   they open one of their own magic links, where a real guest would only see their trips.
-- **Admin is read only.** It lists every trip at every resort, to search by name or number, filter by
-  resort and status, and sort by any column. The browser does that itself, so it responds at once.
+- **Admin lists every trip at every resort,** to search by name or number, filter by resort and status,
+  and sort by any column. The browser does that itself, so it responds at once.
+- **Admin can create the magic link that a guest would be sent,** through check-out day. Nothing is
+  emailed. As the link opens the guest's whole account, reviewers only get it for the made-up guests and
+  their own trips, never for another reviewer, whose real name and email it would show.
 - **Links and the emails of reviewers and staff are stored only as SHA-256 hashes.**
 - **A magic link goes straight to its trip,** and only asks first if another account is signed in.
-- **It can be opened again until 3 days after check-in,** so a guest who closes the page or has a delayed
-  flight can get back in. It signs them in to their whole account, just like Google
-  sign-in, so anyone they share it with gets the same access.
+- **It can be opened again through check-out day,** so a guest who closes the page or has a delayed flight
+  can get back in for as long as the trip is listed. It signs them in to their whole account, just like
+  Google sign-in, so anyone they share it with gets the same access.
 
 ### Validation rules
 
