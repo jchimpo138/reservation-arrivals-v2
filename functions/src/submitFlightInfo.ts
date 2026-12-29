@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { getFirestore } from 'firebase-admin/firestore';
 import { defineSecret, defineString } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { createFlightConfirmationNumber } from '../../shared/flight-confirmation-number';
 import {
   formatDisplayDate,
   formatRoomCapacityError,
@@ -137,11 +138,12 @@ export const submitFlightInfo = onCall(
         return { outcome: 'superseded', mode };
       }
 
-      const finalNowIso = new Date().toISOString();
       const wasConfirmed = current.arrivalConfirmed === true;
 
       switch (upstreamResult.outcome) {
-        case 'submitted':
+        case 'submitted': {
+          const flightConfirmationNumber = createFlightConfirmationNumber();
+          const confirmedAtMs = Date.now();
           tx.update(tripRef, {
             flightDetails: cleanPayload,
             lastAttemptedFlightDetails: null,
@@ -149,13 +151,15 @@ export const submitFlightInfo = onCall(
             arrivalConfirmed: true,
             submissionStatus: 'submitted',
             hasUncertainPriorAttempt: false,
-            submittedAt: current.submittedAt ?? finalNowIso,
-            updatedAt: finalNowIso,
+            flightConfirmationNumber,
+            flightFirstConfirmedAtMs: current.flightFirstConfirmedAtMs ?? confirmedAtMs,
+            flightLastUpdatedAtMs: confirmedAtMs,
             editCount: wasConfirmed ? (current.editCount ?? 0) + 1 : 0,
             lastError: null,
             lastMode: mode,
           });
-          return { outcome: 'submitted', mode };
+          return { outcome: 'submitted', mode, flightConfirmationNumber };
+        }
 
         case 'upstream_auth_error':
           tx.update(tripRef, {

@@ -49,8 +49,10 @@ rules_version = '2';
 //   - pendingStartedAt: string | null (required) - ISO-8601 lock start timestamp
 //   - lastSubmissionId: string | null (required) - UUID write-fencing token
 //   - hasUncertainPriorAttempt: bool (required) - sticky uncertain-delivery indicator
-//   - submittedAt: string | null (required) - ISO-8601 initial confirmation timestamp
-//   - updatedAt: string | null (required) - ISO-8601 latest confirmation timestamp
+//   - flightConfirmationNumber: string | null (required) - such as FLT-7K3M-9QXC, new each time
+//       flight details are confirmed or changed (confirmationNumber is the reservation's own)
+//   - flightFirstConfirmedAtMs: int | null (required) - first confirmation, in epoch milliseconds
+//   - flightLastUpdatedAtMs: int | null (required) - latest confirmation, in epoch milliseconds
 //   - editCount: int (required, >= 0) - number of post-confirmation edits
 //   - lastError: string | null (required) - latest upstream error summary
 //   - lastMode: string | null (required, enum: ['live', 'dry_run', null])
@@ -60,12 +62,14 @@ rules_version = '2';
 // Fields:
 //   - uid: string (required, immutable) - target Firebase Auth UID
 //   - legID: string (required, immutable) - target trip leg identifier
+//   - createdBy: string (required, immutable) - UID of the admin or staff member who made it. Only
+//       a link that someone made for their own trip opens more than the guest pages
 //   - createdAt: timestamp (required, immutable) - creation timestamp
 // A link can be opened again through its trip's departureDate
 //
 // Collection: reviewerClaims (server-only)
 // Document ID: {emailHash} (64-char hex SHA-256 hash of normalized reviewer email)
-// A reviewer may also see every resort's arrivals, through the getResortArrivals function
+// A reviewer is an admin: the functions also give them every resort's arrivals and reservations
 // Fields:
 //   - claimedUid: string | null (required) - UID that claimed reviewer seed trips
 //   - claimedAt: timestamp | null (required) - first claim timestamp

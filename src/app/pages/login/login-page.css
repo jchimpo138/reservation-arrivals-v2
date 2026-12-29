@@ -69,13 +69,36 @@
   color: rgb(255 255 255 / 82%);
 }
 
-.auth-card {
-  width: 100%;
+.login-cards {
+  display: grid;
+  gap: 1rem;
+}
+
+.auth-card,
+.dev-card {
+  margin: 0;
   padding: 2rem;
   border: 0;
   border-radius: var(--radius-lg);
   box-shadow: 0 24px 60px rgb(8 18 11 / 38%);
   animation: motion-card-in var(--dur-slow) var(--ease-out) 70ms both;
+}
+
+.dev-card {
+  padding-block: 1.25rem;
+  animation-delay: 140ms;
+}
+
+.dev-card h2 {
+  margin: 0 0 0.3rem;
+  font-size: 1.3rem;
+  color: var(--brand-dark);
+}
+
+.dev-card p {
+  margin: 0;
+  font-size: 0.9375rem;
+  text-wrap: balance;
 }
 
 .auth-card h2 {
@@ -117,6 +140,13 @@
   color: var(--ink-muted);
 }
 
+.demo-note {
+  margin: 1.15rem 0 0;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
 @media (max-width: 56rem) {
   .login-hero {
     align-items: flex-start;
@@ -133,7 +163,12 @@
     display: none;
   }
 
+  .auth-card,
+  .dev-card {
+    padding-inline: 1.6rem;
+  }
+
   .auth-card {
-    padding: 1.6rem;
+    padding-block: 1.6rem;
   }
 }

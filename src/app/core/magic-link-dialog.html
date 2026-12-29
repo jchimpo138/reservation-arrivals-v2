@@ -1,4 +1,4 @@
-@let guest = reservation();
+@let guest = trip();
 <dialog #dialog aria-labelledby="magic-link-heading" (close)="closed.emit()">
   <h2 id="magic-link-heading">Magic Link for {{ guest.name }}</h2>
   <p class="sub">
@@ -9,7 +9,7 @@
   @if (link.hasValue()) {
     @let url = link.value().url;
     <p class="banner banner-info">
-      This demo doesn't send emails. This is the link that the guest would get.
+      This demo doesn't send emails. In production, only the guest would get this link, by email.
     </p>
     <div class="form-field">
       <label for="magic-link-url">Magic link</label>

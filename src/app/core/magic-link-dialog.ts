@@ -10,9 +10,14 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import type { Reservation } from '../../../../shared/flight-info.schema';
-import { copyToClipboard } from '../../core/clipboard';
-import { MagicLinkService } from '../../core/magic-link-service';
+import type { Reservation } from '../../../shared/flight-info.schema';
+import { copyToClipboard } from './clipboard';
+import { MagicLinkService } from './magic-link-service';
+
+export type LinkedTrip = Pick<
+  Reservation,
+  'name' | 'legID' | 'resortName' | 'checkInDate' | 'checkOutDate'
+>;
 
 /** Creates the magic link that a guest would be sent, and shows it to copy. Sends nothing. */
 @Component({
@@ -25,11 +30,11 @@ export class MagicLinkDialog {
   private readonly magicLinkService = inject(MagicLinkService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
-  readonly reservation = input.required<Reservation>();
+  readonly trip = input.required<LinkedTrip>();
   readonly closed = output();
 
   protected readonly link = resource({
-    params: () => this.reservation().legID,
+    params: () => this.trip().legID,
     loader: ({ params: legID }) => this.magicLinkService.createMagicLink(legID),
   });
   protected readonly copyResult = signal<'copied' | 'blocked' | null>(null);

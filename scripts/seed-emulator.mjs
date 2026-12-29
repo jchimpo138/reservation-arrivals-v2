@@ -34,7 +34,7 @@ process.env.GCLOUD_PROJECT = PROJECT_ID;
 
 export const SEEDED_TRAVELER_UID = 'demo-traveler-uid';
 export const SEEDED_NO_TRIPS_UID = 'demo-notrips-uid';
-export const SEEDED_REVIEWER_UID = 'demo-reviewer-uid';
+export const SEEDED_ADMIN_UID = 'demo-admin-uid';
 export const SEEDED_STAFF_UID = 'demo-resort-uid';
 
 function probePort(host, port, timeoutMs = 1500) {
@@ -119,15 +119,15 @@ async function main() {
       ],
     },
     {
-      uid: SEEDED_REVIEWER_UID,
-      email: 'reviewer@example.com',
+      uid: SEEDED_ADMIN_UID,
+      email: 'admin@example.com',
       emailVerified: true,
-      displayName: 'Demo Reviewer (First-Login Claim)',
+      displayName: 'Demo Admin',
       providerData: [
         {
-          uid: 'google-demo-reviewer',
-          email: 'reviewer@example.com',
-          displayName: 'Demo Reviewer (First-Login Claim)',
+          uid: 'google-demo-admin',
+          email: 'admin@example.com',
+          displayName: 'Demo Admin',
           providerId: 'google.com',
         },
       ],
@@ -158,33 +158,25 @@ async function main() {
 
   const now = new Date();
   const localToday = formatLocalIsoDate(now);
-  const nowIso = now.toISOString();
-  const trips = buildSeedTrips(localToday, nowIso);
+  const trips = buildSeedTrips(localToday, now.getTime());
 
   const batch = db.batch();
 
-  // 1. traveler@example.com -> reviewer with 6 relative-dated international trips already in place
+  // 1. traveler@example.com -> a guest with 6 relative-dated international trips, and nothing else.
+  // Never add this account to reviewerClaims: that would open every resort's page and Admin to it
   const travelerRef = db.collection('users').doc(SEEDED_TRAVELER_UID);
   batch.set(travelerRef, { seededAt: adminFirestoreModule.FieldValue.serverTimestamp() });
   for (const trip of trips) {
     batch.set(travelerRef.collection('trips').doc(trip.legID), trip);
   }
-  batch.set(db.collection('reviewerClaims').doc(sha256Hex('traveler@example.com')), {
-    claimedUid: SEEDED_TRAVELER_UID,
-    claimedAt: adminFirestoreModule.FieldValue.serverTimestamp(),
-    guestNumber: 0,
-    seededAt: adminFirestoreModule.FieldValue.serverTimestamp(),
-  });
 
   // 2. notrips@example.com -> parent user doc + 0 trips (exercises /no-trips gate)
   const noTripsRef = db.collection('users').doc(SEEDED_NO_TRIPS_UID);
   batch.set(noTripsRef, { seededAt: adminFirestoreModule.FieldValue.serverTimestamp() });
 
-  // 3. reviewer@example.com -> unclaimed SHA-256 reviewerClaims record (exercises JIT ensureReviewerTrips)
-  const reviewerClaimRef = db
-    .collection('reviewerClaims')
-    .doc(sha256Hex('reviewer@example.com'));
-  batch.set(reviewerClaimRef, {
+  // 3. admin@example.com -> every page. An unclaimed SHA-256 reviewerClaims record, so the first
+  // sign-in creates its 6 trips (exercises JIT ensureReviewerTrips)
+  batch.set(db.collection('reviewerClaims').doc(sha256Hex('admin@example.com')), {
     claimedUid: null,
     claimedAt: null,
     guestNumber: 1,
@@ -213,7 +205,7 @@ async function main() {
       'Emulator seed complete:',
       `  - traveler@example.com (${trips.length} trips checking in 7 to 77 days after ${localToday}, Cancun already confirmed)`,
       '  - notrips@example.com  (0 trips -> /no-trips gate)',
-      '  - reviewer@example.com (SHA-256 reviewerClaims entry -> first-sign-in JIT provisioning)',
+      '  - admin@example.com    (every page; the first sign-in creates 6 trips)',
       `  - resort@example.com   (staff of ${STAFF_RESORT} -> its arrivals page)`,
     ].join('\n')
   );

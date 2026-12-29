@@ -26,15 +26,15 @@ Choose **Sign in with Google** and pick a demo account from the emulator's list:
 
 | Account | What it shows |
 | --- | --- |
-| `traveler@example.com` | Six trips: five that need flight details and one already confirmed. The **Resort Arrivals** menu opens every resort's page, and **Admin** lists all reservations |
-| `reviewer@example.com` | A first sign-in, which creates the same six trips under another name. Has the menu too |
-| `notrips@example.com` | The "no upcoming trips" page |
-| `resort@example.com` | Staff of Villa Del Palmar Cabo. Signing in opens its arrivals, and no other resort's |
-| **Add new account** | A visitor who is on no list. Gets one trip in the name you enter, a week before check-in and without flight details, and no tester pages |
+| `traveler@example.com` | A guest with six trips: five that need flight details and one already confirmed. Has **My Flights** and nothing else |
+| `resort@example.com` | Staff of Villa Del Palmar Cabo. Signing in opens its **Resort Arrivals**, the only page they have |
+| `admin@example.com` | A tester, who can open everything: **My Flights**, every resort's page under **Resort Arrivals**, and all reservations under **Admin**. The first sign-in creates six trips |
+| `notrips@example.com` | A guest with no upcoming trips |
+| **Add new account** | A guest who is new here. Gets one trip in the name you enter, a week before check-in and without flight details |
 
-To follow one booking through, submit the traveler's Villa Del Palmar Cabo flight, then choose that
-resort from the menu: the booking has moved from "Waiting for Flight Details" to "Upcoming Pickups".
-Under **Admin**, its status has changed from "Needs Info" to "Flight Confirmed".
+To follow one booking through, submit the traveler's Villa Del Palmar Cabo flight, then sign in as
+`resort@example.com`: the booking has moved from "Waiting for Flight Details" to "Upcoming Pickups". For
+`admin@example.com`, its status under **Admin** has changed from "Needs Info" to "Flight Confirmed".
 Every resort also has made-up guests.
 
 Demo data is created fresh on every start, with dates relative to today.
@@ -85,7 +85,7 @@ flowchart LR
 | `setPickupDeclined` | Records that a guest doesn't need a pickup, or changed their mind |
 | `createMagicLink`, `redeemMagicLink` | Create and open sign-in links that work through check-out day |
 | `ensureReviewerTrips` | Creates demo trips at sign-in: six for an authorized reviewer, one for any other visitor |
-| `getResorts` | Lists the resorts whose arrivals the signed-in account may open |
+| `getResorts` | Says whether the signed-in account is a guest, resort staff or an admin, and which resorts it may open |
 | `getResortArrivals` | Returns one of those resorts' upcoming pickups, the guests still missing flight details and those who need no pickup |
 | `getReservations` | Returns every reservation at every resort for the Admin page, to reviewers only |
 | `refreshDemoGuests` | Runs every hour on the deployed site. Gives made-up guests a new stay once they have arrived |
@@ -104,6 +104,9 @@ flowchart LR
   an ID, so a late reply can't overwrite a newer attempt.
 - **A confirmed flight is shown once.** The trip page then has the details and an **Edit** button instead of
   the form. The form opens by itself only while there is something to send.
+- **Every confirmed flight has a number,** such as `FLT-7K3M-9QXC`. A confirmed change gets a new one, so a
+  guest can tell that it arrived. The printer icon prints the details without the rest of the page. For
+  debugging, the trip also stores when its flight was first confirmed and last updated, in milliseconds.
 - **A failed edit keeps the confirmed flight.** The form still shows the new values, to send again.
 - **Guests can opt out of the pickup,** for example to rent a car or take a taxi, and change their mind
   later. The trip then needs no flight details, and resort staff see it under "No Pickup Needed". The
@@ -113,19 +116,24 @@ flowchart LR
 - **A resort's page goes by the date at the resort,** not by that of whoever is looking at it. A flight
   stays listed for six hours after landing, also past midnight, and a guest without flight details until
   the day after check-in.
+- **Every account is a guest unless it is on a list.** Guests only have their own trips, resort staff only
+  their resort's arrivals, and admins everything. The menu shows just those pages, but it isn't what
+  protects them: every function looks the account up again before it answers.
 - **Resort staff see only what a pickup needs.** They get the guest's name, flight, guest count, notes,
-  check-in date and confirmation number for their own resort, through a function instead of database
+  stay dates and confirmation number for their own resort, through a function instead of database
   access. Staff need Google sign-in for it, so a guest's magic link can't open it.
-- **Reviewers can open every resort's page and Admin,** because this is a demo. They keep that menu when
-  they open one of their own magic links, where a real guest would only see their trips.
+- **Reviewers are the admins of this demo,** so that they can try everything. They keep that menu when
+  they open a magic link that they made for their own trip. A link that someone else made only opens the
+  guest side, even for an admin's trip, so resort staff can't use one to get into the other pages.
 - **Anyone with a Google account can try the guest side.** Someone who is on no list gets a made-up trip
   under their Google name, a week before check-in, and another one once that stay is over. They can't open
-  any resort's page or Admin. Testers do see their name there, so the sign-in page says so beforehand.
+  any resort's page or Admin. Testers do see their name there.
 - **Admin lists every trip at every resort,** to search by name or number, filter by resort and status,
   and sort by any column. The browser does that itself, so it responds at once.
-- **Admin can create the magic link that a guest would be sent,** through check-out day. Nothing is
-  emailed. As the link opens the guest's whole account, reviewers only get it for the made-up guests and
-  their own trips, never for another person, whose real name and email it would show.
+- **Staff can ask a guest for their flight with a magic link,** as long as none is confirmed: admins for
+  every guest, and resort staff for those their resort is waiting for. The demo shows the link instead of
+  sending it. In production the button would email it to the address on file, and staff would never see
+  it, because it opens the guest's whole account.
 - **Links and the emails of reviewers and staff are stored only as SHA-256 hashes.**
 - **A magic link goes straight to its trip,** and only asks first if another account is signed in.
 - **It can be opened again through check-out day,** so a guest who closes the page or has a delayed flight
@@ -208,6 +216,8 @@ gcloud iam service-accounts add-iam-policy-binding <project-number>-compute@deve
    npx firebase apps:sdkconfig web --project <project-id>
    ```
 
+   To have the sign-in page name the reviewers' email domain, fill in `reviewerDomain` there too.
+
 ### 4. Deploy
 
 ```bash
@@ -239,8 +249,7 @@ Use `null` as the resort to take the access away again.
 { "email": "front.desk@example.com", "resort": "Villa Del Palmar Cabo" }
 ```
 
-Signing in takes staff straight to that page. Staff who also have trips of their own see those first, and
-open `/resorts` themselves.
+Signing in takes staff straight to that page, the only one in their menu.
 
 A resort's page shows every account's bookings there, notes included, so what one reviewer enters is
 visible to the others. The page says so. Every reviewer gets the same six trips, but under a made-up name

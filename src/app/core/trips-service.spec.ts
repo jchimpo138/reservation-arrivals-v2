@@ -13,7 +13,7 @@ import { TRIPS_LOAD_ERROR_MESSAGE, TripsService } from './trips-service';
 
 describe('TripsService (real state machine)', () => {
   const localToday = formatLocalIsoDate();
-  const sampleTrips = buildSeedTrips(localToday, '2026-12-27T12:00:00.000Z');
+  const sampleTrips = buildSeedTrips(localToday);
 
   function setup() {
     const userSignal = signal<User | null>(null);

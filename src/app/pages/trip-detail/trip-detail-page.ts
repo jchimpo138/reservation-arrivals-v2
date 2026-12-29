@@ -96,6 +96,11 @@ export class TripDetailPage {
     // The answer can arrive before the trip itself is updated
     return this.wasJustSent() ? this.formValue() : trip.flightDetails;
   });
+  private readonly storedConfirmationNumber = computed(
+    () => this.trip()?.flightConfirmationNumber ?? null,
+  );
+  /** Also set from the answer, for the same reason. Follows the trip again once that changes. */
+  protected readonly flightConfirmationNumber = linkedSignal(this.storedConfirmationNumber);
   protected readonly canCancel = computed(() => {
     const trip = this.trip();
     return this.mode() === 'edit' || (trip !== undefined && hasSettledFlight(trip));
@@ -144,7 +149,8 @@ export class TripDetailPage {
     this.unsentFlights.keep(this.formKey(), form);
   }
 
-  protected showConfirmation(): void {
+  protected showConfirmation(flightConfirmationNumber: string | null): void {
+    this.flightConfirmationNumber.set(flightConfirmationNumber);
     this.view.update((view) => view && { ...view, mode: 'sent' });
   }
 

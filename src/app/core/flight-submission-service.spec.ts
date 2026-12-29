@@ -47,8 +47,13 @@ describe('FlightSubmissionService', () => {
   const submit = () => service.submitFlightInfo('904218', flightDetails);
 
   it('sends the trip and its flight, and passes on the outcome', async () => {
-    reply(200, { result: { outcome: 'submitted', mode: 'dry_run' } });
-    expect(await submit()).toEqual({ kind: 'outcome', outcome: 'submitted', mode: 'dry_run' });
+    const result = {
+      outcome: 'submitted',
+      mode: 'dry_run',
+      flightConfirmationNumber: 'FLT-7K3M-9QXC',
+    };
+    reply(200, { result });
+    expect(await submit()).toEqual({ kind: 'outcome', ...result });
 
     const [url, request] = fetchMock.mock.calls[0];
     expect(String(url)).toMatch(/\/submitFlightInfo$/);

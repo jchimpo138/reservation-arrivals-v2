@@ -410,7 +410,7 @@ describe('shared/flight-info.schema', () => {
     });
 
     it('builds the exact 6 relative-dated seed trips and sorts unconfirmed trips above confirmed trips', () => {
-      const trips = buildSeedTrips('2026-12-27', '2026-12-27T12:00:00.000Z');
+      const trips = buildSeedTrips('2026-12-27');
       assert.equal(trips.length, 6);
       assert.deepEqual(
         trips.map((t) => ({

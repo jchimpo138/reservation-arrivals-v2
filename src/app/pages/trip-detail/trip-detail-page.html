@@ -24,6 +24,7 @@
         <app-trip-summary
           [trip]="currentTrip"
           [flight]="confirmedFlight()"
+          [flightConfirmationNumber]="flightConfirmationNumber()"
           [isFormOpen]="isFormOpen()"
           [wasJustSent]="wasJustSent()"
         >
@@ -44,7 +45,7 @@
               [canCancel]="canCancel()"
               [value]="formValue()"
               (valueChange)="changeForm($event)"
-              (confirmed)="showConfirmation()"
+              (confirmed)="showConfirmation($event)"
               (cancelled)="cancelEdit(currentTrip)"
             >
               <app-pickup-choice [trip]="currentTrip" (chosen)="rememberPickupChoice()" />

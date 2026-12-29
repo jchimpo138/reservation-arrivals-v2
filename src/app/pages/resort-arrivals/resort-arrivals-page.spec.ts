@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import type { User } from 'firebase/auth';
 import { addDaysToIsoDate, type ResortArrivals } from '../../../../shared/flight-info.schema';
 import { AuthService } from '../../core/auth-service';
+import { MagicLinkService } from '../../core/magic-link-service';
 import {
   ResortArrivalsService,
   type ResortArrivalsResult,
@@ -45,14 +46,28 @@ describe('ResortArrivalsPage', () => {
     };
   }
 
+  function waiting(confirmationNumber: string, legID: string) {
+    return {
+      confirmationNumber,
+      name: `Guest of ${confirmationNumber}`,
+      checkInDate: today,
+      checkOutDate: addDaysToIsoDate(today, 4),
+      numInParty: 2,
+      hasUnconfirmedDetails: false,
+      legID,
+    };
+  }
+
   function setup(...results: Array<ResortArrivalsResult | Promise<ResortArrivalsResult>>) {
     const user = signal<User | null>({ uid: 'staff-1' } as User);
     const load = vi.fn<ResortArrivalsService['load']>();
     for (const result of results) {
       load.mockResolvedValueOnce(result as ResortArrivalsResult);
     }
+    const createMagicLink = vi.fn<MagicLinkService['createMagicLink']>();
     TestBed.configureTestingModule({
       providers: [
+        { provide: MagicLinkService, useValue: { createMagicLink } },
         { provide: ResortArrivalsService, useValue: { load } },
         { provide: AuthService, useValue: { user } },
       ],
@@ -66,7 +81,7 @@ describe('ResortArrivalsPage', () => {
       button!.click();
       await fixture.whenStable();
     };
-    return { fixture, load, user, text, click, el };
+    return { fixture, load, user, text, click, el, createMagicLink };
   }
 
   afterEach(() => vi.useRealTimers());
@@ -82,15 +97,7 @@ describe('ResortArrivalsPage', () => {
           changed,
           pickup('C-4', 5, 2),
         ],
-        awaitingDetails: [
-          {
-            confirmationNumber: 'C-5',
-            name: 'Ana Test',
-            checkInDate: today,
-            numInParty: 2,
-            hasUnconfirmedDetails: false,
-          },
-        ],
+        awaitingDetails: [{ ...waiting('C-5', '904218'), name: 'Ana Test' }],
       }),
     );
     await fixture.whenStable();
@@ -130,6 +137,43 @@ describe('ResortArrivalsPage', () => {
     for (const part of ['Mar 9', 'Ben Test', 'C-6']) {
       expect(cards[1]).toContain(part);
     }
+  });
+
+  it('creates a link for every guest without flight details, and nobody else', async () => {
+    // Doesn't exist in the test browser
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    const { fixture, el, text, click, createMagicLink } = setup(
+      ready({
+        pickups: [pickup('C-1', 0, 2)],
+        awaitingDetails: [waiting('C-2', '904218'), waiting('C-3', '904295')],
+        noPickup: [{ confirmationNumber: 'C-4', name: 'Ben Test', checkInDate: '2027-03-09' }],
+      }),
+      ready(),
+    );
+    await fixture.whenStable();
+    const cards = [...el.querySelectorAll('.arrival')].map((card) => card.textContent);
+    expect(cards.map((card) => card?.includes('Create Link'))).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ]);
+
+    const url = 'https://site.example/magic-link?code=abc';
+    createMagicLink.mockResolvedValue({ code: 'abc', url });
+    await click('Create Link');
+    expect(createMagicLink).toHaveBeenCalledExactlyOnceWith('904218');
+    expect(el.querySelector('dialog')!.open).toBe(true);
+    expect(text()).toContain('Magic Link for Guest of C-2');
+    expect(text()).toContain("This demo doesn't send emails");
+    expect(el.querySelector<HTMLInputElement>('#magic-link-url')!.value).toBe(url);
+
+    // The guest of one resort has no place on the page of the next
+    fixture.componentRef.setInput('resortId', 'other-resort');
+    await fixture.whenStable();
+    expect(el.querySelector('dialog')).toBeNull();
   });
 
   it('tells accounts without a resort that they have no access', async () => {

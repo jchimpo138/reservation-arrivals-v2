@@ -8,12 +8,11 @@ import { getResortPhotoByName } from '../../core/resort-photo';
 import { TripBadges } from '../../core/trip-badges';
 import { getTripCardStatusView, PERSISTENT_UNCERTAINTY_MESSAGE } from '../../core/trip-status';
 import { TripsService } from '../../core/trips-service';
-import { CopyMagicLink } from './copy-magic-link';
 
 /** One trip on the dashboard. */
 @Component({
   selector: 'app-trip-card',
-  imports: [ConfirmedFlight, CopyMagicLink, DatePipe, NgOptimizedImage, RouterLink, TripBadges],
+  imports: [ConfirmedFlight, DatePipe, NgOptimizedImage, RouterLink, TripBadges],
   templateUrl: './trip-card.html',
   styleUrl: './trip-card.css',
 })

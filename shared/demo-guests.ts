@@ -1,3 +1,4 @@
+import { createFlightConfirmationNumber } from './flight-confirmation-number';
 import {
   addDaysToIsoDate,
   diffIsoDateDays,
@@ -254,8 +255,7 @@ export const DEMO_GUEST_TRIP_PATHS = DEMO_GUESTS.map(
 
 /** The made-up guests' bookings, arriving within ten days of today's date at their resort. */
 export function buildDemoGuestTrips(now: Date): InternationalTripDoc[] {
-  const seededAtIso = now.toISOString();
-  const seedTrips = buildSeedTrips(seededAtIso.slice(0, 10));
+  const seedTrips = buildSeedTrips(now.toISOString().slice(0, 10));
 
   return DEMO_GUESTS.map((guest) => {
     const { name: resortName, timeZone } = RESORTS.find(({ id }) => id === guest.resort)!;
@@ -294,8 +294,9 @@ export function buildDemoGuestTrips(now: Date): InternationalTripDoc[] {
           : null,
       submissionStatus: flightDetails ? 'submitted' : 'not_submitted',
       lastSubmissionId: flightDetails ? 'seed-initial' : null,
-      submittedAt: flightDetails ? seededAtIso : null,
-      updatedAt: flightDetails ? seededAtIso : null,
+      flightConfirmationNumber: flightDetails ? createFlightConfirmationNumber() : null,
+      flightFirstConfirmedAtMs: flightDetails ? now.getTime() : null,
+      flightLastUpdatedAtMs: flightDetails ? now.getTime() : null,
       lastError: guest.rejectedArrivalTime ? 'Upstream rejected submission' : null,
       lastMode: flightDetails ? 'dry_run' : null,
     };

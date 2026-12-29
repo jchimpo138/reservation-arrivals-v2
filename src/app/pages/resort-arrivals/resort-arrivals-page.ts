@@ -13,6 +13,7 @@ import { Title } from '@angular/platform-browser';
 import type { ResortArrivals } from '../../../../shared/flight-info.schema';
 import { AuthService } from '../../core/auth-service';
 import { LocalTimePipe } from '../../core/local-time-pipe';
+import { MagicLinkDialog, type LinkedTrip } from '../../core/magic-link-dialog';
 import { pageTitle } from '../../core/page-title';
 import { getResortPhotoById, getResortPhotoByName } from '../../core/resort-photo';
 import { ResortArrivalsService } from '../../core/resort-arrivals-service';
@@ -40,7 +41,7 @@ interface ListSource {
 
 @Component({
   selector: 'app-resort-arrivals-page',
-  imports: [ArrivalsBoard, LocalTimePipe, NgOptimizedImage],
+  imports: [ArrivalsBoard, LocalTimePipe, MagicLinkDialog, NgOptimizedImage],
   host: { '(document:visibilitychange)': 'refreshIfVisible()' },
   templateUrl: './resort-arrivals-page.html',
   styleUrl: './resort-arrivals-page.css',
@@ -82,6 +83,11 @@ export class ResortArrivalsPage {
   });
   protected readonly refreshing = this.reply.isLoading;
   protected readonly refreshFailed = computed(() => this.reply.value()?.kind === 'error');
+  /** Whose magic link is being shown. Closes with a change of account or resort. */
+  protected readonly linkFor = linkedSignal<ListRequest | undefined, LinkedTrip | null>({
+    source: this.request,
+    computation: () => null,
+  });
   protected readonly photoUrl = computed(() => {
     const id = this.resortId();
     if (id) {

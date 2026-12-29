@@ -141,7 +141,7 @@ async function seedReviewer(
   reset: boolean,
 ): Promise<string | null> {
   const claimRef = db.collection('reviewerClaims').doc(hashEmail(email));
-  const freshTrips = buildSeedTrips(formatLocalIsoDate(now), now.toISOString(), guestNumber);
+  const freshTrips = buildSeedTrips(formatLocalIsoDate(now), now.getTime(), guestNumber);
 
   // In a transaction so a reviewer signing in at the same moment cannot lose their claim.
   return db.runTransaction(async (tx) => {

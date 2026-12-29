@@ -16,4 +16,5 @@ export const environment: AppEnvironment = {
     projectId: 'REPLACE_IN_PHASE_7_PROD_CONFIG',
     appId: 'REPLACE_IN_PHASE_7_PROD_CONFIG',
   },
+  reviewerDomain: '',
 };

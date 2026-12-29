@@ -4,7 +4,7 @@ import { AuthService } from './core/auth-service';
 import { ResortsService } from './core/resorts-service';
 import { ResortsMenu } from './resorts-menu';
 
-/** The menu for testers, the only accounts that can open more than one resort. */
+/** Offers each account only the pages it may open. Empty until the server has said which. */
 @Component({
   selector: 'app-main-nav',
   imports: [ResortsMenu, RouterLink, RouterLinkActive],
@@ -16,18 +16,17 @@ export class MainNav {
   private readonly resortsService = inject(ResortsService);
   private readonly router = inject(Router);
 
-  private readonly list = resource({
+  private readonly account = resource({
     params: () => this.authService.user()?.uid,
     loader: ({ params: uid }) => this.resortsService.load(uid),
-    defaultValue: [],
   });
-  protected readonly resorts = this.list.value;
+  protected readonly access = this.account.value;
 
   constructor() {
-    // If the list couldn't be loaded, this brings the menu back on the next page
+    // If the access couldn't be loaded, this brings the menu back on the next page
     effect(() => {
       if (this.router.lastSuccessfulNavigation()) {
-        untracked(() => this.list.reload());
+        untracked(() => this.account.reload());
       }
     });
   }

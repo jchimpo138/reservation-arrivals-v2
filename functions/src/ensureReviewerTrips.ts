@@ -83,7 +83,7 @@ export const ensureReviewerTrips = onCall(
         return false;
       }
 
-      const seedTrips = buildSeedTrips(baseIsoDate, now.toISOString(), claim.guestNumber);
+      const seedTrips = buildSeedTrips(baseIsoDate, now.getTime(), claim.guestNumber);
       for (const trip of seedTrips) {
         tx.set(userRef.collection('trips').doc(trip.legID), trip);
       }

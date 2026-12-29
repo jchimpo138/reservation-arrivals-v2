@@ -78,6 +78,7 @@ const adminFirestoreModule = functionsRequire(
   'firebase-admin/firestore'
 ) as typeof import('firebase-admin/firestore');
 
+const FLIGHT_CONFIRMATION_NUMBER = /^FLT-[A-Z2-9]{4}-[A-Z2-9]{4}$/;
 const PROJECT_ID = 'demo-flight-info';
 process.env['FIREBASE_AUTH_EMULATOR_HOST'] = '127.0.0.1:9099';
 process.env['FIRESTORE_EMULATOR_HOST'] = '127.0.0.1:8080';
@@ -137,6 +138,20 @@ async function getResortNames(client: TestClient): Promise<string[]> {
   return (await callable()).data.resorts.map(({ name }) => name);
 }
 
+/** Refuses everything that isn't a guest's own trips: resorts, reservations and magic links. */
+async function expectGuestOnly(client: TestClient, ownLegID: string): Promise<void> {
+  const callable = httpsCallable<void, GetResortsResponse>(client.functions, 'getResorts');
+  assert.deepEqual((await callable()).data, { role: 'guest', resorts: [] });
+  await expectPermissionDenied(() => getReservations(client));
+  for (const resortId of [undefined, ...RESORTS.map(({ id }) => id)]) {
+    await expectPermissionDenied(() => getResortArrivals(client, resortId));
+  }
+  const demoGuestLegIDs = DEMO_GUEST_TRIP_PATHS.map((path) => path.split('/').at(-1)!);
+  for (const legID of [ownLegID, demoGuestLegIDs[0]]) {
+    await expectPermissionDenied(() => createMagicLink(client, legID));
+  }
+}
+
 async function getResortArrivals(client: TestClient, resortId?: string): Promise<ResortArrivals> {
   const callable = httpsCallable<GetResortArrivalsRequest, ResortArrivals>(
     client.functions,
@@ -188,6 +203,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
   const REVIEWER_EMAIL = 'authorized.reviewer@example.com';
   const UNVERIFIED_EMAIL = 'unverified.reviewer@example.com';
   const ALREADY_CLAIMED_EMAIL = 'already.claimed@example.com';
+  const LINK_ADMIN_EMAIL = 'link.admin@example.com';
 
   const todayIso = formatUtcIsoDate(new Date());
 
@@ -265,7 +281,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
     // Seed Firestore user + 6 trips for traveler
     const nowIso = new Date().toISOString();
     await adminDb.collection('users').doc(TRAVELER_UID).set({ seededAt: nowIso });
-    for (const trip of buildSeedTrips(todayIso, nowIso)) {
+    for (const trip of buildSeedTrips(todayIso)) {
       await adminDb
         .collection('users')
         .doc(TRAVELER_UID)
@@ -614,7 +630,9 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         },
       });
 
-      assert.deepEqual(res.data, { outcome: 'submitted', mode: 'dry_run' });
+      const { flightConfirmationNumber, ...answer } = res.data;
+      assert.deepEqual(answer, { outcome: 'submitted', mode: 'dry_run' });
+      assert.match(flightConfirmationNumber ?? '', FLIGHT_CONFIRMATION_NUMBER);
 
       const snap = await adminDb
         .collection('users')
@@ -630,6 +648,10 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       assert.equal(docData.lastAttemptedFlightDetails, null);
       assert.equal(docData.pendingStartedAt, null);
       assert.equal(docData.hasUncertainPriorAttempt, false);
+      assert.equal(docData.flightConfirmationNumber, flightConfirmationNumber);
+      const firstConfirmedAtMs = docData.flightFirstConfirmedAtMs ?? 0;
+      assert.ok(Math.abs(Date.now() - firstConfirmedAtMs) < 60_000, String(firstConfirmedAtMs));
+      assert.equal(docData.flightLastUpdatedAtMs, firstConfirmedAtMs);
       assert.deepEqual(docData.flightDetails, {
         airline: 'Aeroméxico',
         flightNumber: 'AM418',
@@ -654,7 +676,10 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
           comments: undefined,
         },
       });
-      assert.deepEqual(undefCommentsRes.data, { outcome: 'submitted', mode: 'dry_run' });
+      const { flightConfirmationNumber: changedNumber, ...changedAnswer } = undefCommentsRes.data;
+      assert.deepEqual(changedAnswer, { outcome: 'submitted', mode: 'dry_run' });
+      assert.match(changedNumber ?? '', FLIGHT_CONFIRMATION_NUMBER);
+      assert.notEqual(changedNumber, flightConfirmationNumber);
 
       const snapAfterUndef = await adminDb
         .collection('users')
@@ -664,6 +689,9 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         .get();
       const docAfterUndef = snapAfterUndef.data() as InternationalTripDoc;
       assert.equal(docAfterUndef.editCount, 1);
+      assert.equal(docAfterUndef.flightConfirmationNumber, changedNumber);
+      assert.equal(docAfterUndef.flightFirstConfirmedAtMs, firstConfirmedAtMs);
+      assert.ok((docAfterUndef.flightLastUpdatedAtMs ?? 0) > firstConfirmedAtMs);
       assert.equal(
         Object.prototype.hasOwnProperty.call(docAfterUndef.flightDetails, 'comments'),
         false
@@ -791,6 +819,13 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         .collection('trips')
         .doc('905104');
 
+      const flightRecord = (trip: InternationalTripDoc) => [
+        trip.flightConfirmationNumber,
+        trip.flightFirstConfirmedAtMs,
+        trip.flightLastUpdatedAtMs,
+      ];
+      const recordBefore = flightRecord((await trip3Ref.get()).data() as InternationalTripDoc);
+
       // Failed edit on already-confirmed Trip 3
       const failedEdit = await callTraveler({
         legID: '905104',
@@ -804,8 +839,10 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         },
       });
       assert.equal(failedEdit.data.outcome, 'upstream_error');
+      assert.equal(failedEdit.data.flightConfirmationNumber, undefined);
 
       let trip3 = (await trip3Ref.get()).data() as InternationalTripDoc;
+      assert.deepEqual(flightRecord(trip3), recordBefore);
       assert.equal(trip3.arrivalConfirmed, true);
       assert.equal(trip3.submissionStatus, 'submitted');
       assert.equal(trip3.flightDetails?.flightNumber, 'DL1482');
@@ -941,21 +978,28 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         }
       );
 
-      const createTraveler = httpsCallable<CreateMagicLinkRequest, CreateMagicLinkResponse>(
-        travelerClient.functions,
-        'createMagicLink'
-      );
-      const created = await createTraveler({ legID: '904218' });
-      assert.match(created.data.code, /^[A-Za-z0-9_-]{43}$/);
+      // Guests are sent their links. Only an admin can make one, while no flight is confirmed
+      const tripRef = adminDb.doc(`users/${TRAVELER_UID}/trips/904218`);
+      const { departureDate, flightDetails } = (await tripRef.get()).data() as InternationalTripDoc;
+      assert.ok(flightDetails);
+      await adminDb.doc(`reviewerClaims/${sha256Hex(LINK_ADMIN_EMAIL)}`).set({ guestNumber: 91 });
+      const adminClient = createTestClient('link-admin-client');
+      const adminUid = await signInWithGoogle(adminClient, LINK_ADMIN_EMAIL);
+      await expectPermissionDenied(() => createMagicLink(adminClient, '904218'));
+      await tripRef.update({ flightDetails: null });
+      await expectPermissionDenied(() => createMagicLink(travelerClient, '904218'));
+      const code = await createMagicLink(adminClient, '904218');
+      assert.match(code, /^[A-Za-z0-9_-]{43}$/);
 
       // Verify raw code does NOT exist as a doc ID; only SHA-256 hash is stored
-      const rawDoc = await adminDb.collection('magicLinks').doc(created.data.code).get();
+      const rawDoc = await adminDb.collection('magicLinks').doc(code).get();
       assert.equal(rawDoc.exists, false);
       const hashedDoc = await adminDb
         .collection('magicLinks')
-        .doc(sha256Hex(created.data.code))
+        .doc(sha256Hex(code))
         .get();
-      assert.equal(hashedDoc.exists, true);
+      const { uid, legID, createdBy } = hashedDoc.data() ?? {};
+      assert.deepEqual([uid, legID, createdBy], [TRAVELER_UID, '904218', adminUid]);
 
       // Malformed & unknown codes return invalid_or_expired
       const redeemUnauth = httpsCallable<RedeemMagicLinkRequest, RedeemMagicLinkResponse>(
@@ -975,17 +1019,11 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         noTripsClient.functions,
         'redeemMagicLink'
       );
-      const switchCheck = await redeemAsOtherUser({
-        code: created.data.code,
-        confirmSwitch: false,
-      });
+      const switchCheck = await redeemAsOtherUser({ code, confirmSwitch: false });
       assert.deepEqual(switchCheck.data, { status: 'requires_switch_confirmation' });
 
       // Confirming the switch returns a valid customToken for TRAVELER_UID
-      const redeemed = await redeemAsOtherUser({
-        code: created.data.code,
-        confirmSwitch: true,
-      });
+      const redeemed = await redeemAsOtherUser({ code, confirmSwitch: true });
       assert.equal(redeemed.data.status, 'redeemed');
       if (redeemed.data.status === 'redeemed') {
         assert.equal(redeemed.data.legID, '904218');
@@ -998,22 +1036,29 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       }
 
       // The same link opens again through check-out day, and follows a stay that is moved
-      const tripRef = adminDb.doc(`users/${TRAVELER_UID}/trips/904218`);
-      const { departureDate } = (await tripRef.get()).data() as InternationalTripDoc;
       const statusWithCheckOut = async (daysFromToday: number) => {
         await tripRef.update({
           departureDate: addDaysToIsoDate(getUtcMinus12hToday(), daysFromToday),
         });
-        return (await redeemUnauth({ code: created.data.code })).data.status;
+        return (await redeemUnauth({ code })).data.status;
       };
       try {
         assert.equal(await statusWithCheckOut(7), 'redeemed');
         assert.equal(await statusWithCheckOut(0), 'redeemed');
         assert.equal(await statusWithCheckOut(-1), 'invalid_or_expired');
-        await expectPermissionDenied(() => createMagicLink(travelerClient, '904218'));
+        await expectPermissionDenied(() => createMagicLink(adminClient, '904218'));
         assert.equal(await statusWithCheckOut(1), 'redeemed');
+
+        // Also once the flight is confirmed, to change it. A leg that two guests share has no link
+        await createMagicLink(adminClient, '904218');
+        const copyRef = adminDb.doc(`users/${OTHER_UID}/trips/904218`);
+        await copyRef.set((await tripRef.get()).data()!);
+        await expectPermissionDenied(() => createMagicLink(adminClient, '904218'));
+        await copyRef.delete();
+        await tripRef.update({ flightDetails });
+        assert.equal((await redeemUnauth({ code })).data.status, 'redeemed');
       } finally {
-        await tripRef.update({ departureDate });
+        await tripRef.update({ departureDate, flightDetails });
       }
     });
   });
@@ -1207,7 +1252,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
   });
 
   describe('5. seed-emulator.mjs local DX persona & zero-composite-index verification', () => {
-    it('seeds Google-provider personas (traveler, notrips, reviewer) and 3 relative-dated trips cleanly', async () => {
+    it('seeds a guest, resort staff and an admin, who each only open their own pages', async () => {
       const seedRes = spawnSync(
         process.execPath,
         [resolve(__dirname, './seed-emulator.mjs')],
@@ -1231,9 +1276,27 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       assert.equal(seededNoTrips.uid, 'demo-notrips-uid');
       assert.equal(seededNoTrips.providerData[0]?.providerId, 'google.com');
 
-      const seededReviewer = await adminAuth.getUserByEmail('reviewer@example.com');
-      assert.equal(seededReviewer.uid, 'demo-reviewer-uid');
-      assert.equal(seededReviewer.providerData[0]?.providerId, 'google.com');
+      const seededAdmin = await adminAuth.getUserByEmail('admin@example.com');
+      assert.equal(seededAdmin.uid, 'demo-admin-uid');
+      assert.equal(seededAdmin.displayName, 'Demo Admin');
+      assert.equal(seededAdmin.providerData[0]?.providerId, 'google.com');
+
+      // As picked from the emulator's list of Google accounts
+      const signInAsSeeded = async (user: { email?: string; providerData: { uid: string }[] }) => {
+        const client = createTestClient(`seeded-${user.email}`);
+        const { uid: sub } = user.providerData[0];
+        await signInWithCredential(
+          client.auth,
+          GoogleAuthProvider.credential(
+            JSON.stringify({ sub, email: user.email, email_verified: true })
+          )
+        );
+        return client;
+      };
+
+      // The guests see their own trips and nothing else
+      await expectGuestOnly(await signInAsSeeded(seededTraveler), '904218');
+      await expectGuestOnly(await signInAsSeeded(seededNoTrips), '904218');
 
       const staffClient = createTestClient('seeded-demo-staff-client');
       await signInWithGoogle(staffClient, 'resort@example.com');
@@ -1241,19 +1304,27 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       assert.equal(board.resortName, 'Villa Del Palmar Cabo');
       assert.ok(board.pickups.length >= 3 && board.awaitingDetails.length >= 2);
       assert.deepEqual(await getResortNames(staffClient), [board.resortName]);
+      await expectPermissionDenied(() => getReservations(staffClient));
+      for (const { id, name } of RESORTS.filter((resort) => resort.name !== board.resortName)) {
+        await expectPermissionDenied(() => getResortArrivals(staffClient, id));
+        const [elsewhere] = buildDemoGuestTrips(new Date()).filter((t) => t.resortName === name);
+        await expectPermissionDenied(() => createMagicLink(staffClient, elsewhere.legID));
+      }
+      // The traveler is on the list like anyone else. (The tests above have a guest with the same legs)
+      const traveler = board.awaitingDetails.find((b) => b.confirmationNumber === 'INTL-829-8841');
+      assert.equal(traveler?.legID, '904218');
+      const doubles = await adminDb.collection(`users/${TRAVELER_UID}/trips`).get();
+      await Promise.all(doubles.docs.map(({ ref }) => ref.delete()));
+      await createMagicLink(staffClient, '904218');
 
-      // The demo guest counts as a tester, whose pages all have something to show
-      const testerClient = createTestClient('seeded-demo-tester-client');
-      await signInWithCredential(
-        testerClient.auth,
-        GoogleAuthProvider.credential(
-          JSON.stringify({
-            sub: seededTraveler.providerData[0].uid,
-            email: 'traveler@example.com',
-            email_verified: true,
-          })
-        )
+      // The admin gets six trips at the first sign-in, and pages that all have something to show
+      const testerClient = await signInAsSeeded(seededAdmin);
+      assert.equal(await ensureTrips(testerClient), true);
+      const ownTrips = await getDocs(
+        collection(testerClient.db, 'users', seededAdmin.uid, 'trips')
       );
+      assert.equal(ownTrips.size, 6);
+      assert.ok((await getReservations(testerClient)).reservations.length > 6);
       assert.equal((await getResortNames(testerClient)).length, RESORTS.length);
       for (const { id, name, arrivalAirport } of RESORTS) {
         const page = await getResortArrivals(testerClient, id);
@@ -1414,9 +1485,14 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         undefined,
         guestNumber,
       );
-      const withoutTimestamps = (list: InternationalTripDoc[]) =>
-        list.map((t) => ({ ...t, submittedAt: null, updatedAt: null }));
-      assert.deepEqual(withoutTimestamps(await readTrips()), withoutTimestamps(baseline));
+      const withoutFlightRecord = (list: InternationalTripDoc[]) =>
+        list.map((t) => ({
+          ...t,
+          flightConfirmationNumber: null,
+          flightFirstConfirmedAtMs: null,
+          flightLastUpdatedAtMs: null,
+        }));
+      assert.deepEqual(withoutFlightRecord(await readTrips()), withoutFlightRecord(baseline));
       assert.equal((await adminDb.doc(claimPath).get()).data()?.['claimedUid'], SEEDED_UID);
     });
 
@@ -1560,7 +1636,14 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       assert.deepEqual(await readArrivals(), {
         ...empty,
         pickups: [],
-        awaitingDetails: [{ ...base, numInParty: booking.numInParty }],
+        awaitingDetails: [
+          {
+            ...base,
+            checkOutDate: booking.departureDate,
+            numInParty: booking.numInParty,
+            legID: booking.legID,
+          },
+        ],
         noPickup: [],
       });
 
@@ -1655,7 +1738,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       }
     });
 
-    it("lets testers make links for made-up guests and themselves, never for each other", async () => {
+    it('lets testers make links for every guest without a confirmed flight', async () => {
       const guestTrips = buildDemoGuestTrips(new Date());
       await Promise.all(
         guestTrips.map((trip, index) => adminDb.doc(DEMO_GUEST_TRIP_PATHS[index]).set(trip))
@@ -1672,11 +1755,17 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
 
       // Every trip on the Admin page: the link works where the button shows, and only there
       const { reservations } = await getReservations(tester);
-      const offered = reservations.filter(({ canCreateMagicLink }) => canCreateMagicLink);
-      assert.deepEqual(
-        offered.map(({ legID }) => legID).sort(),
-        [ownTrip, ...guestTrips].map(({ legID }) => legID).sort()
+      const allTrips = await adminDb.collectionGroup('trips').get();
+      const flightless = new Set(
+        allTrips.docs.filter((d) => !d.data()['flightDetails']).map(({ ref }) => ref.id)
       );
+      for (const { legID, status, canCreateMagicLink } of reservations) {
+        assert.equal(canCreateMagicLink, status !== 'past' && flightless.has(legID), legID);
+      }
+      const offered = reservations.flatMap((r) => (r.canCreateMagicLink ? r.legID : []));
+      const isMadeUp = (legID: string) => guestTrips.some((trip) => trip.legID === legID);
+      assert.ok(offered.includes(ownTrip.legID) && !offered.includes(ownPastTrip.legID));
+      assert.ok(offered.filter((legID) => !isMadeUp(legID)).length > 1);
       for (const { legID, canCreateMagicLink } of reservations) {
         if (canCreateMagicLink) {
           await createMagicLink(tester, legID);
@@ -1684,10 +1773,10 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
           await expectPermissionDenied(() => createMagicLink(tester, legID));
         }
       }
-      assert.ok(reservations.some((r) => !r.canCreateMagicLink && r.status !== 'past'));
 
       // The link opens the made-up guest's trip, with none of the tester's access
-      const [guestTrip] = guestTrips;
+      const index = guestTrips.findIndex((trip) => !trip.flightDetails);
+      const guestTrip = guestTrips[index];
       const code = await createMagicLink(tester, guestTrip.legID);
       const opened = createTestClient('admin-link-opened');
       const redeem = httpsCallable<RedeemMagicLinkRequest, RedeemMagicLinkResponse>(
@@ -1698,16 +1787,47 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       assert.ok(reply.status === 'redeemed');
       assert.equal(reply.legID, guestTrip.legID);
       const { user } = await signInWithCustomToken(opened.auth, reply.customToken);
-      assert.equal(`users/${user.uid}/trips/${guestTrip.legID}`, DEMO_GUEST_TRIP_PATHS[0]);
+      assert.equal(`users/${user.uid}/trips/${guestTrip.legID}`, DEMO_GUEST_TRIP_PATHS[index]);
       await expectPermissionDenied(() => getReservations(opened));
 
-      // Nobody else can use it to get into a made-up guest's account
+      // Guests can't make one, not even for the account that they are signed in to
       for (const client of [travelerClient, opened]) {
-        await expectPermissionDenied(() => createMagicLink(client, guestTrips[1].legID));
+        await expectPermissionDenied(() => createMagicLink(client, guestTrip.legID));
       }
+    });
+
+    it('lets staff make links for every guest of their resort who has not sent a flight', async () => {
+      const guestTrips = buildDemoGuestTrips(new Date());
       const staff = createTestClient('link-staff-client');
       await signInWithGoogle(staff, STAFF_EMAIL);
-      await expectPermissionDenied(() => createMagicLink(staff, guestTrip.legID));
+      const { awaitingDetails } = await getResortArrivals(staff);
+      const isAwaited = (trip: InternationalTripDoc) =>
+        trip.resortName === RESORT.name && !trip.flightDetails && !trip.pickupDeclined;
+      const madeUp = guestTrips.filter(isAwaited).map(({ legID }) => legID);
+      const listed = awaitingDetails.map(({ legID }) => legID);
+      assert.ok(madeUp.length > 0 && madeUp.every((legID) => listed.includes(legID)));
+      assert.ok(listed.length > madeUp.length, 'Expected real accounts on the list too');
+      for (const legID of listed) {
+        await createMagicLink(staff, legID);
+      }
+      for (const trip of guestTrips) {
+        if (isAwaited(trip)) {
+          await createMagicLink(staff, trip.legID);
+        } else {
+          await expectPermissionDenied(() => createMagicLink(staff, trip.legID));
+        }
+      }
+
+      // Once the flight is in, there is nothing left to ask for
+      const index = guestTrips.findIndex(isAwaited);
+      const tripRef = adminDb.doc(DEMO_GUEST_TRIP_PATHS[index]);
+      const flightDetails = guestTrips.find((trip) => trip.flightDetails)!.flightDetails;
+      try {
+        await tripRef.update({ flightDetails });
+        await expectPermissionDenied(() => createMagicLink(staff, guestTrips[index].legID));
+      } finally {
+        await tripRef.update({ flightDetails: null });
+      }
     });
 
     it('refuses visitors, guests, and staff who came in through a magic link', async () => {
@@ -1720,8 +1840,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
 
       const guest = createTestClient('google-guest-client');
       await signInWithGoogle(guest, 'some.guest@example.com');
-      assert.deepEqual(await getResortNames(guest), []);
-      await expectPermissionDenied(() => getResortArrivals(guest));
+      await expectGuestOnly(guest, '904218');
 
       const signInByLink = async (email: string): Promise<TestClient> => {
         const { uid } = await adminAuth.getUserByEmail(email);
@@ -1731,17 +1850,49 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         assert.equal(claims['email'], email);
         return client;
       };
-      const staff = await signInByLink(STAFF_EMAIL);
-      assert.deepEqual(await getResortNames(staff), []);
-      await expectPermissionDenied(() => getResortArrivals(staff));
-      await expectPermissionDenied(() => getResortArrivals(staff, RESORT.id));
-      await expectPermissionDenied(() => getReservations(staff));
+      await expectGuestOnly(await signInByLink(STAFF_EMAIL), '904218');
+      await expectGuestOnly(await signInByLink(TESTER_EMAIL), '904218');
+    });
 
-      // Testers keep every page, whichever way they came in
-      const tester = await signInByLink(TESTER_EMAIL);
-      assert.equal((await getResortNames(tester)).length, RESORTS.length);
-      assert.equal((await getResortArrivals(tester, RESORT.id)).resortName, RESORT.name);
-      assert.ok((await getReservations(tester)).reservations.length > 0);
+    it("never opens a tester's pages to whoever makes a link for their trip", async () => {
+      const tester = createTestClient('owner-tester-client');
+      const uid = await signInWithGoogle(tester, TESTER_EMAIL);
+      const trip = buildSeedTrips(todayIso, undefined, 90).find((t) => t.resortName === RESORT.name)!;
+      await adminDb.doc(`users/${uid}/trips/${trip.legID}`).set(trip);
+      const staff = createTestClient('curious-staff-client');
+      await signInWithGoogle(staff, STAFF_EMAIL);
+
+      const open = async (code: string, client: TestClient): Promise<TestClient> => {
+        const redeem = httpsCallable<RedeemMagicLinkRequest, RedeemMagicLinkResponse>(
+          client.functions,
+          'redeemMagicLink'
+        );
+        const reply = (await redeem({ code, confirmSwitch: true })).data;
+        assert.ok(reply.status === 'redeemed');
+        assert.equal((await signInWithCustomToken(client.auth, reply.customToken)).user.uid, uid);
+        return client;
+      };
+      const expectEveryPage = async (client: TestClient) => {
+        assert.equal((await getResortNames(client)).length, RESORTS.length);
+        assert.equal((await getResortArrivals(client, RESORT.id)).resortName, RESORT.name);
+        assert.ok((await getReservations(client)).reservations.length > 0);
+      };
+
+      // Staff get to see the tester's trip as a guest would, also after the login is renewed
+      const byStaff = await createMagicLink(staff, trip.legID);
+      const opened = await open(byStaff, createTestClient('staff-link-opened'));
+      await expectGuestOnly(opened, trip.legID);
+      await opened.auth.currentUser!.getIdToken(true);
+      await expectGuestOnly(opened, trip.legID);
+      await expectGuestOnly(await open(byStaff, opened), trip.legID);
+
+      // The tester keeps every page through a link of their own, and when they open the staff's
+      const byTester = await createMagicLink(tester, trip.legID);
+      const ownLink = await open(byTester, createTestClient('own-link-opened'));
+      await expectEveryPage(ownLink);
+      await ownLink.auth.currentUser!.getIdToken(true);
+      await expectEveryPage(ownLink);
+      await expectEveryPage(await open(byStaff, tester));
     });
   });
 

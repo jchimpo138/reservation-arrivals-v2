@@ -5,7 +5,6 @@ import type { User } from 'firebase/auth';
 import type { InternationalTripDoc } from '../../../../shared/flight-info.schema';
 import { buildSeedTrips } from '../../../../shared/trip-fixtures';
 import { AuthService } from '../../core/auth-service';
-import { MagicLinkService } from '../../core/magic-link-service';
 import { OPEN_FLIGHT_FORM } from '../../core/open-flight-form';
 import { PERSISTENT_UNCERTAINTY_MESSAGE } from '../../core/trip-status';
 import { TRIPS_LOAD_ERROR_MESSAGE, type TripsLoadStatus, TripsService } from '../../core/trips-service';
@@ -26,10 +25,6 @@ describe('TripsDashboardPage', () => {
     );
     const nowMs = signal<number>(Date.parse('2026-12-27T18:00:00.000Z'));
     const retry = vi.fn();
-    const createMagicLink = vi.fn().mockResolvedValue({
-      code: 'X'.repeat(43),
-      url: `http://localhost:4200/magic-link?code=${'X'.repeat(43)}`,
-    });
 
     TestBed.configureTestingModule({
       imports: [TripsDashboardPage],
@@ -54,21 +49,17 @@ describe('TripsDashboardPage', () => {
             retry,
           },
         },
-        {
-          provide: MagicLinkService,
-          useValue: { createMagicLink },
-        },
       ],
     });
 
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(TripsDashboardPage);
-    return { fixture, retry, createMagicLink, navigateSpy };
+    return { fixture, retry, navigateSpy };
   }
 
-  it('renders Group 1 above Group 2, preserves confirmed summary on draft edits, displays sticky uncertainty pill, and generates magic links', async () => {
-    const [trip1, trip2, trip3] = buildSeedTrips(localToday, '2026-12-27T12:00:00.000Z');
+  it('renders Group 1 above Group 2, preserves confirmed summary on draft edits, and displays sticky uncertainty pill', async () => {
+    const [trip1, trip2, trip3] = buildSeedTrips(localToday);
     const trip2FailedAfterTimeout: InternationalTripDoc = {
       ...trip2,
       submissionStatus: 'failed',
@@ -85,7 +76,7 @@ describe('TripsDashboardPage', () => {
       },
     };
 
-    const { fixture, createMagicLink } = setup('ready', [
+    const { fixture } = setup('ready', [
       trip1,
       trip2FailedAfterTimeout,
       trip3WithDraft,
@@ -116,7 +107,6 @@ describe('TripsDashboardPage', () => {
     expect(detailsRegion.getAttribute('aria-hidden')).toBe('true');
     expect(detailsToggle.getAttribute('aria-expanded')).toBe('false');
     expect(cards[0].querySelector('.btn-primary')).not.toBeNull();
-    expect(cards[0].querySelector('app-copy-magic-link button')).not.toBeNull();
 
     detailsToggle.click();
     await fixture.whenStable();
@@ -137,16 +127,8 @@ describe('TripsDashboardPage', () => {
     expect(el.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
     expect(cards[2].textContent).toContain('Change Not Confirmed');
 
-    const copyBtn = cards[0].querySelector('app-copy-magic-link button') as HTMLButtonElement;
-    copyBtn.click();
-    await fixture.whenStable();
-
-    expect(createMagicLink).toHaveBeenCalledWith('904218');
-    const urlInput = cards[0].querySelector('input.magic-link-input') as HTMLInputElement;
-    expect(urlInput?.value).toContain('/magic-link?code=');
-    expect(cards[0].querySelector('.output .message')?.textContent).toContain(
-      'works through check-out day'
-    );
+    // The resort's own emails bring guests their link, so only Admin shows how one is made
+    expect(el.textContent).not.toMatch(/magic link/i);
   });
 
   it('only says that all flights are set once every change is confirmed too', async () => {

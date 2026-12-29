@@ -81,6 +81,14 @@ describe('buildResortArrivals', () => {
     assert.equal(awaitingDetails[0].name, 'Ben Test');
   });
 
+  it('gives the leg number only of guests without a flight, to make a magic link with', () => {
+    const waiting = { ...dueOn('waiting', today), legID: '999998' };
+    const landingToday = { ...landing('landing', today, '10:00'), legID: '999999' };
+    const arrivals = buildResortArrivals(resort, [waiting, landingToday], noon);
+    assert.equal(arrivals.awaitingDetails[0].legID, waiting.legID);
+    assert.ok(!JSON.stringify(arrivals.pickups).includes(landingToday.legID));
+  });
+
   it('keeps the confirmed flight and flags a newer change that is not confirmed', () => {
     const trip = landing('changed', today, '10:00');
     const draft = { ...trip.flightDetails!, arrivalTime: '18:00' };

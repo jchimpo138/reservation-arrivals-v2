@@ -51,7 +51,10 @@
         </div>
       }
 
-      <app-arrivals-board [arrivals]="data.arrivals" />
+      <app-arrivals-board [arrivals]="data.arrivals" (linkRequested)="linkFor.set($event)" />
+      @if (linkFor(); as trip) {
+        <app-magic-link-dialog [trip]="trip" (closed)="linkFor.set(null)" />
+      }
     }
   }
 }

@@ -38,6 +38,7 @@ export class TripSummary {
   readonly trip = input.required<InternationalTripDoc>();
   /** What the resort has, unless the form shows the same. */
   readonly flight = input<FlightInfoPayload | null>(null);
+  readonly flightConfirmationNumber = input<string | null>(null);
   readonly isFormOpen = input(false);
   readonly wasJustSent = input(false);
 
@@ -58,5 +59,10 @@ export class TripSummary {
         confirmation.nativeElement.focus();
       }
     });
+  }
+
+  /** The print styles leave only the reservation and its flight on the page. */
+  protected print(): void {
+    this.document.defaultView?.print();
   }
 }

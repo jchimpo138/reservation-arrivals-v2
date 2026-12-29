@@ -66,10 +66,38 @@
       [attr.aria-labelledby]="flight() ? 'flight-details-heading' : null"
     >
       @if (flight(); as confirmed) {
-        <h3 id="flight-details-heading">
-          {{ isFormOpen() ? 'Currently Confirmed Flight Details' : 'Your Flight Details' }}
-        </h3>
+        <div class="flight-heading">
+          <h3 id="flight-details-heading">
+            {{ isFormOpen() ? 'Currently Confirmed Flight Details' : 'Your Flight Details' }}
+          </h3>
+          @if (!isFormOpen()) {
+            <button
+              type="button"
+              class="print-button"
+              aria-label="Print your flight details"
+              title="Print your flight details"
+              (click)="print()"
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <path
+                  d="M7 8.5V3.5h10v5M7 17H5a2 2 0 0 1-2-2v-4.5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-2M7 13.5h10v7H7zM17.5 11.2h.01"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+          }
+        </div>
         <dl class="trip-meta flight-facts">
+          @if (flightConfirmationNumber(); as number) {
+            <div class="wide">
+              <dt>Flight Confirmation Number</dt>
+              <dd class="confirmation-code">{{ number }}</dd>
+            </div>
+          }
           <div>
             <dt>Airline</dt>
             <dd>{{ confirmed.airline }}</dd>

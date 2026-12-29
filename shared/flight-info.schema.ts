@@ -83,8 +83,11 @@ export interface InternationalTripDoc {
   pendingStartedAt: string | null;
   lastSubmissionId: string | null;
   hasUncertainPriorAttempt: boolean;
-  submittedAt: string | null;
-  updatedAt: string | null;
+  /** For the confirmed flight, unlike `confirmationNumber`. Every confirmed change gets a new one. */
+  flightConfirmationNumber: string | null;
+  /** In milliseconds since 1970. Only for debugging, so neither date is shown anywhere. */
+  flightFirstConfirmedAtMs: number | null;
+  flightLastUpdatedAtMs: number | null;
   editCount: number;
   lastError: string | null;
   lastMode: SubmissionMode | null;
@@ -106,6 +109,8 @@ export interface SubmitFlightInfoRequest {
 export interface SubmitFlightInfoResponse {
   outcome: SubmitFlightInfoOutcome;
   mode?: SubmissionMode;
+  /** Only for the outcome `submitted`. */
+  flightConfirmationNumber?: string;
 }
 
 export interface SetPickupDeclinedRequest {
@@ -143,8 +148,15 @@ export interface EnsureReviewerTripsResponse {
   provisioned: boolean;
 }
 
-/** The resorts whose arrivals the caller may see. Empty for most guests. */
+/**
+ * - `guest`: only their own trips
+ * - `resort`: a resort's staff, who only see its arrivals
+ * - `admin`: a tester of this demo, who can open everything
+ */
+export type AccountRole = 'guest' | 'resort' | 'admin';
+
 export interface GetResortsResponse {
+  role: AccountRole;
   resorts: ResortLink[];
 }
 
@@ -173,14 +185,21 @@ export interface ResortPickup extends PickupBooking {
   flight: FlightInfoPayload;
 }
 
-/** What a resort's staff see. Contains no account IDs, trip IDs or submission errors. */
+export interface AwaitingBooking extends PickupBooking {
+  checkOutDate: string;
+  numInParty: number;
+  /** To make a magic link with, which asks the guest for their flight. */
+  legID: string;
+}
+
+/** What a resort's staff see. Contains no account IDs or submission errors. */
 export interface ResortArrivals {
   resortName: string;
   arrivalAirport: string;
   /** The date at the resort when the list was made, which the caller's own can differ from. */
   today: string;
   pickups: ResortPickup[];
-  awaitingDetails: Array<PickupBooking & { numInParty: number }>;
+  awaitingDetails: AwaitingBooking[];
   /** Guests who are making their own way to the resort. */
   noPickup: ResortBooking[];
 }
@@ -200,7 +219,7 @@ export interface Reservation {
   status: ReservationStatus;
   /** The guest entered details that the reservation service has not confirmed. */
   hasUnconfirmedDetails: boolean;
-  /** The caller may make a magic link for this trip, which isn't over. */
+  /** There is no confirmed flight yet, so an admin may make a magic link to ask for it. */
   canCreateMagicLink: boolean;
   flight: Pick<FlightInfoPayload, 'flightNumber' | 'arrivalDate' | 'arrivalTime'> | null;
 }

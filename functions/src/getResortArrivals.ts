@@ -6,7 +6,7 @@ import {
   type InternationalTripDoc,
   type ResortArrivals,
 } from '../../shared/flight-info.schema';
-import { readAccessibleResorts } from './accessibleResorts';
+import { readAccess } from './accessibleResorts';
 
 /** Keeps a late flight on the list past midnight, until its guests are picked up. */
 const LISTED_AFTER_LANDING_MS = 6 * 60 * 60 * 1000;
@@ -70,7 +70,9 @@ export function buildResortArrivals(
       arrivals.awaitingDetails.push({
         ...booking,
         hasUnconfirmedDetails,
+        checkOutDate: trip.departureDate,
         numInParty: trip.numInParty,
+        legID: trip.legID,
       });
     }
   }
@@ -84,7 +86,7 @@ export function buildResortArrivals(
 
 export const getResortArrivals = onCall(async (request): Promise<ResortArrivals> => {
   const rawData = request.data as { resortId?: unknown } | null;
-  const resorts = await readAccessibleResorts(request);
+  const { resorts } = await readAccess(request);
   const resortId = rawData?.resortId ?? resorts[0]?.id;
   const resort = resorts.find(({ id }) => id === resortId);
   if (!resort) {

@@ -1,11 +1,10 @@
 import { Component, effect, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth-service';
 import { TripsService } from '../../core/trips-service';
 
 @Component({
   selector: 'app-no-trips-page',
-  imports: [RouterLink],
   templateUrl: './no-trips-page.html',
   styleUrl: './no-trips-page.css',
 })

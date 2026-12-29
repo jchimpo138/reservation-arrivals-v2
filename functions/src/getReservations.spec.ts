@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { addDaysToIsoDate } from '../../shared/flight-info.schema';
+import { addDaysToIsoDate, type InternationalTripDoc } from '../../shared/flight-info.schema';
 import { buildSeedTrips } from '../../shared/trip-fixtures';
 import { buildReservation } from './getReservations';
 
@@ -12,7 +12,7 @@ describe('buildReservation', () => {
   it('passes on what the list shows, and nothing about the account, comments or errors', () => {
     const { flightNumber, arrivalDate, arrivalTime } = confirmed.flightDetails!;
     const trip = { ...confirmed, flightDetails: draft, lastError: 'Upstream rejected submission' };
-    assert.deepEqual(buildReservation(trip, today, true), {
+    assert.deepEqual(buildReservation(trip, today), {
       name: confirmed.name,
       resID: confirmed.resID,
       legID: confirmed.legID,
@@ -23,13 +23,13 @@ describe('buildReservation', () => {
       numOfGuests: confirmed.flightDetails!.numOfGuests,
       status: 'confirmed',
       hasUnconfirmedDetails: false,
-      canCreateMagicLink: true,
+      canCreateMagicLink: false,
       flight: { flightNumber, arrivalDate, arrivalTime },
     });
   });
 
   it('knows who needs info, and who entered details that were not confirmed', () => {
-    const waiting = buildReservation(unsubmitted, today, false);
+    const waiting = buildReservation(unsubmitted, today);
     assert.deepEqual(
       [waiting.status, waiting.hasUnconfirmedDetails, waiting.flight, waiting.numOfGuests],
       ['needs-info', false, null, unsubmitted.numInParty],
@@ -38,7 +38,6 @@ describe('buildReservation', () => {
       const { status, hasUnconfirmedDetails } = buildReservation(
         { ...trip, lastAttemptedFlightDetails: draft },
         today,
-        false,
       );
       assert.equal(status, trip === confirmed ? 'confirmed' : 'needs-info');
       assert.equal(hasUnconfirmedDetails, true);
@@ -47,7 +46,7 @@ describe('buildReservation', () => {
 
   it('leaves the flight out for guests who need no pickup', () => {
     const declined = { ...confirmed, pickupDeclined: true, lastAttemptedFlightDetails: draft };
-    const { status, flight, hasUnconfirmedDetails } = buildReservation(declined, today, false);
+    const { status, flight, hasUnconfirmedDetails } = buildReservation(declined, today);
     assert.deepEqual([status, flight, hasUnconfirmedDetails], ['no-pickup', null, false]);
   });
 
@@ -56,18 +55,21 @@ describe('buildReservation', () => {
     const dayAfter = '2027-12-31';
     for (const pickupDeclined of [false, true]) {
       const trip = { ...confirmed, pickupDeclined };
-      assert.notEqual(buildReservation(trip, lastDay, false).status, 'past');
-      assert.equal(buildReservation(trip, dayAfter, false).status, 'past');
+      assert.notEqual(buildReservation(trip, lastDay).status, 'past');
+      assert.equal(buildReservation(trip, dayAfter).status, 'past');
     }
   });
 
-  it('offers a magic link through check-out day, if the caller may open the account', () => {
-    const lastDay = confirmed.departureDate;
-    const dayAfter = addDaysToIsoDate(lastDay, 1);
-    const isOffered = (day: string, mayOpenAccount: boolean) =>
-      buildReservation(confirmed, day, mayOpenAccount).canCreateMagicLink;
-    assert.equal(isOffered(lastDay, true), true);
-    assert.equal(isOffered(dayAfter, true), false);
-    assert.equal(isOffered(today, false), false);
+  it('offers a magic link through check-out day, while there is no confirmed flight', () => {
+    const lastDay = unsubmitted.departureDate;
+    const isOffered = (changes: Partial<InternationalTripDoc>, day = today) =>
+      buildReservation({ ...unsubmitted, ...changes }, day).canCreateMagicLink;
+    assert.equal(isOffered({}), true);
+    assert.equal(isOffered({}, lastDay), true);
+    assert.equal(isOffered({}, addDaysToIsoDate(lastDay, 1)), false);
+    assert.equal(isOffered({ lastAttemptedFlightDetails: draft }), true);
+    assert.equal(isOffered({ pickupDeclined: true }), true);
+    assert.equal(isOffered({ flightDetails: draft }), false);
+    assert.equal(isOffered({ flightDetails: draft, pickupDeclined: true }), false);
   });
 });

@@ -43,7 +43,7 @@ describe('App', () => {
             signOut,
           },
         },
-        { provide: ResortsService, useValue: { load: async () => [] } },
+        { provide: ResortsService, useValue: { load: async () => null } },
       ],
     }).compileComponents();
   }

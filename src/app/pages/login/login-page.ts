@@ -2,7 +2,9 @@ import { Component, inject, signal } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { filter, firstValueFrom } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/auth-service';
+import { ResortsService } from '../../core/resorts-service';
 import { TripsService } from '../../core/trips-service';
 
 @Component({
@@ -12,6 +14,7 @@ import { TripsService } from '../../core/trips-service';
 })
 export class LoginPage {
   private readonly authService = inject(AuthService);
+  private readonly resortsService = inject(ResortsService);
   private readonly router = inject(Router);
   private readonly loadedStatus = toObservable(inject(TripsService).status).pipe(
     filter((status) => status !== 'idle' && status !== 'loading'),
@@ -19,6 +22,7 @@ export class LoginPage {
 
   private readonly queryParams = inject(ActivatedRoute).snapshot.queryParamMap;
   protected readonly forResort = this.queryParams.get('for') === 'resort';
+  protected readonly reviewerAccount = environment.reviewerDomain || 'company Google';
   protected readonly signingIn = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
@@ -30,9 +34,10 @@ export class LoginPage {
     this.errorMessage.set(null);
 
     try {
-      await this.authService.signInWithGoogle();
+      const { uid } = await this.authService.signInWithGoogle();
       await this.router.navigate(
-        this.forResort ? this.findResortPage() : [await this.findStartPage()],
+        (await this.resortsService.findStaffPage(uid)) ??
+          (this.forResort ? this.findResortPage() : [await this.findStartPage()]),
       );
     } catch (error: unknown) {
       const code = (error as { code?: string })?.code ?? '';
@@ -53,7 +58,7 @@ export class LoginPage {
     return resortId ? ['/resorts', resortId] : ['/resorts'];
   }
 
-  /** Accounts without trips skip the trips page, so resort staff go straight to their arrivals. */
+  /** Accounts without trips skip the trips page. */
   private async findStartPage(): Promise<string> {
     const status = await firstValueFrom(this.loadedStatus);
     return status === 'empty' ? '/no-trips' : '/trips';

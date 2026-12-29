@@ -39,7 +39,7 @@ describe('AdminPage', () => {
         arrivalTime: '15:20',
       },
     },
-    { ...base, name: 'Cai Test', legID: '905104', status: 'no-pickup', canCreateMagicLink: false },
+    { ...base, name: 'Cai Test', legID: '905104', status: 'no-pickup' },
   ];
   const ready: ReservationsResult = { kind: 'ready', reservations };
 
@@ -172,7 +172,7 @@ describe('AdminPage', () => {
     });
     afterEach(() => vi.unstubAllGlobals());
 
-    it('offers one only where the server says so, and says why other people have none', async () => {
+    it('offers one only where the server says so', async () => {
       const past: Reservation = { ...base, name: 'Dee Test', legID: '905200', status: 'past' };
       const { el } = await setup({
         kind: 'ready',
@@ -183,8 +183,8 @@ describe('AdminPage', () => {
       );
       expect(cells).toEqual([
         'Create Link for Ana Test, leg 904218',
-        'Another person',
-        'Another person',
+        '',
+        'Create Link for Cai Test, leg 905104',
         '',
       ]);
     });

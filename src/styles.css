@@ -577,9 +577,13 @@ button[aria-disabled='true'] {
   .app-header,
   .sky-backdrop,
   .back-nav,
-  button,
-  app-confetti {
+  button {
     display: none !important;
+  }
+
+  /* With display: none, it would start again after printing */
+  app-confetti {
+    visibility: hidden;
   }
 
   body {

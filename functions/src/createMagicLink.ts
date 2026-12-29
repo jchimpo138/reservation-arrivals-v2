@@ -1,32 +1,43 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { getFirestore, Timestamp, type DocumentSnapshot } from 'firebase-admin/firestore';
+import { getFirestore, Timestamp, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
-import { DEMO_GUEST_TRIP_PATHS } from '../../shared/demo-guests';
 import {
   validateLegId,
   type CreateMagicLinkResponse,
   type InternationalTripDoc,
 } from '../../shared/flight-info.schema';
-import { requireReviewer } from './accessibleResorts';
+import { readAccess } from './accessibleResorts';
 import { isStayOver } from './activeTrip';
 
 /**
- * The caller's own trip or, for a reviewer on the Admin page, a made-up guest's. Never another
- * reviewer's, because a link opens the whole account, with that person's real name and email.
+ * The trip, if the caller may make a link to ask for its flight: an admin for any guest without a
+ * confirmed one, and staff for those that their resort is waiting for. Guests are sent their links
+ * and can't make any.
  */
 async function readLinkableTrip(
   request: CallableRequest,
-  uid: string,
   legID: string,
-): Promise<DocumentSnapshot> {
-  const db = getFirestore();
-  const ownTrip = await db.doc(`users/${uid}/trips/${legID}`).get();
-  const demoGuestPath = DEMO_GUEST_TRIP_PATHS.find((path) => path.endsWith(`/trips/${legID}`));
-  if (ownTrip.exists || !demoGuestPath) {
-    return ownTrip;
+): Promise<QueryDocumentSnapshot | null> {
+  const { role, resorts } = await readAccess(request);
+  if (role === 'guest') {
+    return null;
   }
-  await requireReviewer(request);
-  return db.doc(demoGuestPath).get();
+  const { docs } = await getFirestore()
+    .collectionGroup('trips')
+    .where('legID', '==', legID)
+    .limit(2)
+    .get();
+  // A leg belongs to one guest. If two ever shared one, the link could open the wrong account
+  if (docs.length !== 1) {
+    return null;
+  }
+  const trip = docs[0].data() as InternationalTripDoc;
+  const mayAsk =
+    !trip.flightDetails &&
+    !isStayOver(trip) &&
+    resorts.some(({ name }) => name === trip.resortName) &&
+    (role === 'admin' || !trip.pickupDeclined);
+  return mayAsk ? docs[0] : null;
 }
 
 export const createMagicLink = onCall(async (request): Promise<CreateMagicLinkResponse> => {
@@ -47,8 +58,8 @@ export const createMagicLink = onCall(async (request): Promise<CreateMagicLinkRe
   }
 
   const { legID } = legCheck;
-  const tripSnap = await readLinkableTrip(request, request.auth.uid, legID);
-  if (!tripSnap.exists || isStayOver(tripSnap.data() as InternationalTripDoc)) {
+  const tripSnap = await readLinkableTrip(request, legID);
+  if (!tripSnap) {
     throw new HttpsError('permission-denied', 'No matching trip found.');
   }
 
@@ -58,6 +69,7 @@ export const createMagicLink = onCall(async (request): Promise<CreateMagicLinkRe
   await getFirestore().collection('magicLinks').doc(tokenHash).set({
     uid: tripSnap.ref.parent.parent!.id,
     legID,
+    createdBy: request.auth.uid,
     createdAt: Timestamp.now(),
   });
 

@@ -4,7 +4,7 @@ import { getTripCardStatusView, isPendingLockStale } from './trip-status';
 describe('trip-status badge & staleness derivation', () => {
   const localToday = '2026-12-27';
   const baseNowMs = Date.parse('2026-12-27T18:00:00.000Z');
-  const [trip1, trip2, trip3] = buildSeedTrips(localToday, '2026-12-27T12:00:00.000Z');
+  const [trip1, trip2, trip3] = buildSeedTrips(localToday);
 
   it('shows Action Needed + 7-day urgency chip on Trip 1 (+7d) and omits urgency chip on Trip 2 (+21d)', () => {
     const view1 = getTripCardStatusView(trip1, baseNowMs, localToday);

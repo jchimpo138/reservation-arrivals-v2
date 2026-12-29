@@ -1,3 +1,4 @@
+import { createFlightConfirmationNumber } from './flight-confirmation-number';
 import {
   addDaysToIsoDate,
   diffIsoDateDays,
@@ -17,8 +18,9 @@ const NOT_SUBMITTED = {
   pendingStartedAt: null,
   lastSubmissionId: null,
   hasUncertainPriorAttempt: false,
-  submittedAt: null,
-  updatedAt: null,
+  flightConfirmationNumber: null,
+  flightFirstConfirmedAtMs: null,
+  flightLastUpdatedAtMs: null,
   editCount: 0,
   lastError: null,
   lastMode: null,
@@ -99,7 +101,7 @@ function formatConfirmationNumber(number: number): string {
  */
 export function buildSeedTrips(
   baseIsoDate: string,
-  seededAtIso: string = new Date().toISOString(),
+  seededAtMs = Date.now(),
   guestNumber = 0
 ): InternationalTripDoc[] {
   if (!isValidIsoCalendarDate(baseIsoDate)) {
@@ -179,8 +181,9 @@ export function buildSeedTrips(
       pendingStartedAt: null,
       lastSubmissionId: 'seed-initial',
       hasUncertainPriorAttempt: false,
-      submittedAt: seededAtIso,
-      updatedAt: seededAtIso,
+      flightConfirmationNumber: createFlightConfirmationNumber(),
+      flightFirstConfirmedAtMs: seededAtMs,
+      flightLastUpdatedAtMs: seededAtMs,
       editCount: 0,
       lastError: null,
       lastMode: 'dry_run',

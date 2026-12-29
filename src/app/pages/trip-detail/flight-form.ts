@@ -123,8 +123,8 @@ export class FlightForm implements OnInit {
   readonly value = model.required<FlightFormValue>();
   /** There is a confirmed flight to go back to. */
   readonly canCancel = input(false);
-  /** The resort has the details as they are in the form. */
-  readonly confirmed = output<void>();
+  /** The resort has the details as they are in the form. Carries their confirmation number. */
+  readonly confirmed = output<string | null>();
   readonly cancelled = output<void>();
 
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
@@ -343,7 +343,7 @@ export class FlightForm implements OnInit {
       return []; // The guest left, or the trip already showed that the details arrived
     }
     if (result.kind === 'outcome' && result.outcome === 'submitted') {
-      this.confirmed.emit();
+      this.confirmed.emit(result.flightConfirmationNumber ?? null);
       return [];
     }
 

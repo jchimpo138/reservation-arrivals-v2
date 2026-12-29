@@ -38,6 +38,21 @@ h4 {
   font-variant-numeric: tabular-nums;
 }
 
+.arrival.with-link {
+  grid-template-columns: 6.75rem repeat(3, 1fr) 8rem;
+  align-items: start;
+}
+
+.link .btn {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.9rem;
+  font-size: 0.88rem;
+}
+
+h3 + .sub {
+  margin: 0 0 0.7rem;
+}
+
 section[aria-labelledby='awaiting-heading'] .arrival {
   border-left-color: var(--status-action-border);
 }
@@ -71,7 +86,8 @@ section[aria-labelledby='no-pickup-heading'] .arrival {
 }
 
 @media (max-width: 600px) {
-  .arrival {
+  .arrival,
+  .arrival.with-link {
     grid-template-columns: 1fr 1fr;
   }
 

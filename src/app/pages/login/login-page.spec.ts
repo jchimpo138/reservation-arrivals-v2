@@ -1,7 +1,9 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/auth-service';
+import { ResortsService } from '../../core/resorts-service';
 import { type TripsLoadStatus, TripsService } from '../../core/trips-service';
 import { LoginPage } from './login-page';
 
@@ -9,6 +11,7 @@ describe('LoginPage', () => {
   function setup(signInImpl: () => Promise<unknown>, queryParams = {}) {
     const signInWithGoogle = vi.fn(signInImpl);
     const status = signal<TripsLoadStatus>('idle');
+    const findStaffPage = vi.fn<ResortsService['findStaffPage']>().mockResolvedValue(null);
     TestBed.configureTestingModule({
       imports: [LoginPage],
       providers: [
@@ -18,6 +21,7 @@ describe('LoginPage', () => {
           useValue: { signInWithGoogle },
         },
         { provide: TripsService, useValue: { status } },
+        { provide: ResortsService, useValue: { findStaffPage } },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { queryParamMap: convertToParamMap(queryParams) } },
@@ -28,7 +32,7 @@ describe('LoginPage', () => {
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(LoginPage);
-    return { fixture, signInWithGoogle, navigateSpy, status };
+    return { fixture, signInWithGoogle, navigateSpy, status, findStaffPage };
   }
 
   it('waits for the trips after Google sign-in, then opens /trips', async () => {
@@ -69,6 +73,23 @@ describe('LoginPage', () => {
     }
   });
 
+  it('takes resort staff straight to their own resort, whatever they asked for', async () => {
+    for (const queryParams of [{}, { for: 'resort', resortId: 'another' }]) {
+      const { fixture, navigateSpy, status, findStaffPage } = setup(
+        () => Promise.resolve({ uid: 'staff-1' }),
+        queryParams,
+      );
+      findStaffPage.mockResolvedValue(['/resorts', 'beach']);
+      status.set('ready'); // Even if they have trips of their own
+      await fixture.whenStable();
+      (fixture.nativeElement as HTMLElement).querySelector('button')?.click();
+      await fixture.whenStable();
+      expect(findStaffPage).toHaveBeenCalledWith('staff-1');
+      expect(navigateSpy).toHaveBeenCalledExactlyOnceWith(['/resorts', 'beach']);
+      TestBed.resetTestingModule();
+    }
+  });
+
   it('speaks to resort staff and returns them to the resort page they asked for', async () => {
     for (const [queryParams, page] of [
       [{ for: 'resort' }, ['/resorts']],
@@ -78,6 +99,7 @@ describe('LoginPage', () => {
       await fixture.whenStable();
       const el = fixture.nativeElement as HTMLElement;
       expect(el.querySelector('h2')?.textContent).toContain("your resort's arrivals");
+      expect(el.querySelector('.dev-card')).toBeNull();
 
       (el.querySelector('button') as HTMLButtonElement).click();
       await fixture.whenStable();
@@ -86,21 +108,31 @@ describe('LoginPage', () => {
     }
   });
 
-  it('tells guests before they sign in that testers will see their name', async () => {
+  it('has a card for the dev team, and ends the sign-in card with the demo disclaimer', async () => {
     const { fixture } = setup(() => Promise.resolve());
     await fixture.whenStable();
-    const text = (fixture.nativeElement as HTMLElement).textContent!.replace(/\s+/g, ' ');
-    expect(text).toContain('Any Google account gets a sample trip');
-    expect(text).toContain('can see your name and what you enter');
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.dev-card h2')?.textContent).toBe('Dev team reviewing the app?');
+    expect(el.querySelector('.dev-card p')?.textContent).toBe(
+      'Use your company Google account for full admin access.',
+    );
+    expect(el.querySelector('.auth-card')?.lastElementChild?.textContent?.trim()).toBe(
+      '* This is a demo, not a real travel site.',
+    );
   });
 
-  it('says how long a reservation link works', async () => {
-    const { fixture } = setup(() => Promise.resolve());
-    await fixture.whenStable();
-    const note = (fixture.nativeElement as HTMLElement).querySelector('.auth-footnote');
-    const text = note?.textContent?.replace(/\s+/g, ' ');
-    expect(text).toContain('through your check-out day in case of flight delay.');
-    expect(text).not.toContain('anytime');
+  it("names the dev team's email domain when the private settings have it", async () => {
+    const settings = environment as { reviewerDomain?: string };
+    const original = settings.reviewerDomain;
+    settings.reviewerDomain = 'reviewers.example';
+    try {
+      const { fixture } = setup(() => Promise.resolve());
+      await fixture.whenStable();
+      const text = (fixture.nativeElement as HTMLElement).querySelector('.dev-card p')?.textContent;
+      expect(text).toBe('Use your reviewers.example account for full admin access.');
+    } finally {
+      settings.reviewerDomain = original;
+    }
   });
 
   it('displays cancellation message when Google popup is closed by user', async () => {

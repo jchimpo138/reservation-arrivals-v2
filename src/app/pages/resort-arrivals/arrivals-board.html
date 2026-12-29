@@ -49,9 +49,12 @@
     Waiting for Flight Details ({{ arrivals().awaitingDetails.length }})
   </h3>
   @if (arrivals().awaitingDetails.length > 0) {
+    <p class="sub">
+      Create a magic link to ask a guest for their flight details. This demo doesn't email it.
+    </p>
     <ul class="arrival-list">
       @for (booking of arrivals().awaitingDetails; track $index) {
-        <li class="card arrival">
+        <li class="card arrival with-link">
           <p class="when">{{ booking.checkInDate | date: 'MMM d' }}</p>
           <p>Check-in</p>
           <p>
@@ -59,6 +62,12 @@
             <br />{{ booking.numInParty }} {{ booking.numInParty === 1 ? 'guest' : 'guests' }}
           </p>
           <p>{{ booking.confirmationNumber }}</p>
+          <p class="link">
+            <button type="button" class="btn btn-secondary" (click)="requestLink(booking)">
+              Create Link
+              <span class="sr-only">for {{ booking.name }}, {{ booking.confirmationNumber }}</span>
+            </button>
+          </p>
           @if (booking.hasUnconfirmedDetails) {
             <p class="notes">
               <span class="badge badge-warning">

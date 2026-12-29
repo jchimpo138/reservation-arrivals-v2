@@ -1,25 +1,39 @@
-@if (resorts().length > 1) {
+@if (access(); as account) {
   <nav aria-label="Main">
     <ul>
-      <li>
-        <a
-          class="nav-item"
-          routerLink="/trips"
-          routerLinkActive="current"
-          [ariaCurrentWhenActive]="true"
-          >My Flights</a
-        >
-      </li>
-      <li><app-resorts-menu [resorts]="resorts()" /></li>
-      <li>
-        <a
-          class="nav-item"
-          routerLink="/admin"
-          routerLinkActive="current"
-          [ariaCurrentWhenActive]="true"
-          >Admin</a
-        >
-      </li>
+      @if (account.role === 'resort') {
+        <li>
+          <a
+            class="nav-item"
+            [routerLink]="['/resorts', account.resorts[0].id]"
+            routerLinkActive="current"
+            [ariaCurrentWhenActive]="true"
+            >Resort Arrivals</a
+          >
+        </li>
+      } @else {
+        <li>
+          <a
+            class="nav-item"
+            routerLink="/trips"
+            routerLinkActive="current"
+            [ariaCurrentWhenActive]="true"
+            >My Flights</a
+          >
+        </li>
+      }
+      @if (account.role === 'admin') {
+        <li><app-resorts-menu [resorts]="account.resorts" /></li>
+        <li>
+          <a
+            class="nav-item"
+            routerLink="/admin"
+            routerLinkActive="current"
+            [ariaCurrentWhenActive]="true"
+            >Admin</a
+          >
+        </li>
+      }
     </ul>
   </nav>
 }

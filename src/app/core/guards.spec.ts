@@ -15,7 +15,7 @@ describe('route guards', () => {
   const routeStub = { params: {} } as ActivatedRouteSnapshot;
   const stateStub = {} as RouterStateSnapshot;
 
-  const load = vi.fn<ResortsService['load']>();
+  const findStaffPage = vi.fn<ResortsService['findStaffPage']>();
 
   function configureWithUser(user: User | null): Router {
     TestBed.configureTestingModule({
@@ -27,7 +27,7 @@ describe('route guards', () => {
             waitUntilReady: vi.fn().mockResolvedValue(user),
           },
         },
-        { provide: ResortsService, useValue: { load } },
+        { provide: ResortsService, useValue: { findStaffPage } },
       ],
     });
     return TestBed.inject(Router);
@@ -63,20 +63,17 @@ describe('route guards', () => {
     const router = configureWithUser({ uid: 'u-1' } as User);
     const run = () => TestBed.runInInjectionContext(() => noTripsGuard(routeStub, stateStub));
 
-    const beach = { id: 'beach', name: 'Beach Resort' };
-    load.mockResolvedValueOnce([beach]);
+    findStaffPage.mockResolvedValueOnce(['/resorts', 'beach']);
     expect(router.serializeUrl((await run()) as UrlTree)).toBe('/resorts/beach');
-    load.mockResolvedValueOnce([]);
-    expect(await run()).toBe(true);
-    load.mockResolvedValueOnce([beach, { id: 'city', name: 'City Resort' }]); // A tester
+    findStaffPage.mockResolvedValueOnce(null);
     expect(await run()).toBe(true);
 
     // Signed out: authGuard answers, so there is no account to look up
     TestBed.resetTestingModule();
     configureWithUser(null);
-    load.mockClear();
+    findStaffPage.mockClear();
     expect(await run()).toBe(true);
-    expect(load).not.toHaveBeenCalled();
+    expect(findStaffPage).not.toHaveBeenCalled();
   });
 
   it('guestOnlyGuard redirects authenticated users to /trips and allows guests', async () => {

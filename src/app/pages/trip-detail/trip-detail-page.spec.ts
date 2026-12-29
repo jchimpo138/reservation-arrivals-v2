@@ -32,7 +32,7 @@ import { TripDetailPage } from './trip-detail-page';
 
 describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
   const localToday = '2026-12-27';
-  const seedTrips = buildSeedTrips(localToday, '2026-12-27T12:00:00.000Z');
+  const seedTrips = buildSeedTrips(localToday);
 
   function setup(options: {
     legID: string;
@@ -55,7 +55,12 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
     const retry = vi.fn();
     const submitFlightInfo = vi.fn(
       options.submitImpl ??
-        (async () => ({ kind: 'outcome' as const, outcome: 'submitted' as const, mode: 'dry_run' as const }))
+        (async (): Promise<FlightSubmissionCallResult> => ({
+          kind: 'outcome',
+          outcome: 'submitted',
+          mode: 'dry_run',
+          flightConfirmationNumber: 'FLT-7K3M-9QXC',
+        }))
     );
 
     TestBed.configureTestingModule({
@@ -960,6 +965,71 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
       expect(el.querySelector('app-confetti')).not.toBeNull();
       expect(document.activeElement?.getAttribute('data-testid')).toBe('flight-confirmation');
     }
+  });
+
+  it('shows the number of the flight on the page, even before the trip is updated', async () => {
+    const answers = ['FLT-BBBB-2222', undefined];
+    const { fixture, trips } = setup({
+      legID: '905104',
+      status: 'ready',
+      submitImpl: async () => ({
+        kind: 'outcome',
+        outcome: 'submitted',
+        flightConfirmationNumber: answers.shift(),
+      }),
+    });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const shownNumber = () => el.querySelector('.confirmation-code')?.textContent ?? null;
+    const send = async (flightNumber: string) => {
+      await clickEdit(fixture);
+      setInput(el, '#field-flight-number', flightNumber);
+      (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+      await fixture.whenStable();
+      expect(shownFlight(el)).toContain(flightNumber);
+    };
+    const update = async (changes: Partial<InternationalTripDoc>) => {
+      trips.update((all) => all.map((t) => (t.legID === '905104' ? { ...t, ...changes } : t)));
+      await fixture.whenStable();
+    };
+    const { flightConfirmationNumber: before, flightDetails } = seedTrips[2];
+    expect(shownNumber()).toBe(before);
+
+    await send('DL10');
+    expect(shownNumber()).toBe('FLT-BBBB-2222');
+    await update({ submissionStatus: 'pending' }); // Late news about the same submission
+    expect(shownNumber()).toBe('FLT-BBBB-2222');
+    await update({
+      submissionStatus: 'submitted',
+      flightDetails: { ...flightDetails!, flightNumber: 'DL10' },
+      flightConfirmationNumber: 'FLT-BBBB-2222',
+    });
+    expect(shownNumber()).toBe('FLT-BBBB-2222');
+
+    // Without a number in the answer, none is better than the one of the flight before
+    await send('DL20');
+    expect(shownNumber()).toBeNull();
+    await update({
+      flightDetails: { ...flightDetails!, flightNumber: 'DL20' },
+      flightConfirmationNumber: 'FLT-CCCC-3333',
+    });
+    expect(shownNumber()).toBe('FLT-CCCC-3333');
+  });
+
+  it('prints a confirmed flight, but not while the form is open', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    const { fixture } = setup({ legID: '905104', status: 'ready' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const button = () =>
+      el.querySelector<HTMLButtonElement>('[aria-label="Print your flight details"]');
+
+    button()!.click();
+    expect(print).toHaveBeenCalledOnce();
+    print.mockRestore();
+
+    await clickEdit(fixture);
+    expect(button()).toBeNull();
   });
 
   it('fills in the airline code, but keeps a different code the guest types', async () => {

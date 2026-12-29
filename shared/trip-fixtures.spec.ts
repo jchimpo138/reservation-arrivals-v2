@@ -39,7 +39,7 @@ describe('demo trips', () => {
   });
 
   it('gives every reviewer the same trips under their own name and booking numbers', () => {
-    const guests = Array.from({ length: 132 }, (_, n) => buildSeedTrips('2027-01-01', 'now', n));
+    const guests = Array.from({ length: 132 }, (_, n) => buildSeedTrips('2027-01-01', 0, n));
     assert.equal(new Set(guests.map(([trip]) => trip.name)).size, guests.length);
     assert.ok(guests.every(([first, ...rest]) => rest.every((t) => t.name === first.name)));
 
@@ -62,6 +62,23 @@ describe('demo trips', () => {
     assert.deepEqual({ ...guests[7][0], name, resID, legID, confirmationNumber }, guests[0][0]);
   });
 
+  it('numbers and dates every confirmed flight, and only those', () => {
+    const now = new Date('2027-01-01T00:00:00.000Z');
+    const all = [
+      ...Array.from({ length: 9 }, (_, n) => buildSeedTrips('2027-01-01', now.getTime(), n)).flat(),
+      ...buildDemoGuestTrips(now),
+      buildVisitorTrip('2027-01-01', 'V', 1),
+    ];
+    const confirmed = all.filter((t) => t.flightDetails);
+    assert.equal(new Set(confirmed.map((t) => t.flightConfirmationNumber)).size, confirmed.length);
+    for (const trip of all) {
+      const dates = [trip.flightFirstConfirmedAtMs, trip.flightLastUpdatedAtMs];
+      const expected = trip.flightDetails ? now.getTime() : null;
+      assert.deepEqual(dates, [expected, expected], trip.legID);
+      assert.equal(trip.flightConfirmationNumber !== null, trip.flightDetails !== null, trip.legID);
+    }
+  });
+
   it('gives a visitor one trip in their own name, a week before check-in and without a flight', () => {
     const visit = buildVisitorTrip('2027-01-01', 'Maria García', 1);
     assert.equal(visit.name, 'Maria García');
@@ -74,7 +91,7 @@ describe('demo trips', () => {
 
   it('gives no visitor the booking numbers of anyone else', () => {
     const visits = Array.from({ length: 500 }, (_, n) => buildVisitorTrip('2027-01-01', 'V', n + 1));
-    const reviewers = Array.from({ length: 132 }, (_, n) => buildSeedTrips('2027-01-01', 'now', n));
+    const reviewers = Array.from({ length: 132 }, (_, n) => buildSeedTrips('2027-01-01', 0, n));
     const others = [...reviewers.flat(), ...buildDemoGuestTrips(new Date())];
     for (const field of ['resID', 'legID', 'confirmationNumber'] as const) {
       const own = new Set(visits.map((t) => t[field]));
@@ -97,7 +114,7 @@ describe('demo trips', () => {
 });
 
 describe('buildTripDateRefresh', () => {
-  const [unsubmitted, , confirmed] = buildSeedTrips('2027-01-01', '2027-01-01T00:00:00.000Z');
+  const [unsubmitted, , confirmed] = buildSeedTrips('2027-01-01');
 
   it('moves the stay, the confirmed flight and the draft by the same number of days', () => {
     const flight = confirmed.flightDetails!;

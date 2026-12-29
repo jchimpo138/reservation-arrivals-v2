@@ -2,6 +2,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import type { User } from 'firebase/auth';
+import type { GetResortsResponse } from '../../shared/flight-info.schema';
 import { AuthService } from './core/auth-service';
 import { ResortsService } from './core/resorts-service';
 import { MainNav } from './main-nav';
@@ -12,10 +13,13 @@ class StubPage {}
 describe('MainNav', () => {
   const BEACH = { id: 'beach', name: 'Beach Resort' };
   const CITY = { id: 'city', name: 'City Resort' };
+  const ADMIN: GetResortsResponse = { role: 'admin', resorts: [BEACH, CITY] };
+  const STAFF: GetResortsResponse = { role: 'resort', resorts: [BEACH] };
+  const GUEST: GetResortsResponse = { role: 'guest', resorts: [] };
 
   function setup() {
     const user = signal<User | null>({ uid: 'tester' } as User);
-    const load = vi.fn<ResortsService['load']>().mockResolvedValue([BEACH, CITY]);
+    const load = vi.fn<ResortsService['load']>().mockResolvedValue(ADMIN);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: '**', component: StubPage }]),
@@ -40,7 +44,7 @@ describe('MainNav', () => {
     return { fixture, el, user, load, items, marked, goTo };
   }
 
-  it('gives testers their flights, the resorts and Admin, and marks where they are', async () => {
+  it('gives admins their flights, the resorts and Admin, and marks where they are', async () => {
     const { fixture, el, items, marked, goTo } = setup();
     await fixture.whenStable();
     expect(items()).toEqual(['My Flights', 'Resort Arrivals ▾', 'Admin']);
@@ -55,7 +59,7 @@ describe('MainNav', () => {
     expect(marked()).toEqual(['Admin']);
   });
 
-  it('stays in place when a tester signs in again through their own magic link', async () => {
+  it('stays in place when an admin signs in again through their own magic link', async () => {
     const { fixture, el, user, load } = setup();
     await fixture.whenStable();
     const nav = el.querySelector('nav');
@@ -65,23 +69,41 @@ describe('MainNav', () => {
     expect(el.querySelector('nav')).toBe(nav);
   });
 
-  it('comes back on the next page if the list could not be loaded', async () => {
+  it('comes back on the next page if the access could not be loaded', async () => {
     const { fixture, load, items, goTo } = setup();
-    load.mockResolvedValueOnce([]);
+    load.mockResolvedValueOnce(null);
     await fixture.whenStable();
     expect(items()).toEqual([]);
     await goTo('/trips');
     expect(items()).toHaveLength(3);
   });
 
-  it('is not there for resort staff, guests and visitors', async () => {
-    const { fixture, el, user, load } = setup();
-    for (const resorts of [[BEACH], []]) {
-      load.mockResolvedValueOnce(resorts);
-      user.set({ uid: `with-${resorts.length}` } as User);
-      await fixture.whenStable();
+  it('gives guests only their flights, and resort staff only their resort', async () => {
+    const { fixture, el, user, load, items } = setup();
+    await fixture.whenStable();
+    expect(items()).toHaveLength(3);
+    // Each signs in right after an admin or the other, whose menu must not stay behind
+    for (const [access, label, address] of [
+      [GUEST, 'My Flights', '/trips'],
+      [STAFF, 'Resort Arrivals', '/resorts/beach'],
+      [GUEST, 'My Flights', '/trips'],
+    ] as const) {
+      let answer!: (access: GetResortsResponse) => void;
+      load.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      user.set({ uid: `${access.role}-${label}-${Math.random()}` } as User);
+      TestBed.tick();
       expect(el.querySelector('nav')).toBeNull();
+      answer(access);
+      await fixture.whenStable();
+      expect(items()).toEqual([label]);
+      const links = [...el.querySelectorAll('nav a')].map((a) => a.getAttribute('href'));
+      expect(links).toEqual([address]);
     }
+  });
+
+  it('is not there for visitors who are signed out', async () => {
+    const { fixture, el, user, load } = setup();
+    await fixture.whenStable();
     load.mockClear();
     user.set(null);
     await fixture.whenStable();

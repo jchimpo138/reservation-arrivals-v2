@@ -2,8 +2,8 @@ import { Component, computed, inject, resource, signal, untracked } from '@angul
 import type { Reservation } from '../../../../shared/flight-info.schema';
 import { AuthService } from '../../core/auth-service';
 import { LocalTimePipe } from '../../core/local-time-pipe';
+import { MagicLinkDialog } from '../../core/magic-link-dialog';
 import { ReservationsService } from '../../core/reservations-service';
-import { MagicLinkDialog } from './magic-link-dialog';
 import { ReservationFilterBar } from './reservation-filter-bar';
 import {
   DEFAULT_SORT,

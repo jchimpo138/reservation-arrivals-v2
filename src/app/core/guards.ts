@@ -28,8 +28,8 @@ export const noTripsGuard: CanActivateFn = async () => {
   const resortsService = inject(ResortsService);
   const router = inject(Router);
   const user = await authService.waitUntilReady();
-  const resorts = user !== null ? await resortsService.load(user.uid) : [];
-  return resorts.length === 1 ? router.createUrlTree(['/resorts', resorts[0].id]) : true;
+  const staffPage = user !== null ? await resortsService.findStaffPage(user.uid) : null;
+  return staffPage ? router.createUrlTree(staffPage) : true;
 };
 
 export const guestOnlyGuard: CanActivateFn = async () => {

@@ -7,7 +7,6 @@ import {
   type Reservation,
   type ReservationStatus,
 } from '../../shared/flight-info.schema';
-import { DEMO_GUEST_TRIP_PATHS } from '../../shared/demo-guests';
 import { RESORTS } from '../../shared/resorts';
 import { requireReviewer } from './accessibleResorts';
 
@@ -22,11 +21,7 @@ function readStatus(trip: InternationalTripDoc, today: string): ReservationStatu
 }
 
 /** Picks out what the Admin page shows, leaving out account IDs, comments and submission errors. */
-export function buildReservation(
-  trip: InternationalTripDoc,
-  today: string,
-  mayOpenAccount: boolean,
-): Reservation {
+export function buildReservation(trip: InternationalTripDoc, today: string): Reservation {
   const status = readStatus(trip, today);
   const flight = trip.pickupDeclined ? null : trip.flightDetails;
   return {
@@ -43,7 +38,7 @@ export function buildReservation(
     hasUnconfirmedDetails:
       (status === 'needs-info' || status === 'confirmed') &&
       trip.lastAttemptedFlightDetails !== null,
-    canCreateMagicLink: mayOpenAccount && status !== 'past',
+    canCreateMagicLink: !trip.flightDetails && status !== 'past',
     flight: flight && {
       flightNumber: flight.flightNumber,
       arrivalDate: flight.arrivalDate,
@@ -55,7 +50,6 @@ export function buildReservation(
 /** Every reservation at every resort, one entry per leg. */
 export const getReservations = onCall(async (request): Promise<GetReservationsResponse> => {
   await requireReviewer(request);
-  const ownTrips = `users/${request.auth!.uid}/trips/`;
 
   const now = new Date();
   const todayAt = new Map<string, string>(
@@ -70,10 +64,7 @@ export const getReservations = onCall(async (request): Promise<GetReservationsRe
   return {
     reservations: tripsSnap.docs.map((doc) => {
       const trip = doc.data() as InternationalTripDoc;
-      const { path } = doc.ref;
-      // The same trips that createMagicLink accepts
-      const mayOpenAccount = path.startsWith(ownTrips) || DEMO_GUEST_TRIP_PATHS.includes(path);
-      return buildReservation(trip, todayAt.get(trip.resortName)!, mayOpenAccount);
+      return buildReservation(trip, todayAt.get(trip.resortName)!);
     }),
   };
 });

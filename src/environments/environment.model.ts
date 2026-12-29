@@ -20,4 +20,6 @@ export interface AppEnvironment {
   readonly emulatorPorts: EmulatorPorts;
   readonly functionsRegion: string;
   readonly firebase: FirebaseWebConfig;
+  /** The reviewers' email domain, for the sign-in page. Belongs in the private settings only. */
+  readonly reviewerDomain?: string;
 }
