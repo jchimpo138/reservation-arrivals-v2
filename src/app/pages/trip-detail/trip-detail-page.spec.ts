@@ -1,6 +1,12 @@
 import { ApplicationRef, computed, signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  type Navigation,
+  provideRouter,
+  Router,
+} from '@angular/router';
 import type { User } from 'firebase/auth';
 import { of } from 'rxjs';
 import {
@@ -15,6 +21,7 @@ import {
   type FlightSubmissionCallResult,
 } from '../../core/flight-submission-service';
 import { PickupService } from '../../core/pickup-service';
+import { OPEN_FLIGHT_FORM } from '../../core/open-flight-form';
 import { PERSISTENT_UNCERTAINTY_MESSAGE } from '../../core/trip-status';
 import {
   TRIPS_LOAD_ERROR_MESSAGE,
@@ -35,6 +42,8 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
       legID: string,
       payload: FlightInfoPayload
     ) => Promise<FlightSubmissionCallResult>;
+    /** Follows the "Edit Flight Info" link on My Flights. */
+    fromEditLink?: boolean;
   }) {
     const status = signal<TripsLoadStatus>(options.status);
     const trips = signal<InternationalTripDoc[]>(options.trips ?? seedTrips);
@@ -88,6 +97,10 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
 
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    if (options.fromEditLink) {
+      const navigation = { extras: { info: OPEN_FLIGHT_FORM } } as unknown as Navigation;
+      vi.spyOn(router, 'currentNavigation').mockReturnValue(navigation);
+    }
     const fixture = TestBed.createComponent(TripDetailPage);
     /** Leaves the page, as the menu does, and opens the trip again. */
     const reopen = async () => {
@@ -97,6 +110,21 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
       return reopened.nativeElement as HTMLElement;
     };
     return { fixture, retry, navigateSpy, submitFlightInfo, trips, status, user, nowMs, reopen };
+  }
+
+  function findButton(el: HTMLElement, label: string): HTMLButtonElement | undefined {
+    return [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
+  }
+
+  /** What the page says the resort has, or null when it shows no such box. */
+  function shownFlight(el: HTMLElement): string | null {
+    const box = el.querySelector('.flight-details');
+    return box && (box.textContent ?? '').replace(/\s+/g, ' ').trim();
+  }
+
+  async function clickEdit(fixture: ComponentFixture<TripDetailPage>): Promise<void> {
+    findButton(fixture.nativeElement, 'Edit Flight Details')!.click();
+    await fixture.whenStable();
   }
 
   function setInput(el: HTMLElement, selector: string, value: string): void {
@@ -213,19 +241,16 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
       numOfGuests: 2,
     });
     expect(Object.prototype.hasOwnProperty.call(calledPayload, 'comments')).toBe(false);
-    expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
+    expect(el.querySelector('form')).toBeNull();
+    expect(el.querySelector('[data-testid="flight-confirmation"]')?.textContent).toContain(
       'Flight details confirmed'
     );
-    expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
-      seedTrips[0].resortAddress
-    );
-    expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
-      'Jan 4, 2027 at'
+    expect(shownFlight(el)).toContain('Your Flight Details');
+    expect(shownFlight(el)).toContain('Jan 4, 2027 at');
+    expect(shownFlight(el)).toContain(
+      `Los Cabos International Airport (SJD) to ${seedTrips[0].resortName}`
     );
     expect(el.querySelector('.stay-dates')?.textContent).toContain('Jan 3, 2027 – Jan 7, 2027');
-    expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
-      'Los Cabos International Airport (SJD)'
-    );
     expect(el.querySelector('.trip-meta')?.textContent).toContain(
       'Los Cabos International Airport (SJD)'
     );
@@ -367,6 +392,7 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
   it('never writes to a half-typed date or time, and asks for the rest on submit', async () => {
     const { fixture, submitFlightInfo } = setup({ legID: '905104', status: 'ready' });
     await fixture.whenStable();
+    await clickEdit(fixture);
     const el = fixture.nativeElement as HTMLElement;
 
     for (const selector of ['#field-arrival-date', '#field-arrival-time']) {
@@ -520,13 +546,14 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
     expect(el.textContent).not.toContain(notice);
     save({ ...sent, airline: 'Changed Elsewhere' });
     el = await reopen();
-    expect(airline()).toBe('Changed Elsewhere');
-    expect(el.textContent).not.toContain(notice);
+    expect(shownFlight(el)).toContain('Changed Elsewhere');
+    expect(el.querySelector('form')).toBeNull();
   });
 
   it('never keeps a form that the guest left untouched', async () => {
     const { fixture, trips, reopen } = setup({ legID: '905104', status: 'ready' });
     await fixture.whenStable();
+    await clickEdit(fixture);
     trips.update((all) =>
       all.map((trip) =>
         trip.flightDetails
@@ -535,9 +562,10 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
       ),
     );
     await fixture.whenStable();
+    expect(shownFlight(fixture.nativeElement)).toContain('Changed Elsewhere');
     const el = await reopen();
-    expect(el.querySelector<HTMLInputElement>('#field-airline')?.value).toBe('Changed Elsewhere');
-    expect(el.textContent).not.toContain("hasn't been sent");
+    expect(shownFlight(el)).toContain('Changed Elsewhere');
+    expect(el.querySelector('form')).toBeNull();
   });
 
   it('puts the form away for a guest who needs no pickup, and brings it back as it was', async () => {
@@ -548,22 +576,29 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
       trips.update((all) => all.map((trip) => ({ ...trip, pickupDeclined })));
       await fixture.whenStable();
     };
+    await clickEdit(fixture);
     setInput(el, '#field-comments', 'Half-written note');
 
     await setDeclined(true);
     expect(el.querySelector('form')).toBeNull();
     expect(el.textContent).toContain('No Pickup Needed');
-    expect(el.textContent).not.toContain('Currently Confirmed Flight Details');
+    expect(shownFlight(el)).toBeNull();
 
     await setDeclined(false);
     expect(el.querySelector<HTMLTextAreaElement>('#field-comments')?.value).toBe(
       'Half-written note'
     );
-    expect(el.textContent).toContain('Currently Confirmed Flight Details');
+
+    findButton(el, 'Cancel')!.click();
+    await setDeclined(true);
+    expect(shownFlight(el)).toBeNull();
+    await setDeclined(false);
+    expect(shownFlight(el)).toContain('DL1482');
+    expect(el.querySelector('form')).toBeNull();
   });
 
-  it('moves keyboard focus along when the pickup choice puts its button elsewhere', async () => {
-    const { fixture, trips } = setup({ legID: '904218', status: 'ready' });
+  it.each(['904218', '905104'])('moves keyboard focus along when the pickup choice puts its button elsewhere (%s)', async (legID) => {
+    const { fixture, trips } = setup({ legID, status: 'ready' });
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
     const pickupButton = () => el.querySelector('app-pickup-choice button') as HTMLButtonElement;
@@ -613,7 +648,9 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
 
   it('returns keyboard focus to the rejected field or the outcome banner after submitting', async () => {
     const { fixture, submitFlightInfo } = setup({ legID: '905104', status: 'ready' });
+    submitFlightInfo.mockResolvedValue({ kind: 'transport_error' });
     await fixture.whenStable();
+    await clickEdit(fixture);
     const el = fixture.nativeElement as HTMLElement;
     const form = el.querySelector('form') as HTMLFormElement;
     const airline = el.querySelector('#field-airline') as HTMLInputElement;
@@ -646,6 +683,7 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
   it('says so when the server rejects the details without naming a field', async () => {
     const { fixture, submitFlightInfo } = setup({ legID: '905104', status: 'ready' });
     await fixture.whenStable();
+    await clickEdit(fixture);
     const el = fixture.nativeElement as HTMLElement;
     const form = el.querySelector('form') as HTMLFormElement;
 
@@ -670,9 +708,7 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
     form.dispatchEvent(new Event('submit'));
     await fixture.whenStable();
     expect(submitFlightInfo).toHaveBeenCalledTimes(3);
-    expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
-      'Flight details confirmed'
-    );
+    expect(el.querySelector('[data-testid="flight-confirmation"]')).not.toBeNull();
   });
 
   it('stops saying "please wait" once the other submission is over', async () => {
@@ -687,6 +723,7 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
     });
     submitFlightInfo.mockResolvedValue({ kind: 'outcome', outcome: 'already_in_progress' });
     await fixture.whenStable();
+    await clickEdit(fixture);
     const el = fixture.nativeElement as HTMLElement;
     setInput(el, '#field-comments', 'Typed in this tab');
     (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
@@ -718,6 +755,7 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
     const { fixture, submitFlightInfo, trips, reopen } = setup({ legID: '905104', status: 'ready' });
     submitFlightInfo.mockResolvedValue({ kind: 'outcome', outcome: 'uncertain_timeout' });
     await fixture.whenStable();
+    await clickEdit(fixture);
     let el = fixture.nativeElement as HTMLElement;
     const label = () => el.querySelector('button[type="submit"]')?.textContent?.trim();
     expect(label()).toBe('Update Flight Details');
@@ -752,6 +790,7 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
     const { fixture, submitFlightInfo, trips } = setup({ legID: '905104', status: 'ready' });
     submitFlightInfo.mockResolvedValue({ kind: 'transport_error' });
     await fixture.whenStable();
+    await clickEdit(fixture);
     const el = fixture.nativeElement as HTMLElement;
     const banner = () => el.querySelector('[data-testid="outcome-banner"]')?.textContent;
     setInput(el, '#field-comments', 'Two car seats');
@@ -766,9 +805,161 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
 
     trips.set([{ ...seedTrips[2], flightDetails: sent }]);
     await fixture.whenStable();
-    expect(banner()).toContain('Flight details confirmed');
-    expect(banner()).toContain('Two car seats');
-    expect(el.querySelector('button[type="submit"]')?.textContent).toContain('Update');
+    expect(el.querySelector('form')).toBeNull();
+    const confirmation = el.querySelector('[data-testid="flight-confirmation"]');
+    expect(confirmation?.textContent).toContain('Flight details confirmed');
+    expect(document.activeElement).toBe(confirmation);
+    expect(shownFlight(el)).toContain('Two car seats');
+  });
+
+  it('keeps what the guest typed after a lost reply when the earlier details turn out confirmed', async () => {
+    const { fixture, submitFlightInfo, trips } = setup({ legID: '905104', status: 'ready' });
+    submitFlightInfo.mockResolvedValue({ kind: 'transport_error' });
+    await fixture.whenStable();
+    await clickEdit(fixture);
+    const el = fixture.nativeElement as HTMLElement;
+    setInput(el, '#field-comments', 'Two car seats');
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+
+    setInput(el, '#field-comments', 'Three car seats');
+    trips.set([{ ...seedTrips[2], flightDetails: submitFlightInfo.mock.calls[0][1] }]);
+    await fixture.whenStable();
+    expect(el.querySelector<HTMLTextAreaElement>('#field-comments')?.value).toBe('Three car seats');
+    expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
+      "What you've changed since then hasn't been sent yet."
+    );
+    expect(shownFlight(el)).toContain('Two car seats');
+  });
+
+  it('shows a confirmed flight once, with the form only after choosing to edit it', async () => {
+    const { fixture } = setup({ legID: '905104', status: 'ready' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const flight = seedTrips[2].flightDetails!;
+
+    expect(el.querySelector('form')).toBeNull();
+    expect(el.querySelector('[data-testid="flight-confirmation"]')).toBeNull();
+    expect(el.textContent?.split(flight.flightNumber)).toHaveLength(2);
+    expect(findButton(el, "I don't need a pickup")).toBeTruthy();
+
+    await clickEdit(fixture);
+    expect(shownFlight(el)).toBeNull();
+    expect(findButton(el, 'Edit Flight Details')).toBeUndefined();
+    expect(el.querySelector<HTMLInputElement>('#field-flight-number')?.value).toBe(
+      flight.flightNumber
+    );
+    expect(document.activeElement?.id).toBe('flight-form-heading');
+  });
+
+  it('opens more details inside the flight card, without repeating the airport', async () => {
+    const { fixture } = setup({ legID: '905104', status: 'ready' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const card = el.querySelector('.flight-details') as HTMLElement;
+    const toggle = card.querySelector('.details-toggle') as HTMLButtonElement;
+    const details = card.querySelector('#reservation-details') as HTMLElement;
+    expect(details.hasAttribute('inert')).toBe(true);
+
+    toggle.click();
+    await fixture.whenStable();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(details.hasAttribute('inert')).toBe(false);
+    expect(details.textContent).toContain(seedTrips[2].resortAddress);
+    expect(card.textContent?.split(seedTrips[2].arrivalAirport)).toHaveLength(2);
+
+    // Without a flight on the card, the airport is only in the details
+    await clickEdit(fixture);
+    expect(el.querySelector('#reservation-details')?.textContent).toContain(
+      seedTrips[2].arrivalAirport
+    );
+  });
+
+  it('drops the changes on Cancel, also for a later visit', async () => {
+    const { fixture, submitFlightInfo, reopen } = setup({ legID: '905104', status: 'ready' });
+    await fixture.whenStable();
+    await clickEdit(fixture);
+    let el = fixture.nativeElement as HTMLElement;
+    setInput(el, '#field-comments', 'Never mind');
+    await fixture.whenStable();
+
+    findButton(el, 'Cancel')!.click();
+    await fixture.whenStable();
+    expect(el.querySelector('form')).toBeNull();
+    expect(shownFlight(el)).not.toContain('Never mind');
+    expect(document.activeElement).toBe(findButton(el, 'Edit Flight Details'));
+
+    await clickEdit(fixture);
+    expect(el.querySelector<HTMLTextAreaElement>('#field-comments')?.value).not.toBe('Never mind');
+    el = await reopen();
+    expect(el.querySelector('form')).toBeNull();
+    expect(submitFlightInfo).not.toHaveBeenCalled();
+  });
+
+  it('comes back to an edit the guest never sent, and offers to cancel it', async () => {
+    const { fixture, reopen } = setup({ legID: '905104', status: 'ready' });
+    await fixture.whenStable();
+    await clickEdit(fixture);
+    setInput(fixture.nativeElement, '#field-comments', 'Two car seats');
+    await fixture.whenStable();
+
+    const el = await reopen();
+    expect(el.querySelector<HTMLTextAreaElement>('#field-comments')?.value).toBe('Two car seats');
+    expect(el.textContent).toContain("hasn't been sent to the resort yet");
+    expect(findButton(el, 'Cancel')).toBeTruthy();
+  });
+
+  it('opens the form at once from an edit link', async () => {
+    const { fixture } = setup({ legID: '905104', status: 'ready', fromEditLink: true });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('form')).not.toBeNull();
+    expect(shownFlight(el)).toBeNull();
+
+    findButton(el, 'Cancel')!.click();
+    await fixture.whenStable();
+    expect(el.querySelector('form')).toBeNull();
+  });
+
+  it('keeps the form open with the flight the resort still has when a change fails', async () => {
+    const { fixture, submitFlightInfo, trips } = setup({ legID: '905104', status: 'ready' });
+    submitFlightInfo.mockResolvedValue({ kind: 'outcome', outcome: 'upstream_error' });
+    await fixture.whenStable();
+    await clickEdit(fixture);
+    const el = fixture.nativeElement as HTMLElement;
+    setInput(el, '#field-flight-number', 'DL99');
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    trips.set([
+      {
+        ...seedTrips[2],
+        submissionStatus: 'failed',
+        lastAttemptedFlightDetails: { ...seedTrips[2].flightDetails!, flightNumber: 'DL99' },
+      },
+    ]);
+    await fixture.whenStable();
+
+    expect(el.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Send Again');
+    expect(shownFlight(el)).toContain('Currently Confirmed Flight Details');
+    expect(shownFlight(el)).toContain('DL1482');
+    // The resort may have to be sent the old details again, so this can't be cancelled
+    expect(findButton(el, 'Cancel')).toBeUndefined();
+    expect(findButton(el, 'Reset to confirmed details')).toBeTruthy();
+  });
+
+  it('confirms again after each change, and moves keyboard focus there', async () => {
+    const { fixture } = setup({ legID: '905104', status: 'ready' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    for (const flightNumber of ['DL10', 'DL20']) {
+      await clickEdit(fixture);
+      expect(el.querySelector('app-confetti')).toBeNull();
+      setInput(el, '#field-flight-number', flightNumber);
+      (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+      await fixture.whenStable();
+      expect(shownFlight(el)).toContain(flightNumber);
+      expect(el.querySelector('app-confetti')).not.toBeNull();
+      expect(document.activeElement?.getAttribute('data-testid')).toBe('flight-confirmation');
+    }
   });
 
   it('fills in the airline code, but keeps a different code the guest types', async () => {

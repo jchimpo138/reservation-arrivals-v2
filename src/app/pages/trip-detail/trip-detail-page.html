@@ -21,16 +21,31 @@
   @case ('ready') {
     @if (trip(); as currentTrip) {
       <div class="detail-stack">
-        <app-trip-summary [trip]="currentTrip" />
+        <app-trip-summary
+          [trip]="currentTrip"
+          [flight]="confirmedFlight()"
+          [isFormOpen]="isFormOpen()"
+          [wasJustSent]="wasJustSent()"
+        >
+          @if (!isFormOpen() && !currentTrip.pickupDeclined) {
+            <button #editButton type="button" class="btn btn-primary" (click)="edit(currentTrip)">
+              Edit Flight Details
+            </button>
+            <app-pickup-choice [trip]="currentTrip" (chosen)="rememberPickupChoice()" />
+          }
+        </app-trip-summary>
         <!-- Tracked by key, so another account or trip always gets a new form -->
         @for (key of [formKey()]; track key) {
           @if (currentTrip.pickupDeclined) {
             <app-pickup-choice [trip]="currentTrip" (chosen)="rememberPickupChoice()" />
-          } @else {
+          } @else if (isFormOpen()) {
             <app-flight-form
               [trip]="currentTrip"
+              [canCancel]="canCancel()"
               [value]="formValue()"
               (valueChange)="changeForm($event)"
+              (confirmed)="showConfirmation()"
+              (cancelled)="cancelEdit(currentTrip)"
             >
               <app-pickup-choice [trip]="currentTrip" (chosen)="rememberPickupChoice()" />
             </app-flight-form>

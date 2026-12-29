@@ -1,24 +1,18 @@
 <section class="card flight-form-card" aria-labelledby="flight-form-heading">
-  @if (feedback()?.tone === 'success') {
-    <app-confetti />
-  }
   <div class="form-header-row">
-    <h3 id="flight-form-heading">
+    <h3 #heading id="flight-form-heading" tabindex="-1">
       {{ trip().flightDetails ? 'Edit Flight Arrival Details' : 'Submit Flight Arrival Details' }}
     </h3>
-    <div class="form-header-actions">
-      <ng-content select="app-pickup-choice" />
-      @if (canReset()) {
-        <button
-          type="button"
-          class="btn btn-secondary header-btn"
-          [disabled]="flightForm().submitting()"
-          (click)="resetToConfirmed()"
-        >
-          Reset to confirmed details
-        </button>
-      }
-    </div>
+    @if (canReset()) {
+      <button
+        type="button"
+        class="btn btn-secondary header-btn"
+        [disabled]="flightForm().submitting()"
+        (click)="resetToConfirmed()"
+      >
+        Reset to confirmed details
+      </button>
+    }
   </div>
 
   @if (showsKeptDetails()) {
@@ -32,7 +26,7 @@
     </div>
   }
   @if (feedback(); as result) {
-    <app-outcome-banner [feedback]="result" [trip]="trip()" animate.enter="motion-banner-in" />
+    <app-outcome-banner [feedback]="result" animate.enter="motion-banner-in" />
   }
 
   <form class="flight-form" [formRoot]="flightForm">
@@ -142,7 +136,19 @@
       >
         {{ submitLabel() }}
       </button>
-      <a routerLink="/trips" class="btn btn-secondary">Back to My Flights</a>
+      @if (canCancel()) {
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="flightForm().submitting()"
+          (click)="cancelled.emit()"
+        >
+          Cancel
+        </button>
+      } @else {
+        <a routerLink="/trips" class="btn btn-secondary">Back to My Flights</a>
+      }
+      <ng-content select="app-pickup-choice" />
     </div>
   </form>
 </section>

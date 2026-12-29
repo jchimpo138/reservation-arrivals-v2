@@ -46,7 +46,11 @@
     }
 
     <div class="card-actions">
-      <a [routerLink]="['/trips', trip().legID]" class="btn btn-primary">
+      <a
+        [routerLink]="['/trips', trip().legID]"
+        [info]="trip().pickupDeclined ? undefined : openFlightForm"
+        class="btn btn-primary"
+      >
         {{ actionLabel() }}
       </a>
       <app-copy-magic-link [legID]="trip().legID" />

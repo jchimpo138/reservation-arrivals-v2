@@ -1,3 +1,8 @@
+:host {
+  position: relative;
+  display: block;
+}
+
 .summary-card {
   padding: 0;
   overflow: hidden;
@@ -13,11 +18,6 @@
   gap: 1.5rem;
   padding: 1.25rem 1.75rem 1.4rem;
   background: #1a2d1e;
-  transition: min-height 360ms var(--ease-out);
-}
-
-.summary-card.details-open .summary-banner {
-  min-height: 16.5rem;
 }
 
 .summary-photo-frame {
@@ -29,12 +29,6 @@
   min-height: 100%;
   transform: translateY(-50%) scale(1.1);
   transform-origin: center;
-  transition: transform 360ms var(--ease-out);
-  will-change: transform;
-}
-
-.summary-card.details-open .summary-photo-frame {
-  transform: translateY(-50%) scale(1);
 }
 
 .summary-photo-frame img {
@@ -114,8 +108,61 @@ h2 {
   padding: 0.9rem 1.75rem 1.15rem;
 }
 
-.confirmed-section {
-  margin-bottom: 0.85rem;
+.banner-success {
+  scroll-margin-top: 1rem;
+}
+
+.banner-success p {
+  margin: 0;
+}
+
+.banner-success .confirmation-heading {
+  margin-bottom: 0.2rem;
+  font-size: 1.05rem;
+}
+
+.banner-success .dry-run-note {
+  margin-top: 0.5rem;
+  font-size: 0.84rem;
+  font-style: italic;
+}
+
+.flight-details {
+  padding: 0.95rem 1.15rem 0.75rem;
+  border: 1px solid var(--status-confirmed-border);
+  border-left: 4px solid var(--brand);
+  border-radius: var(--radius-md);
+  background: var(--status-confirmed-bg);
+}
+
+.flight-details .details-bar {
+  margin-top: 0.6rem;
+}
+
+.flight-details .details-collapse .trip-meta {
+  margin: 0.6rem 0 0.35rem;
+  border-top-color: var(--status-confirmed-border);
+}
+
+.time-note {
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+}
+
+.notes {
+  overflow-wrap: anywhere;
+}
+
+.flight-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-top: 1rem;
+}
+
+.flight-actions:empty {
+  display: none;
 }
 
 .details-bar {
@@ -180,8 +227,18 @@ h2 {
   border-top: 1px solid var(--border-subtle);
 }
 
+.trip-meta.flight-facts {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
 h3 {
-  margin: 0 0 0.3rem;
+  margin: 0 0 0.6rem;
   font-family: var(--font-body);
   font-size: 0.82rem;
   font-weight: 700;
@@ -194,10 +251,6 @@ h3 {
   .summary-banner {
     min-height: 11rem;
     padding: 1rem 1.25rem 1.15rem;
-  }
-
-  .summary-card.details-open .summary-banner {
-    min-height: 14.5rem;
   }
 
   .guest-stay {

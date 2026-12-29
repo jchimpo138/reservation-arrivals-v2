@@ -2,24 +2,3 @@
   <strong>{{ feedback().heading }}</strong>
 </p>
 <p>{{ feedback().message }}</p>
-
-@if (feedback().receipt; as receipt) {
-  <div class="receipt-summary">
-    <p>
-      <strong>Receipt:</strong> {{ receipt.airline }} · Flight {{ receipt.flightNumber }} ·
-      {{ receipt.arrivalDate | date: 'MMM d, y' }} at
-      {{ receipt.arrivalTime | localTime }} (Destination Local Time) ·
-      {{ receipt.numOfGuests }} guest(s)
-    </p>
-    @if (receipt.comments) {
-      <p><strong>Comments:</strong> {{ receipt.comments }}</p>
-    }
-    <p>
-      <strong>Airport Pickup:</strong> {{ trip().arrivalAirport }} to {{ trip().resortName }},
-      {{ trip().resortAddress }}
-    </p>
-    @if (feedback().isDryRun) {
-      <p class="dry-run-note">(Local emulator dry-run mode — no live external request was sent.)</p>
-    }
-  </div>
-}

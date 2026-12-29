@@ -2,10 +2,13 @@
   display: contents;
 }
 
+/* At the end of a row of buttons */
 .pickup-inline {
   display: inline-flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
+  margin-left: auto;
   gap: 0.45rem 0.65rem;
 }
 

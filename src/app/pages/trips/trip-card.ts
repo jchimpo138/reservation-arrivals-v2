@@ -3,6 +3,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { InternationalTripDoc } from '../../../../shared/flight-info.schema';
 import { ConfirmedFlight } from '../../core/confirmed-flight';
+import { OPEN_FLIGHT_FORM } from '../../core/open-flight-form';
 import { getResortPhotoByName } from '../../core/resort-photo';
 import { TripBadges } from '../../core/trip-badges';
 import { getTripCardStatusView, PERSISTENT_UNCERTAINTY_MESSAGE } from '../../core/trip-status';
@@ -21,6 +22,7 @@ export class TripCard {
 
   readonly trip = input.required<InternationalTripDoc>();
 
+  protected readonly openFlightForm = OPEN_FLIGHT_FORM;
   protected readonly uncertaintyMessage = PERSISTENT_UNCERTAINTY_MESSAGE;
   protected readonly detailsOpen = signal(false);
   protected readonly detailsId = computed(() => `trip-details-${this.trip().legID}`);

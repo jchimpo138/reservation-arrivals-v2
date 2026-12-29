@@ -1,9 +1,12 @@
 import {
+  afterNextRender,
   Component,
   computed,
   DOCUMENT,
   effect,
+  ElementRef,
   inject,
+  Injector,
   linkedSignal,
   untracked,
   viewChild,
@@ -13,23 +16,28 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import type { InternationalTripDoc } from '../../../../shared/flight-info.schema';
 import { AuthService } from '../../core/auth-service';
+import { isFocusLost } from '../../core/focus';
+import { OPEN_FLIGHT_FORM } from '../../core/open-flight-form';
 import { TripsService } from '../../core/trips-service';
 import { FlightForm } from './flight-form';
 import {
   EMPTY_FLIGHT_FORM,
   fromTrip,
+  hasSettledFlight,
   matchesTrip,
   type FlightFormValue,
 } from './flight-form-value';
 import { PickupChoice } from './pickup-choice';
 import { TripSummary } from './trip-summary';
+import { followTrip, openTrip, type TripView, type TripViewMode } from './trip-view';
 import { UnsentFlightsService } from './unsent-flights-service';
 
-interface FormSource {
+interface ViewSource {
   readonly key: string;
   readonly trip: InternationalTripDoc | undefined;
 }
 
+/** Shows the flight the resort has for a trip, or the form when there is something to send. */
 @Component({
   selector: 'app-trip-detail-page',
   imports: [FlightForm, PickupChoice, RouterLink, TripSummary],
@@ -42,6 +50,7 @@ export class TripDetailPage {
   private readonly authService = inject(AuthService);
   private readonly unsentFlights = inject(UnsentFlightsService);
   private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
   protected readonly tripsService = inject(TripsService);
 
   private readonly legID = toSignal(
@@ -54,27 +63,47 @@ export class TripDetailPage {
   protected readonly formKey = computed(
     () => `${this.authService.user()?.uid ?? ''}/${this.legID()}`,
   );
-  /**
-   * Filled in once: with what the guest left unsent earlier, or else from the trip. After that it is
-   * the guest's own: live updates and reloading the trips leave it alone, and only another account or
-   * trip starts it over.
-   */
-  protected readonly formValue = linkedSignal<FormSource, FlightFormValue>({
+
+  /** The guest followed a link that says "Edit". */
+  private readonly startsInForm =
+    this.router.currentNavigation()?.extras.info === OPEN_FLIGHT_FORM;
+  /** Starts over for another account or trip, and after the trips had to be loaded again. */
+  private readonly view = linkedSignal<ViewSource, TripView | null>({
     source: () => ({ key: this.formKey(), trip: this.trip() }),
     computation: ({ key, trip }, previous) => {
-      if (previous?.source.key === key && previous.value !== EMPTY_FLIGHT_FORM) {
-        return previous.value;
-      }
       if (!trip) {
-        return EMPTY_FLIGHT_FORM;
+        return null;
       }
-      return (
-        this.unsentFlights.get(key) ?? fromTrip(trip, untracked(this.tripsService.localToday))
-      );
+      const localToday = untracked(this.tripsService.localToday);
+      const unsent = this.unsentFlights.get(key);
+      const before = previous?.source.key === key ? previous.source.trip : undefined;
+      return previous?.value && before
+        ? followTrip(previous.value, before, trip, unsent !== undefined, localToday)
+        : openTrip(trip, unsent, localToday, this.startsInForm);
     },
   });
+  private readonly mode = computed<TripViewMode>(() => this.view()?.mode ?? 'details');
+  protected readonly formValue = computed(() => this.view()?.form ?? EMPTY_FLIGHT_FORM);
+  protected readonly isFormOpen = computed(() => this.mode() === 'edit' || this.mode() === 'form');
+  protected readonly wasJustSent = computed(() => this.mode() === 'sent');
 
-  /** In the form, or in a card of its own once the guest needs no pickup. */
+  /** Left out when the form already shows the same flight. */
+  protected readonly confirmedFlight = computed(() => {
+    const trip = this.trip();
+    if (!trip || trip.pickupDeclined || this.mode() === 'edit') {
+      return null;
+    }
+    // The answer can arrive before the trip itself is updated
+    return this.wasJustSent() ? this.formValue() : trip.flightDetails;
+  });
+  protected readonly canCancel = computed(() => {
+    const trip = this.trip();
+    return this.mode() === 'edit' || (trip !== undefined && hasSettledFlight(trip));
+  });
+
+  private readonly flightForm = viewChild(FlightForm);
+  private readonly editButton = viewChild<ElementRef<HTMLButtonElement>>('editButton');
+  /** With the confirmed flight, in the form, or in a card of its own once no pickup is needed. */
   private readonly pickupChoice = viewChild(PickupChoice);
   private usedPickupChoice: PickupChoice | undefined;
 
@@ -98,8 +127,7 @@ export class TripDetailPage {
       const choice = this.pickupChoice();
       if (choice && this.usedPickupChoice && choice !== this.usedPickupChoice) {
         this.usedPickupChoice = undefined;
-        const active = this.document.activeElement;
-        if (!active || active === this.document.body) {
+        if (isFocusLost(this.document)) {
           choice.focus();
         }
       }
@@ -111,8 +139,27 @@ export class TripDetailPage {
   }
 
   /** Only runs for changes made in the form, so an untouched form never counts as unsent. */
-  protected changeForm(value: FlightFormValue): void {
-    this.formValue.set(value);
-    this.unsentFlights.keep(this.formKey(), value);
+  protected changeForm(form: FlightFormValue): void {
+    this.view.update((view) => view && { ...view, form });
+    this.unsentFlights.keep(this.formKey(), form);
+  }
+
+  protected showConfirmation(): void {
+    this.view.update((view) => view && { ...view, mode: 'sent' });
+  }
+
+  protected edit(trip: InternationalTripDoc): void {
+    this.view.set({ mode: 'edit', form: fromTrip(trip, this.tripsService.localToday()) });
+    this.afterRender(() => this.flightForm()?.focus());
+  }
+
+  protected cancelEdit(trip: InternationalTripDoc): void {
+    this.unsentFlights.forget(this.formKey());
+    this.view.set({ mode: 'details', form: fromTrip(trip, this.tripsService.localToday()) });
+    this.afterRender(() => this.editButton()?.nativeElement.focus());
+  }
+
+  private afterRender(callback: () => void): void {
+    afterNextRender(callback, { injector: this.injector });
   }
 }

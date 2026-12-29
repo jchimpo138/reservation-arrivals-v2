@@ -102,6 +102,8 @@ flowchart LR
   the details are not confirmed yet and to send them again, so guests never have to guess.
 - **One submission at a time per trip.** A 45-second lock stops double submissions, and each attempt has
   an ID, so a late reply can't overwrite a newer attempt.
+- **A confirmed flight is shown once.** The trip page then has the details and an **Edit** button instead of
+  the form. The form opens by itself only while there is something to send.
 - **A failed edit keeps the confirmed flight.** The form still shows the new values, to send again.
 - **Guests can opt out of the pickup,** for example to rent a car or take a taxi, and change their mind
   later. The trip then needs no flight details, and resort staff see it under "No Pickup Needed". The

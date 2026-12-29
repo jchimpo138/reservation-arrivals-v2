@@ -1,17 +1,11 @@
-import type {
-  FlightInfoPayload,
-  SubmitFlightInfoOutcome,
-} from '../../../../shared/flight-info.schema';
+import type { SubmitFlightInfoOutcome } from '../../../../shared/flight-info.schema';
 import type { FlightSubmissionCallResult } from '../../core/flight-submission-service';
 
-/** What the guest is told after submitting. */
+/** What the form says while it holds something that the resort hasn't confirmed. */
 export interface SubmissionFeedback {
-  readonly tone: 'success' | 'warning' | 'danger' | 'info';
+  readonly tone: 'warning' | 'danger' | 'info';
   readonly heading: string;
   readonly message: string;
-  /** The details the resort received. Only set once it has confirmed them. */
-  readonly receipt?: FlightInfoPayload;
-  readonly isDryRun?: boolean;
   /** The message tells the guest to choose "Send Again", so the button has to say that. */
   readonly offersSendAgain?: true;
 }
@@ -20,11 +14,12 @@ const STILL_FILLED_IN =
   "Your details are still filled in below, and it's fine to send them more than once.";
 
 const OUTCOME_FEEDBACK: Record<SubmitFlightInfoOutcome, SubmissionFeedback> = {
+  // Closes the form, unless the guest went on typing before the answer was known
   submitted: {
-    tone: 'success',
-    heading: 'Flight details confirmed',
+    tone: 'info',
+    heading: 'Your earlier details are confirmed',
     message:
-      'Your arrival flight information has been submitted so the resort can coordinate your airport pickup.',
+      "The resort now has the flight details you sent before. What you've changed since then hasn't been sent yet.",
   },
   upstream_auth_error: {
     tone: 'danger',
@@ -72,7 +67,6 @@ const EARLIER_SUBMISSION_ENDED: SubmissionFeedback = {
  */
 export function describeSubmission(
   result: FlightSubmissionCallResult,
-  payload: FlightInfoPayload,
   isRunning: boolean,
 ): SubmissionFeedback {
   switch (result.kind) {
@@ -89,14 +83,9 @@ export function describeSubmission(
         message: `We lost the connection before we got an answer. Please check your internet connection, then choose Send Again. ${STILL_FILLED_IN}`,
         offersSendAgain: true,
       };
-    case 'outcome': {
-      if (result.outcome === 'already_in_progress' && !isRunning) {
-        return EARLIER_SUBMISSION_ENDED;
-      }
-      const feedback = OUTCOME_FEEDBACK[result.outcome];
-      return result.outcome === 'submitted'
-        ? { ...feedback, receipt: payload, isDryRun: result.mode === 'dry_run' }
-        : feedback;
-    }
+    case 'outcome':
+      return result.outcome === 'already_in_progress' && !isRunning
+        ? EARLIER_SUBMISSION_ENDED
+        : OUTCOME_FEEDBACK[result.outcome];
   }
 }

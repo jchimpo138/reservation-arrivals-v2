@@ -1,8 +1,7 @@
-<article
-  class="card summary-card"
-  [class.details-open]="detailsOpen()"
-  aria-labelledby="resort-heading"
->
+@if (wasJustSent()) {
+  <app-confetti />
+}
+<article class="card summary-card" aria-labelledby="resort-heading">
   <div class="summary-banner">
     <div class="summary-photo-frame" aria-hidden="true">
       <img [ngSrc]="photoUrl()" alt="" fill priority />
@@ -38,66 +37,129 @@
       </div>
     }
 
-    @if (!trip().pickupDeclined && trip().flightDetails; as confirmed) {
-      <section class="confirmed-section" aria-labelledby="confirmed-flight-heading">
-        <app-confirmed-flight [flight]="confirmed">
-          <h3 id="confirmed-flight-heading">Currently Confirmed Flight Details</h3>
-        </app-confirmed-flight>
-      </section>
+    @if (wasJustSent()) {
+      <div
+        #confirmation
+        class="banner banner-success"
+        role="status"
+        tabindex="-1"
+        data-testid="flight-confirmation"
+        animate.enter="motion-banner-in"
+      >
+        <p class="confirmation-heading">
+          <strong><span aria-hidden="true">✓</span> Flight details confirmed</strong>
+        </p>
+        <p>
+          Your arrival flight information has been submitted so the resort can coordinate your
+          airport pickup.
+        </p>
+        @if (trip().lastMode === 'dry_run') {
+          <p class="dry-run-note">
+            (Local emulator dry-run mode — no live external request was sent.)
+          </p>
+        }
+      </div>
     }
 
-    <div class="details-bar">
-      <button
-        type="button"
-        class="details-toggle"
-        aria-controls="reservation-details"
-        [attr.aria-expanded]="detailsOpen()"
-        (click)="detailsOpen.set(!detailsOpen())"
-      >
-        <span>{{ detailsOpen() ? 'Hide details' : 'More details' }}</span>
-        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
-          <path
-            d="M5.5 7.5 10 12l4.5-4.5"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
-      </button>
-    </div>
-
-    <div
-      id="reservation-details"
-      class="details-collapse"
-      [class.open]="detailsOpen()"
-      [attr.aria-hidden]="!detailsOpen()"
-      [attr.inert]="!detailsOpen() ? '' : null"
+    <section
+      [class.flight-details]="flight()"
+      [attr.aria-labelledby]="flight() ? 'flight-details-heading' : null"
     >
-      <div class="details-collapse-inner">
-        <dl class="trip-meta">
+      @if (flight(); as confirmed) {
+        <h3 id="flight-details-heading">
+          {{ isFormOpen() ? 'Currently Confirmed Flight Details' : 'Your Flight Details' }}
+        </h3>
+        <dl class="trip-meta flight-facts">
           <div>
-            <dt>Reservation Party &amp; Room</dt>
+            <dt>Airline</dt>
+            <dd>{{ confirmed.airline }}</dd>
+          </div>
+          <div>
+            <dt>Flight</dt>
+            <dd>{{ confirmed.flightNumber }}</dd>
+          </div>
+          <div>
+            <dt>Arrival</dt>
             <dd>
-              {{ trip().numInParty }} guests ({{ trip().numOfAdults }} adults,
-              {{ trip().numOfChildren }} children) · {{ trip().roomType }}
+              {{ confirmed.arrivalDate | date: 'MMM d, y' }} at
+              {{ confirmed.arrivalTime | localTime }}
+              <span class="time-note">(Destination Local Time)</span>
             </dd>
           </div>
           <div>
-            <dt>Arrival Airport</dt>
-            <dd>{{ trip().arrivalAirport }}</dd>
+            <dt>Guests</dt>
+            <dd>{{ confirmed.numOfGuests }}</dd>
           </div>
-          <div>
-            <dt>Resort Address</dt>
-            <dd>{{ trip().resortAddress }}</dd>
+          <div class="wide">
+            <dt>Airport Pickup</dt>
+            <dd>{{ trip().arrivalAirport }} to {{ trip().resortName }}</dd>
           </div>
-          <div>
-            <dt>Reservation / Leg</dt>
-            <dd>Res #{{ trip().resID }} · Leg {{ trip().legID }}</dd>
-          </div>
+          @if (confirmed.comments; as comments) {
+            <div class="wide">
+              <dt>Notes</dt>
+              <dd class="notes">{{ comments }}</dd>
+            </div>
+          }
         </dl>
+      }
+
+      <div class="details-bar">
+        <button
+          type="button"
+          class="details-toggle"
+          aria-controls="reservation-details"
+          [attr.aria-expanded]="detailsOpen()"
+          (click)="detailsOpen.set(!detailsOpen())"
+        >
+          <span>{{ detailsOpen() ? 'Hide details' : 'More details' }}</span>
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+            <path
+              d="M5.5 7.5 10 12l4.5-4.5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
       </div>
-    </div>
+
+      <div
+        id="reservation-details"
+        class="details-collapse"
+        [class.open]="detailsOpen()"
+        [attr.aria-hidden]="!detailsOpen()"
+        [attr.inert]="!detailsOpen() ? '' : null"
+      >
+        <div class="details-collapse-inner">
+          <dl class="trip-meta">
+            <div>
+              <dt>Reservation Party &amp; Room</dt>
+              <dd>
+                {{ trip().numInParty }} guests ({{ trip().numOfAdults }} adults,
+                {{ trip().numOfChildren }} children) · {{ trip().roomType }}
+              </dd>
+            </div>
+            @if (!flight()) {
+              <div>
+                <dt>Arrival Airport</dt>
+                <dd>{{ trip().arrivalAirport }}</dd>
+              </div>
+            }
+            <div>
+              <dt>Resort Address</dt>
+              <dd>{{ trip().resortAddress }}</dd>
+            </div>
+            <div>
+              <dt>Reservation / Leg</dt>
+              <dd>Res #{{ trip().resID }} · Leg {{ trip().legID }}</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <div class="flight-actions"><ng-content /></div>
   </div>
 </article>

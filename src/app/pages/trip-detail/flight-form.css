@@ -14,13 +14,6 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.form-header-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
 .header-btn {
   min-height: 2.25rem;
   padding: 0.3rem 0.95rem;
@@ -29,6 +22,7 @@
 
 h3 {
   margin: 0;
+  scroll-margin-top: 1rem;
   font-size: 1.5rem;
   font-weight: 500;
   color: var(--brand-dark);

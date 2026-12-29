@@ -10,6 +10,7 @@ import {
   input,
   model,
   type OnInit,
+  output,
   signal,
   viewChild,
 } from '@angular/core';
@@ -43,12 +44,12 @@ import {
   FlightSubmissionService,
   type FlightSubmissionCallResult,
 } from '../../core/flight-submission-service';
+import { isFocusLost } from '../../core/focus';
 import { isSubmissionRunning } from '../../core/trip-status';
 import { TripsService } from '../../core/trips-service';
 import { applyAirlineCode, findAirlineCode } from './airline-codes';
 import { AirlineFields } from './airline-fields';
 import { CommentsField } from './comments-field';
-import { Confetti } from './confetti';
 import { fromPayload, isConfirmed, matchesTrip, type FlightFormValue } from './flight-form-value';
 import { GuestStepper } from './guest-stepper';
 import { OutcomeBanner } from './outcome-banner';
@@ -102,7 +103,6 @@ function joinIds(...ids: Array<string | false>): string | null {
   imports: [
     AirlineFields,
     CommentsField,
-    Confetti,
     FormField,
     FormRoot,
     GuestStepper,
@@ -121,7 +121,13 @@ export class FlightForm implements OnInit {
 
   readonly trip = input.required<InternationalTripDoc>();
   readonly value = model.required<FlightFormValue>();
+  /** There is a confirmed flight to go back to. */
+  readonly canCancel = input(false);
+  /** The resort has the details as they are in the form. */
+  readonly confirmed = output<void>();
+  readonly cancelled = output<void>();
 
+  private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly outcomeBanner = viewChild(OutcomeBanner);
   private readonly submitButton = viewChild.required<ElementRef<HTMLButtonElement>>('submitButton');
 
@@ -240,12 +246,10 @@ export class FlightForm implements OnInit {
       return null;
     }
     const { result, payload } = answered;
-    const trip = this.trip();
     return describeSubmission(
-      isUnsettled(result) && isConfirmed(payload, trip)
-        ? { kind: 'outcome', outcome: 'submitted', mode: trip.lastMode ?? undefined }
+      isUnsettled(result) && isConfirmed(payload, this.trip())
+        ? { kind: 'outcome', outcome: 'submitted' }
         : result,
-      payload,
       this.isRunning(),
     );
   });
@@ -262,8 +266,10 @@ export class FlightForm implements OnInit {
   );
   protected readonly showsKeptDetails = computed(() => this.openedUnsent() && !this.isSaved());
 
-  protected readonly canReset = computed(() =>
-    Boolean(this.trip().flightDetails && this.trip().lastAttemptedFlightDetails),
+  protected readonly canReset = computed(
+    () =>
+      !this.canCancel() &&
+      Boolean(this.trip().flightDetails && this.trip().lastAttemptedFlightDetails),
   );
   protected readonly submitLabel = computed(() => {
     if (this.flightForm().submitting()) {
@@ -309,6 +315,10 @@ export class FlightForm implements OnInit {
     this.openedUnsent.set(!this.isSaved());
   }
 
+  focus(): void {
+    this.heading().nativeElement.focus();
+  }
+
   protected resetToConfirmed(): void {
     const confirmed = this.trip().flightDetails;
     if (confirmed) {
@@ -330,7 +340,11 @@ export class FlightForm implements OnInit {
     const focusedAtSubmit = this.document.activeElement;
     const result = await this.submissionService.submitFlightInfo(this.trip().legID, payload);
     if (this.destroyRef.destroyed) {
-      return []; // The guest left, or this form belonged to another account
+      return []; // The guest left, or the trip already showed that the details arrived
+    }
+    if (result.kind === 'outcome' && result.outcome === 'submitted') {
+      this.confirmed.emit();
+      return [];
     }
 
     this.restoreFocus(focusedAtSubmit);
@@ -378,9 +392,7 @@ export class FlightForm implements OnInit {
   private restoreFocus(focusedAtSubmit: Element | null): void {
     afterNextRender(
       () => {
-        const active = this.document.activeElement;
-        const wasLost = !active || active === this.document.body || active.matches(':disabled');
-        if (!wasLost && active !== focusedAtSubmit) {
+        if (!isFocusLost(this.document) && this.document.activeElement !== focusedAtSubmit) {
           return; // The guest moved to something else while waiting, such as a link
         }
         if (!this.focusFirstError()) {

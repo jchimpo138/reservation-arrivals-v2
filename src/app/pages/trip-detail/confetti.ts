@@ -17,7 +17,7 @@ const COUNT = 36;
   styles: `
     :host {
       position: absolute;
-      inset: -3rem -1rem;
+      inset: -3rem -0.75rem;
       z-index: 2;
       overflow: hidden;
       pointer-events: none;

@@ -1,5 +1,6 @@
 :host {
   display: block;
+  scroll-margin-top: 1rem;
 }
 
 p {
@@ -9,23 +10,4 @@ p {
 .heading {
   margin-bottom: 0.3rem;
   font-size: 1.05rem;
-}
-
-.receipt-summary {
-  margin-top: 0.85rem;
-  padding-top: 0.85rem;
-  border-top: 2px dashed var(--status-confirmed-border);
-  font-size: 0.92rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.receipt-summary p {
-  margin: 0.3rem 0;
-}
-
-.dry-run-note {
-  margin-top: 0.5rem;
-  color: var(--status-confirmed-ink);
-  font-style: italic;
-  font-size: 0.84rem;
 }

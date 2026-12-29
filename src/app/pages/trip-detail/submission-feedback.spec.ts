@@ -3,34 +3,10 @@ import type { FlightSubmissionCallResult } from '../../core/flight-submission-se
 import { describeSubmission } from './submission-feedback';
 
 describe('describeSubmission', () => {
-  const payload = {
-    airline: 'Delta Air Lines',
-    flightNumber: 'DL1482',
-    arrivalDate: '2027-01-03',
-    arrivalTime: '14:35',
-    numOfGuests: 2,
-  };
-
-  it('gives a receipt only for details the resort has confirmed', () => {
-    const submitted = describeSubmission(
-      { kind: 'outcome', outcome: 'submitted', mode: 'live' },
-      payload,
-      false,
-    );
-    expect(submitted).toMatchObject({ tone: 'success', receipt: payload, isDryRun: false });
-
-    const uncertain = describeSubmission(
-      { kind: 'outcome', outcome: 'uncertain_timeout', mode: 'dry_run' },
-      payload,
-      false,
-    );
-    expect(uncertain.receipt).toBeUndefined();
-  });
-
   it('passes on the reason when the request itself was refused', () => {
     const message = 'Reason';
     const headings = (['unauthenticated', 'permission_denied'] as const).map(
-      (kind) => describeSubmission({ kind, message }, payload, false),
+      (kind) => describeSubmission({ kind, message }, false),
     );
     expect(headings).toEqual([
       { tone: 'danger', heading: 'Sign-in required', message },
@@ -50,7 +26,7 @@ describe('describeSubmission', () => {
       { kind: 'transport_error' },
       ...outcomes.map((outcome) => ({ kind: 'outcome' as const, outcome })),
     ];
-    const described = results.map((result) => describeSubmission(result, payload, false));
+    const described = results.map((result) => describeSubmission(result, false));
     for (const { message, offersSendAgain } of described) {
       expect(message).not.toMatch(/if needed|may or may not/i);
       // "Saved" sounds as if the resort had the details

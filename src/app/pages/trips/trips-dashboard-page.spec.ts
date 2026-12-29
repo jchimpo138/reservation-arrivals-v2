@@ -6,6 +6,7 @@ import type { InternationalTripDoc } from '../../../../shared/flight-info.schema
 import { buildSeedTrips } from '../../../../shared/trip-fixtures';
 import { AuthService } from '../../core/auth-service';
 import { MagicLinkService } from '../../core/magic-link-service';
+import { OPEN_FLIGHT_FORM } from '../../core/open-flight-form';
 import { PERSISTENT_UNCERTAINTY_MESSAGE } from '../../core/trip-status';
 import { TRIPS_LOAD_ERROR_MESSAGE, type TripsLoadStatus, TripsService } from '../../core/trips-service';
 import { TripsDashboardPage } from './trips-dashboard-page';
@@ -171,6 +172,25 @@ describe('TripsDashboardPage', () => {
       /2 Changes not confirmed$/
     );
     expect(await greet([changed, trip1])).toMatch(/Need flight info$/);
+  });
+
+  it('takes the guest straight to the form from "Edit Flight Info"', async () => {
+    const [trip1, , trip3] = buildSeedTrips(localToday);
+    const { fixture } = setup('ready', [trip3, { ...trip1, pickupDeclined: true }]);
+    await fixture.whenStable();
+    const navigate = vi
+      .spyOn(TestBed.inject(Router), 'navigateByUrl')
+      .mockResolvedValue(true);
+    const follow = (legID: string) => {
+      const card = (fixture.nativeElement as HTMLElement).querySelector(`[data-leg-id="${legID}"]`);
+      card?.querySelector<HTMLAnchorElement>('a.btn-primary')?.click();
+      return navigate.mock.lastCall;
+    };
+
+    expect(follow('905104')?.[0].toString()).toBe('/trips/905104');
+    expect(navigate.mock.lastCall?.[1]?.info).toBe(OPEN_FLIGHT_FORM);
+    follow(trip1.legID);
+    expect(navigate.mock.lastCall?.[1]?.info).toBeUndefined();
   });
 
   it('greets the person signed in, and never guesses between the guests on their trips', async () => {
