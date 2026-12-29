@@ -77,12 +77,18 @@ function demoBookingNumbers(
   guestNumber: number
 ): Pick<InternationalTripDoc, 'resID' | 'legID' | 'confirmationNumber'> {
   const shift = guestNumber * 137;
-  const digits = String(Number(trip.confirmationNumber.replace(/\D/g, '')) + shift);
   return {
     resID: trip.resID + shift,
     legID: String(Number(trip.legID) + shift),
-    confirmationNumber: `INTL-${digits.slice(0, 3)}-${digits.slice(3)}`,
+    confirmationNumber: formatConfirmationNumber(
+      Number(trip.confirmationNumber.replace(/\D/g, '')) + shift
+    ),
   };
+}
+
+function formatConfirmationNumber(number: number): string {
+  const digits = String(number);
+  return `INTL-${digits.slice(0, 3)}-${digits.slice(3)}`;
 }
 
 /**
@@ -229,6 +235,26 @@ export function buildSeedTrips(
     },
   ];
   return trips.map((trip) => ({ ...trip, ...demoBookingNumbers(trip, guestNumber) }));
+}
+
+/**
+ * The one trip of a visitor, who is on no list: the first demo trip under their own name, a week
+ * before check-in and still without flight details. Counting from 1, each `visitorNumber` gives
+ * booking numbers that no other visitor, reviewer or made-up guest has.
+ */
+export function buildVisitorTrip(
+  baseIsoDate: string,
+  name: string,
+  visitorNumber: number
+): InternationalTripDoc {
+  const [trip] = buildSeedTrips(baseIsoDate);
+  return {
+    ...trip,
+    name,
+    resID: 700_000 + visitorNumber,
+    legID: String(950_000 + visitorNumber),
+    confirmationNumber: formatConfirmationNumber(1_000_000 + visitorNumber),
+  };
 }
 
 /**

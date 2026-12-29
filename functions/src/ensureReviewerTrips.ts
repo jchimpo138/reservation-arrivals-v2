@@ -6,6 +6,7 @@ import {
 } from '../../shared/flight-info.schema';
 import { buildSeedTrips } from '../../shared/trip-fixtures';
 import { hashEmail } from './emailHash';
+import { createVisitorTrip } from './visitorTrip';
 
 interface ReviewerClaimDoc {
   claimedUid: string | null;
@@ -14,6 +15,10 @@ interface ReviewerClaimDoc {
   seededAt?: Timestamp;
 }
 
+/**
+ * Creates the demo trips of an account that has none coming up: all six for a reviewer at their
+ * first sign-in, none for resort staff, and one for any other visitor.
+ */
 export const ensureReviewerTrips = onCall(
   async (request): Promise<EnsureReviewerTripsResponse> => {
     if (!request.auth) {
@@ -33,14 +38,22 @@ export const ensureReviewerTrips = onCall(
         ? (request.data as Record<string, unknown>)
         : {};
 
+    const now = new Date();
+    const baseIsoDate = resolveClientLocalDate(rawData['clientLocalDate'], now);
+    const emailHash = hashEmail(rawEmail);
+    const { name } = request.auth.token;
+
     const db = getFirestore();
-    const claimRef = db.collection('reviewerClaims').doc(hashEmail(rawEmail));
+    const claimRef = db.collection('reviewerClaims').doc(emailHash);
+    const staffRef = db.collection('resortStaff').doc(emailHash);
     const userRef = db.collection('users').doc(uid);
 
     const provisioned = await db.runTransaction<boolean>(async (tx) => {
-      const claimSnap = await tx.get(claimRef);
+      const [claimSnap, staffSnap] = await tx.getAll(claimRef, staffRef);
       if (!claimSnap.exists) {
-        return false;
+        return staffSnap.exists
+          ? false
+          : createVisitorTrip(tx, { userRef, emailHash, name, today: baseIsoDate });
       }
 
       const claim = claimSnap.data() as ReviewerClaimDoc;
@@ -70,8 +83,6 @@ export const ensureReviewerTrips = onCall(
         return false;
       }
 
-      const now = new Date();
-      const baseIsoDate = resolveClientLocalDate(rawData['clientLocalDate'], now);
       const seedTrips = buildSeedTrips(baseIsoDate, now.toISOString(), claim.guestNumber);
       for (const trip of seedTrips) {
         tx.set(userRef.collection('trips').doc(trip.legID), trip);

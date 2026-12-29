@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { buildDemoGuestTrips } from './demo-guests';
 import { getRoomCapacity } from './flight-info.schema';
 import { RESORTS } from './resorts';
-import { buildSeedTrips, buildTripDateRefresh } from './trip-fixtures';
+import { buildSeedTrips, buildTripDateRefresh, buildVisitorTrip } from './trip-fixtures';
 
 describe('demo trips', () => {
   const trips = [
@@ -60,6 +60,29 @@ describe('demo trips', () => {
       ['Jordan Riverton', 551056, '904218', 'INTL-829-8841'],
     );
     assert.deepEqual({ ...guests[7][0], name, resID, legID, confirmationNumber }, guests[0][0]);
+  });
+
+  it('gives a visitor one trip in their own name, a week before check-in and without a flight', () => {
+    const visit = buildVisitorTrip('2027-01-01', 'Maria García', 1);
+    assert.equal(visit.name, 'Maria García');
+    assert.deepEqual([visit.arrivalDate, visit.departureDate], ['2027-01-08', '2027-01-12']);
+    assert.deepEqual(
+      [visit.flightDetails, visit.lastAttemptedFlightDetails, visit.submissionStatus],
+      [null, null, 'not_submitted'],
+    );
+  });
+
+  it('gives no visitor the booking numbers of anyone else', () => {
+    const visits = Array.from({ length: 500 }, (_, n) => buildVisitorTrip('2027-01-01', 'V', n + 1));
+    const reviewers = Array.from({ length: 132 }, (_, n) => buildSeedTrips('2027-01-01', 'now', n));
+    const others = [...reviewers.flat(), ...buildDemoGuestTrips(new Date())];
+    for (const field of ['resID', 'legID', 'confirmationNumber'] as const) {
+      const own = new Set(visits.map((t) => t[field]));
+      assert.equal(own.size, visits.length, field);
+      assert.ok(others.every((t) => !own.has(t[field])), field);
+    }
+    assert.ok(visits.every((t) => /^INTL-\d{3}-\d{4}$/.test(t.confirmationNumber)));
+    assert.ok(visits.every((t) => /^\d{6}$/.test(t.legID) && /^\d{6}$/.test(String(t.resID))));
   });
 
   it('gives every trip its own numbers, an airport code and a room its party fits in', () => {

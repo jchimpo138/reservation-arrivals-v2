@@ -120,8 +120,13 @@ function sha256Hex(value: string): string {
 }
 
 /** Signs in the way the "Sign in with Google" button does, creating the account if needed. */
-async function signInWithGoogle(client: TestClient, email: string): Promise<string> {
-  const idToken = JSON.stringify({ sub: `google-${sha256Hex(email)}`, email, email_verified: true });
+async function signInWithGoogle(client: TestClient, email: string, name?: string): Promise<string> {
+  const idToken = JSON.stringify({
+    sub: `google-${sha256Hex(email)}`,
+    email,
+    email_verified: true,
+    name,
+  });
   const credential = GoogleAuthProvider.credential(idToken);
   return (await signInWithCredential(client.auth, credential)).user.uid;
 }
@@ -146,6 +151,14 @@ async function createMagicLink(client: TestClient, legID: string): Promise<strin
     'createMagicLink'
   );
   return (await callable({ legID })).data.code;
+}
+
+async function ensureTrips(client: TestClient, clientLocalDate?: string): Promise<boolean> {
+  const callable = httpsCallable<EnsureReviewerTripsRequest, EnsureReviewerTripsResponse>(
+    client.functions,
+    'ensureReviewerTrips'
+  );
+  return (await callable({ clientLocalDate })).data.provisioned;
 }
 
 async function getReservations(client: TestClient): Promise<GetReservationsResponse> {
@@ -1019,7 +1032,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         }
       );
 
-      // Unseeded verified user -> provisioned: false
+      // An account that was set up without trips keeps none
       const callNoTrips = httpsCallable<Record<string, never>, EnsureReviewerTripsResponse>(
         noTripsClient.functions,
         'ensureReviewerTrips'
@@ -1118,6 +1131,78 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         'ensureReviewerTrips'
       );
       assert.deepEqual((await callImpostor({})).data, { provisioned: false });
+    });
+
+    it('gives anyone else one trip in their Google name, and a new one once that stay is over', async () => {
+      const readTrips = async (uid: string) =>
+        (await adminDb.collection(`users/${uid}/trips`).orderBy('departureDate').get()).docs.map(
+          (d) => d.data() as InternationalTripDoc
+        );
+      const visitor = createTestClient('visitor-client');
+      const uid = await signInWithGoogle(visitor, 'visitor.one@example.com', ' Maria García ');
+
+      // Two tabs at once still make one trip
+      const [first, second] = await Promise.all([
+        ensureTrips(visitor, todayIso),
+        ensureTrips(visitor, todayIso),
+      ]);
+      assert.deepEqual([first, second].sort(), [false, true]);
+      const [trip, ...others] = await readTrips(uid);
+      assert.equal(others.length, 0);
+      assert.equal(trip.name, 'Maria García');
+      assert.equal(trip.arrivalDate, addDaysToIsoDate(todayIso, 7));
+      assert.equal(trip.flightDetails, null);
+      assert.equal((await getDocs(collection(visitor.db, 'users', uid, 'trips'))).size, 1);
+
+      // They can go through the whole guest process, but get none of the testers' pages
+      const submit = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
+        visitor.functions,
+        'submitFlightInfo'
+      );
+      const flightDetails: FlightInfoPayload = {
+        airline: 'Alaska Airlines',
+        flightNumber: 'AS204',
+        arrivalDate: trip.arrivalDate,
+        arrivalTime: '15:20',
+        numOfGuests: 2,
+      };
+      assert.equal((await submit({ legID: trip.legID, flightDetails })).data.outcome, 'submitted');
+      assert.deepEqual(await getResortNames(visitor), []);
+      await expectPermissionDenied(() => getResortArrivals(visitor));
+      await expectPermissionDenied(() => getReservations(visitor));
+
+      // Someone else gets other booking numbers, and a name even if Google passes none on
+      const nameless = createTestClient('nameless-visitor-client');
+      const namelessUid = await signInWithGoogle(nameless, 'visitor.two@example.com');
+      assert.equal(await ensureTrips(nameless, todayIso), true);
+      const [otherTrip] = await readTrips(namelessUid);
+      assert.equal(otherTrip.name, 'Demo Guest');
+      for (const field of ['resID', 'legID', 'confirmationNumber'] as const) {
+        assert.notEqual(otherTrip[field], trip[field]);
+      }
+
+      // The trip lasts through check-out day. After that, a new one starts without the old flight
+      const tripRef = adminDb.doc(`users/${uid}/trips/${trip.legID}`);
+      await tripRef.update({ departureDate: todayIso });
+      assert.equal(await ensureTrips(visitor, todayIso), false);
+      await tripRef.update({ departureDate: addDaysToIsoDate(todayIso, -1) });
+      assert.equal(await ensureTrips(visitor, todayIso), true);
+      const [oldTrip, newTrip, ...more] = await readTrips(uid);
+      assert.equal(more.length, 0);
+      assert.equal(oldTrip.flightDetails?.flightNumber, 'AS204');
+      assert.notEqual(newTrip.legID, oldTrip.legID);
+      assert.equal(newTrip.flightDetails, null);
+      assert.equal(newTrip.arrivalDate, addDaysToIsoDate(todayIso, 7));
+      await expectPermissionDenied(() => getDoc(doc(visitor.db, 'counters', 'visitorTrips')));
+    });
+
+    it('gives resort staff no trip, so that they still go straight to their arrivals', async () => {
+      const email = 'staff.without.trips@example.com';
+      await adminDb.doc(`resortStaff/${sha256Hex(email)}`).set({ resortName: RESORTS[0].name });
+      const staff = createTestClient('staff-without-trips-client');
+      const uid = await signInWithGoogle(staff, email);
+      assert.equal(await ensureTrips(staff, todayIso), false);
+      assert.equal((await adminDb.collection(`users/${uid}/trips`).get()).size, 0);
     });
   });
 
@@ -1333,6 +1418,26 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         list.map((t) => ({ ...t, submittedAt: null, updatedAt: null }));
       assert.deepEqual(withoutTimestamps(await readTrips()), withoutTimestamps(baseline));
       assert.equal((await adminDb.doc(claimPath).get()).data()?.['claimedUid'], SEEDED_UID);
+    });
+
+    it('gives a visitor the six trips as soon as they are put on the list', async () => {
+      const email = 'visitor.turned.reviewer@example.com';
+      const client = createTestClient('visitor-turned-reviewer-client');
+      const uid = await signInWithGoogle(client, email, 'Noor Haddad');
+      assert.equal(await ensureTrips(client), true);
+
+      writeFileSync(listPath, JSON.stringify([email]));
+      const added = runSeeder();
+      assert.equal(added.status, 0, added.output);
+      assert.match(added.output, /had tried the site as a visitor, trips added/);
+      const claim = (await adminDb.doc(`reviewerClaims/${sha256Hex(email)}`).get()).data()!;
+      assert.equal(claim['claimedUid'], uid);
+      const trips = await adminDb.collection(`users/${uid}/trips`).get();
+      assert.equal(trips.size, 7);
+      assert.equal((await getResortNames(client)).length, RESORTS.length);
+
+      // From then on they are like any other reviewer
+      assert.match(runSeeder().output, /already signed in, 0 trip\(s\) moved/);
     });
 
     it('gives resort staff access by hash, and takes it away again', async () => {

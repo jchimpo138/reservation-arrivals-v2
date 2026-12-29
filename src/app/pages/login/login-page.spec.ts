@@ -86,6 +86,14 @@ describe('LoginPage', () => {
     }
   });
 
+  it('tells guests before they sign in that testers will see their name', async () => {
+    const { fixture } = setup(() => Promise.resolve());
+    await fixture.whenStable();
+    const text = (fixture.nativeElement as HTMLElement).textContent!.replace(/\s+/g, ' ');
+    expect(text).toContain('Any Google account gets a sample trip');
+    expect(text).toContain('can see your name and what you enter');
+  });
+
   it('says how long a reservation link works', async () => {
     const { fixture } = setup(() => Promise.resolve());
     await fixture.whenStable();

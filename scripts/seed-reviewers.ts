@@ -147,6 +147,17 @@ async function seedReviewer(
   return db.runTransaction(async (tx) => {
     const claimedUid: string | null = (await tx.get(claimRef)).data()?.['claimedUid'] ?? null;
     if (claimedUid === null) {
+      // The site only asks for the six trips while someone has none, and a visitor has their own
+      const visitors = db.collection('users').where('emailHash', '==', claimRef.id).limit(1);
+      const [visitor] = (await tx.get(visitors)).docs;
+      if (visitor) {
+        const seededAt = adminFirestore.FieldValue.serverTimestamp();
+        tx.set(claimRef, { claimedUid: visitor.id, claimedAt: seededAt, guestNumber, seededAt });
+        for (const trip of freshTrips) {
+          tx.set(visitor.ref.collection('trips').doc(trip.legID), trip);
+        }
+        return 'had tried the site as a visitor, trips added';
+      }
       tx.set(claimRef, {
         claimedUid: null,
         claimedAt: null,

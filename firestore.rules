@@ -12,7 +12,8 @@ rules_version = '2';
 // Collection: users
 // Document ID: {uid} (Firebase Authentication UID)
 // Fields:
-//   - seededAt: timestamp (optional, immutable, server-written) - provisioning timestamp
+//   - seededAt: timestamp (optional, server-written) - provisioning timestamp
+//   - emailHash: string (optional, server-written) - only for visitors, who are on no list
 //
 // Collection: users/{uid}/trips
 // Document ID: {legId} (string, 1-64 chars matching /^[A-Za-z0-9_-]{1,64}$/)
@@ -78,6 +79,11 @@ rules_version = '2';
 //       getResortArrivals function
 //   - seededAt: timestamp (required) - when access was given
 //
+// Collection: counters (server-only)
+// Document ID: visitorTrips
+// Fields:
+//   - last: int (required, >= 1) - gives every visitor's trip its own booking numbers
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -130,6 +136,10 @@ service cloud.firestore {
     }
 
     match /resortStaff/{emailHash} {
+      allow read, write: if false;
+    }
+
+    match /counters/{counter} {
       allow read, write: if false;
     }
   }

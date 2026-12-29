@@ -172,7 +172,7 @@ describe('AdminPage', () => {
     });
     afterEach(() => vi.unstubAllGlobals());
 
-    it('offers one only where the server says so, and says why another tester has none', async () => {
+    it('offers one only where the server says so, and says why other people have none', async () => {
       const past: Reservation = { ...base, name: 'Dee Test', legID: '905200', status: 'past' };
       const { el } = await setup({
         kind: 'ready',
@@ -183,8 +183,8 @@ describe('AdminPage', () => {
       );
       expect(cells).toEqual([
         'Create Link for Ana Test, leg 904218',
-        'Another tester',
-        'Another tester',
+        'Another person',
+        'Another person',
         '',
       ]);
     });

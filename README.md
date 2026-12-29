@@ -30,6 +30,7 @@ Choose **Sign in with Google** and pick a demo account from the emulator's list:
 | `reviewer@example.com` | A first sign-in, which creates the same six trips under another name. Has the menu too |
 | `notrips@example.com` | The "no upcoming trips" page |
 | `resort@example.com` | Staff of Villa Del Palmar Cabo. Signing in opens its arrivals, and no other resort's |
+| **Add new account** | A visitor who is on no list. Gets one trip in the name you enter, a week before check-in and without flight details, and no tester pages |
 
 To follow one booking through, submit the traveler's Villa Del Palmar Cabo flight, then choose that
 resort from the menu: the booking has moved from "Waiting for Flight Details" to "Upcoming Pickups".
@@ -83,7 +84,7 @@ flowchart LR
 | `submitFlightInfo` | Checks ownership and input, locks the trip, sends the details and records the result |
 | `setPickupDeclined` | Records that a guest doesn't need a pickup, or changed their mind |
 | `createMagicLink`, `redeemMagicLink` | Create and open sign-in links that work through check-out day |
-| `ensureReviewerTrips` | Creates demo trips the first time an authorized reviewer signs in |
+| `ensureReviewerTrips` | Creates demo trips at sign-in: six for an authorized reviewer, one for any other visitor |
 | `getResorts` | Lists the resorts whose arrivals the signed-in account may open |
 | `getResortArrivals` | Returns one of those resorts' upcoming pickups, the guests still missing flight details and those who need no pickup |
 | `getReservations` | Returns every reservation at every resort for the Admin page, to reviewers only |
@@ -115,11 +116,14 @@ flowchart LR
   access. Staff need Google sign-in for it, so a guest's magic link can't open it.
 - **Reviewers can open every resort's page and Admin,** because this is a demo. They keep that menu when
   they open one of their own magic links, where a real guest would only see their trips.
+- **Anyone with a Google account can try the guest side.** Someone who is on no list gets a made-up trip
+  under their Google name, a week before check-in, and another one once that stay is over. They can't open
+  any resort's page or Admin. Testers do see their name there, so the sign-in page says so beforehand.
 - **Admin lists every trip at every resort,** to search by name or number, filter by resort and status,
   and sort by any column. The browser does that itself, so it responds at once.
 - **Admin can create the magic link that a guest would be sent,** through check-out day. Nothing is
   emailed. As the link opens the guest's whole account, reviewers only get it for the made-up guests and
-  their own trips, never for another reviewer, whose real name and email it would show.
+  their own trips, never for another person, whose real name and email it would show.
 - **Links and the emails of reviewers and staff are stored only as SHA-256 hashes.**
 - **A magic link goes straight to its trip,** and only asks first if another account is signed in.
 - **It can be opened again through check-out day,** so a guest who closes the page or has a delayed flight
@@ -220,9 +224,11 @@ Google account emails, then run:
 npm run seed:prod -- --project <project-id>
 ```
 
-This stores only a hash of each email. A reviewer's trips are created when they first sign in; anyone
-not on the list sees the "no upcoming trips" page. Reviewers can also open every resort's arrivals and
-the Admin page.
+This stores only a hash of each email. A reviewer's trips are created when they first sign in, or right
+away if they tried the site before. Reviewers can also open every resort's arrivals and the Admin page.
+
+Anyone not on the list gets one trip under their Google name, and nothing else. What they submit goes to
+the reservation service like any reviewer's submission.
 
 To give someone only one resort's page, as its staff would have, add an entry like this to the same list.
 Use `null` as the resort to take the access away again.
