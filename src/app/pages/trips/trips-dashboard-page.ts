@@ -1,5 +1,6 @@
 import { Component, computed, effect, inject } from '@angular/core';
 import { Router } from '@angular/router';
+import { AuthService } from '../../core/auth-service';
 import { TripsService } from '../../core/trips-service';
 import { TripCard } from './trip-card';
 
@@ -11,7 +12,24 @@ import { TripCard } from './trip-card';
 })
 export class TripsDashboardPage {
   private readonly router = inject(Router);
+  private readonly authService = inject(AuthService, { optional: true });
   protected readonly tripsService = inject(TripsService);
+
+  protected readonly customerName = computed(() => {
+    const tripName = this.tripsService
+      .trips()
+      .map((trip) => trip.name.trim())
+      .find((name) => name.length > 0);
+    if (tripName) {
+      return tripName;
+    }
+    return this.authService?.user()?.displayName?.trim() || null;
+  });
+
+  protected readonly totalTrips = computed(() => this.tripsService.trips().length);
+  protected readonly actionNeededCount = computed(
+    () => this.tripsService.actionNeededTrips().length,
+  );
 
   protected readonly groups = computed(() =>
     [

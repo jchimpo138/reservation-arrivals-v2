@@ -1,7 +1,139 @@
-.auth-card {
-  max-width: 520px;
-  margin: 2rem auto;
+:host {
+  display: flex;
+  flex: 1;
 }
+
+.login-hero {
+  position: relative;
+  flex: 1;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  background: #102016 url('/images/resorts/wyndham-grand-cancun.webp') center / cover no-repeat;
+  padding: 5.5rem 1.5rem 3rem;
+}
+
+.login-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    108deg,
+    rgb(11 24 16 / 74%) 0%,
+    rgb(11 24 16 / 40%) 56%,
+    rgb(11 24 16 / 24%) 100%
+  );
+}
+
+.login-layout {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 72rem;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 27rem);
+  gap: 3rem;
+  align-items: center;
+}
+
+.login-story {
+  color: #ffffff;
+  animation: motion-card-in var(--dur-slow) var(--ease-out) both;
+}
+
+.hero-headline {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.15rem, 4.2vw, 3.25rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 16px rgb(0 0 0 / 28%);
+  text-wrap: balance;
+}
+
+.hero-copy {
+  margin: 1rem 0 0;
+  max-width: 34rem;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: rgb(255 255 255 / 92%);
+  text-shadow: 0 1px 8px rgb(0 0 0 / 24%);
+}
+
+.hero-destinations {
+  margin: 1.75rem 0 0;
+  font-size: 0.85rem;
+  letter-spacing: 0.03em;
+  color: rgb(255 255 255 / 82%);
+}
+
+.auth-card {
+  width: 100%;
+  padding: 2rem;
+  border: 0;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 24px 60px rgb(8 18 11 / 38%);
+  animation: motion-card-in var(--dur-slow) var(--ease-out) 70ms both;
+}
+
 .auth-card h2 {
-  margin-top: 0;
+  margin: 0 0 0.6rem;
+  font-size: 1.75rem;
+  color: var(--brand-dark);
+}
+
+.auth-copy {
+  margin: 0 0 1.4rem;
+  color: var(--ink-muted);
+  font-size: 0.96rem;
+}
+
+.google-btn {
+  width: 100%;
+  min-height: 3.15rem;
+  gap: 0.7rem;
+  font-size: 0.98rem;
+  box-shadow: 0 4px 12px rgb(44 81 37 / 22%);
+}
+
+.google-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: #ffffff;
+  flex-shrink: 0;
+}
+
+.auth-footnote {
+  margin: 1.35rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+
+@media (max-width: 56rem) {
+  .login-hero {
+    align-items: flex-start;
+    padding: 5.5rem 1rem 2.5rem;
+  }
+
+  .login-layout {
+    grid-template-columns: 1fr;
+    gap: 1.75rem;
+    max-width: 32rem;
+  }
+
+  .hero-destinations {
+    display: none;
+  }
+
+  .auth-card {
+    padding: 1.6rem;
+  }
 }

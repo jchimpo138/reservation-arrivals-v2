@@ -1,25 +1,36 @@
 .stepper {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 0.5rem;
 }
+
 .btn {
   width: 2.75rem;
   height: 2.75rem;
+  min-height: 2.75rem;
   padding: 0;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-control);
   font-size: 1.35rem;
   line-height: 1;
 }
-.btn:hover:not(:disabled) {
-  background: #f3f4f6;
+
+.btn:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--brand-soft);
+  border-color: var(--brand-dark);
+  color: var(--brand-deep);
 }
+
 .btn[aria-disabled='true'] {
   cursor: not-allowed;
-  opacity: 0.45;
+  opacity: 0.42;
 }
+
 output {
-  min-width: 2.5rem;
+  min-width: 2.75rem;
   text-align: center;
-  font-size: 1.15rem;
-  font-weight: 600;
+  font-size: 1.2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-strong);
 }

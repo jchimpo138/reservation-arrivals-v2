@@ -47,6 +47,7 @@ import { TripsService } from '../../core/trips-service';
 import { applyAirlineCode, findAirlineCode } from './airline-codes';
 import { AirlineFields } from './airline-fields';
 import { CommentsField } from './comments-field';
+import { Confetti } from './confetti';
 import { fromPayload, isConfirmed, matchesTrip, type FlightFormValue } from './flight-form-value';
 import { GuestStepper } from './guest-stepper';
 import { OutcomeBanner } from './outcome-banner';
@@ -60,6 +61,15 @@ const FIELD_NAMES = [
   'numOfGuests',
   'comments',
 ] as const satisfies ReadonlyArray<keyof FlightFormValue>;
+
+const FIELD_LABELS: Readonly<Record<(typeof FIELD_NAMES)[number], string>> = {
+  airline: 'Airline',
+  flightNumber: 'Flight Number',
+  arrivalDate: 'Arrival Date',
+  arrivalTime: 'Arrival Time',
+  numOfGuests: 'Number of Guests',
+  comments: 'Comments',
+};
 
 /** Browsers don't say what is missing from a half-typed date or time, so these have no message. */
 const INCOMPLETE_MESSAGES: FlightInfoFieldErrors = {
@@ -85,12 +95,13 @@ function joinIds(...ids: Array<string | false>): string | null {
   return ids.filter(Boolean).join(' ') || null;
 }
 
-/** Collects one trip's arrival flight and sends it to the resort. */
+/** Collects one trip's arrival flight and sends it to the resort. The page puts the pickup choice in. */
 @Component({
   selector: 'app-flight-form',
   imports: [
     AirlineFields,
     CommentsField,
+    Confetti,
     FormField,
     FormRoot,
     GuestStepper,
@@ -167,19 +178,55 @@ export class FlightForm implements OnInit {
     },
   );
 
-  /** Off until a submission is rejected, so guests aren't told off while they first fill it in. */
+  /**
+   * Fields show their error once the guest leaves them or tries to submit. `dirty()` would be too
+   * early: Angular sets it on date and time fields as soon as they appear.
+   */
   private readonly showErrors = signal(false);
   protected readonly errors = computed<FlightInfoFieldErrors>(() => {
     const messages: FlightInfoFieldErrors = {};
-    if (this.showErrors()) {
-      messages.legID = this.flightForm().errors()[0]?.message;
-      for (const name of FIELD_NAMES) {
-        const error = this.flightForm[name]().errors()[0];
+    const forceAll = this.showErrors();
+    const formError = this.flightForm().errors()[0]?.message;
+    if (forceAll && formError) {
+      messages.legID = formError;
+    }
+    for (const name of FIELD_NAMES) {
+      const field = this.flightForm[name]();
+      if (forceAll || field.touched()) {
+        const error = field.errors()[0];
         messages[name] = error && (error.message ?? INCOMPLETE_MESSAGES[name]);
       }
     }
     return messages;
   });
+
+  /** Missing or invalid field labels shown in the submit error summary after an invalid submit. */
+  protected readonly invalidFieldLabels = computed(() => {
+    if (!this.showErrors()) {
+      return [];
+    }
+    const messages = this.errors();
+    return FIELD_NAMES.filter((name) => Boolean(messages[name])).map((name) => FIELD_LABELS[name]);
+  });
+
+  protected readonly missingFieldsMessage = computed(() => {
+    const labels = this.invalidFieldLabels();
+    if (labels.length === 0) {
+      return null;
+    }
+    if (labels.length === 1) {
+      return `Please complete or fix ${labels[0]} before submitting.`;
+    }
+    const list = `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}`;
+    return `Please complete or fix the following fields before submitting: ${list}.`;
+  });
+
+  protected isFieldValid(name: (typeof FIELD_NAMES)[number]): boolean {
+    const field = this.flightForm[name]();
+    const raw = field.value();
+    const hasValue = typeof raw === 'string' ? raw.trim().length > 0 : true;
+    return hasValue && field.errors().length === 0;
+  }
 
   private readonly isRunning = computed(() =>
     isSubmissionRunning(this.trip(), this.tripsService.nowMs()),

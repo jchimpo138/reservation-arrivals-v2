@@ -1,37 +1,53 @@
-<section class="card" aria-labelledby="flight-form-heading">
+<section class="card flight-form-card" aria-labelledby="flight-form-heading">
+  @if (feedback()?.tone === 'success') {
+    <app-confetti />
+  }
   <div class="form-header-row">
     <h3 id="flight-form-heading">
       {{ trip().flightDetails ? 'Edit Flight Arrival Details' : 'Submit Flight Arrival Details' }}
     </h3>
-    @if (canReset()) {
-      <button
-        type="button"
-        class="btn btn-secondary"
-        [disabled]="flightForm().submitting()"
-        (click)="resetToConfirmed()"
-      >
-        Reset to confirmed details
-      </button>
-    }
+    <div class="form-header-actions">
+      <ng-content select="app-pickup-choice" />
+      @if (canReset()) {
+        <button
+          type="button"
+          class="btn btn-secondary header-btn"
+          [disabled]="flightForm().submitting()"
+          (click)="resetToConfirmed()"
+        >
+          Reset to confirmed details
+        </button>
+      }
+    </div>
   </div>
 
   @if (showsKeptDetails()) {
-    <div class="banner banner-info" role="status">
+    <div class="banner banner-info" role="status" animate.enter="motion-banner-in">
       We kept what you entered here. It hasn't been sent to the resort yet.
     </div>
   }
   @if (wasReset()) {
-    <div class="banner banner-info" role="status">
+    <div class="banner banner-info" role="status" animate.enter="motion-banner-in">
       Form reset to your currently confirmed flight details.
     </div>
   }
   @if (feedback(); as result) {
-    <app-outcome-banner [feedback]="result" [trip]="trip()" />
+    <app-outcome-banner [feedback]="result" [trip]="trip()" animate.enter="motion-banner-in" />
   }
 
   <form class="flight-form" [formRoot]="flightForm">
     @if (errors().legID; as error) {
-      <div class="banner banner-danger" role="alert">{{ error }}</div>
+      <div class="banner banner-danger" role="alert" animate.enter="motion-banner-in">{{ error }}</div>
+    }
+    @if (missingFieldsMessage(); as summary) {
+      <div
+        class="banner banner-danger"
+        role="alert"
+        data-testid="form-error-summary"
+        animate.enter="motion-banner-in"
+      >
+        {{ summary }}
+      </div>
     }
 
     <app-airline-fields
@@ -42,13 +58,19 @@
 
     <div class="form-row">
       <div class="form-field">
-        <label for="field-arrival-date">Arrival Date <span aria-hidden="true">*</span></label>
+        <label for="field-arrival-date">
+          Arrival Date <span aria-hidden="true">*</span>
+          @if (isFieldValid('arrivalDate')) {
+            <span class="valid-mark" aria-hidden="true" title="Valid" animate.enter="motion-check-in">✓</span>
+          }
+        </label>
         <input
           id="field-arrival-date"
           type="date"
           [min]="localToday()"
           [max]="trip().departureDate"
           [formField]="flightForm.arrivalDate"
+          [class.is-valid]="isFieldValid('arrivalDate')"
           [attr.aria-invalid]="errors().arrivalDate ? 'true' : null"
           [attr.aria-describedby]="arrivalDateDescribedBy()"
         />
@@ -63,18 +85,22 @@
       <div class="form-field">
         <label for="field-arrival-time">
           Arrival Time (Destination Local Time) <span aria-hidden="true">*</span>
+          @if (isFieldValid('arrivalTime')) {
+            <span class="valid-mark" aria-hidden="true" title="Valid" animate.enter="motion-check-in">✓</span>
+          }
         </label>
         <input
           id="field-arrival-time"
           type="time"
           [formField]="flightForm.arrivalTime"
+          [class.is-valid]="isFieldValid('arrivalTime')"
           [attr.aria-invalid]="errors().arrivalTime ? 'true' : null"
           [attr.aria-describedby]="
             errors().arrivalTime ? 'err-arrival-time hint-arrival-time' : 'hint-arrival-time'
           "
         />
         <p id="hint-arrival-time" class="field-hint">
-          The local time at your destination airport, as shown on your ticket.
+          Local airport time shown on your ticket.
         </p>
         @if (errors().arrivalTime; as error) {
           <p id="err-arrival-time" class="field-error" role="alert">{{ error }}</p>
@@ -82,28 +108,30 @@
       </div>
     </div>
 
-    <div class="form-field">
-      <label id="label-num-guests" for="field-num-guests">
-        Number of Guests <span aria-hidden="true">*</span>
-      </label>
-      <app-guest-stepper
-        labelledBy="label-num-guests"
-        [describedBy]="numOfGuestsDescribedBy()"
-        [limit]="maxGuests()"
-        [formField]="flightForm.numOfGuests"
-      />
-      @if (roomCapacity(); as capacity) {
-        <p id="hint-num-guests" class="field-hint">Your room sleeps up to {{ capacity }}.</p>
-      }
-      @if (errors().numOfGuests; as error) {
-        <p id="err-num-guests" class="field-error" role="alert">{{ error }}</p>
-      }
-      @if (numOfGuestsWarning(); as warning) {
-        <p id="warn-num-guests" class="field-warning" role="status">{{ warning }}</p>
-      }
-    </div>
+    <div class="guests-comments-row">
+      <div class="form-field">
+        <label id="label-num-guests" for="field-num-guests">
+          Number of Guests <span aria-hidden="true">*</span>
+        </label>
+        <app-guest-stepper
+          labelledBy="label-num-guests"
+          [describedBy]="numOfGuestsDescribedBy()"
+          [limit]="maxGuests()"
+          [formField]="flightForm.numOfGuests"
+        />
+        @if (roomCapacity(); as capacity) {
+          <p id="hint-num-guests" class="field-hint">Your room sleeps up to {{ capacity }}.</p>
+        }
+        @if (errors().numOfGuests; as error) {
+          <p id="err-num-guests" class="field-error" role="alert">{{ error }}</p>
+        }
+        @if (numOfGuestsWarning(); as warning) {
+          <p id="warn-num-guests" class="field-warning" role="status">{{ warning }}</p>
+        }
+      </div>
 
-    <app-comments-field [comments]="flightForm.comments" [error]="errors().comments" />
+      <app-comments-field [comments]="flightForm.comments" [error]="errors().comments" />
+    </div>
 
     <div class="form-actions">
       <button

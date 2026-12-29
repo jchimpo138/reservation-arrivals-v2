@@ -2,19 +2,24 @@
 :host {
   display: contents;
 }
+
 .output {
   flex-basis: 100%;
-  margin: 0.1rem 0 0;
+  margin: 0.25rem 0 0;
 }
+
 .message {
-  margin: 0 0 0.45rem;
+  margin: 0 0 0.5rem;
   font-size: 0.9rem;
 }
+
 .magic-link-input {
   width: 100%;
-  padding: 0.4rem 0.55rem;
-  border: 1px solid #93c5fd;
-  border-radius: 4px;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--status-pending-border);
+  border-radius: var(--radius-sm);
   background: #ffffff;
-  font-size: 0.85rem;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  color: var(--ink-strong);
 }

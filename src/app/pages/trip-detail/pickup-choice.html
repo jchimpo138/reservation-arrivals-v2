@@ -1,24 +1,35 @@
-<section class="card" aria-labelledby="pickup-choice-heading">
-  <h3 id="pickup-choice-heading">
-    {{ trip().pickupDeclined ? 'No Airport Pickup Needed' : "Don't Need an Airport Pickup?" }}
-  </h3>
-  <p role="status">
-    @if (trip().pickupDeclined) {
+<section
+  [class]="trip().pickupDeclined ? 'card pickup-declined' : 'pickup-inline'"
+  aria-labelledby="pickup-choice-heading"
+>
+  @if (trip().pickupDeclined) {
+    <h3 id="pickup-choice-heading">No Airport Pickup Needed</h3>
+    <p role="status">
       You're making your own way to the resort, so there are no flight details to fill in.
-    } @else if (trip().flightDetails) {
-      If you're now renting a car, or taking a taxi or rideshare, you can cancel your pickup.
-    } @else {
-      If you're renting a car, or taking a taxi or rideshare, you can skip the flight details.
-    }
-  </p>
-  @if (problem(); as message) {
-    <div class="banner banner-danger" role="alert">{{ message }}</div>
+    </p>
+  } @else {
+    <span id="pickup-choice-heading" class="pickup-inline-hint">
+      Renting a car or using rideshare?
+    </span>
   }
-  <!-- One button for both ways, so it keeps keyboard focus when the choice changes -->
+
+  @if (problem(); as message) {
+    <div class="banner banner-danger pickup-error" role="alert">{{ message }}</div>
+  }
+
   <button
+    #button
     type="button"
     class="btn btn-secondary"
+    [class.pickup-inline-btn]="!trip().pickupDeclined"
     [attr.aria-disabled]="saving()"
+    [attr.title]="
+      trip().pickupDeclined
+        ? null
+        : trip().flightDetails
+          ? 'Cancel your airport pickup if you are renting a car or taking a taxi'
+          : 'Skip flight details if you are renting a car or taking a taxi'
+    "
     (click)="change()"
   >
     @if (saving()) {

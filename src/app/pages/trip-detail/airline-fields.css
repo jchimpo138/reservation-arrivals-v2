@@ -1,5 +1,109 @@
 :host {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1.1rem;
+  align-items: start;
+}
+
+.form-field {
+  min-width: 0;
+}
+
+.combobox {
+  position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 1rem;
+  align-items: center;
+}
+
+.combobox input {
+  width: 100%;
+  padding-right: 2.6rem;
+}
+
+.combobox-toggle {
+  position: absolute;
+  right: 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-muted);
+  transition:
+    color 120ms ease,
+    background-color 120ms ease,
+    transform 150ms ease;
+}
+
+.combobox-toggle:hover {
+  background: var(--surface-subtle);
+  color: var(--ink-strong);
+}
+
+.combobox-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.airline-listbox {
+  position: absolute;
+  z-index: 30;
+  inset: calc(100% + 4px) 0 auto;
+  max-height: 15.5rem;
+  margin: 0;
+  padding: 0.35rem;
+  list-style: none;
+  overflow-y: auto;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-elevated);
+  transform-origin: top center;
+}
+
+.airline-listbox:not([hidden]) {
+  animation: motion-dropdown-in var(--dur-fast) var(--ease-out) both;
+}
+
+.airline-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  color: var(--ink-strong);
+  font-size: 0.94rem;
+  cursor: pointer;
+  transition: background-color 100ms ease;
+}
+
+.airline-option.active,
+.airline-option:hover {
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+}
+
+.airline-option[aria-selected='true'] {
+  font-weight: 700;
+}
+
+.option-code {
+  padding: 0.12rem 0.45rem;
+  border-radius: 4px;
+  background: var(--surface-subtle);
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.airline-option.active .option-code,
+.airline-option:hover .option-code {
+  background: #dcecd8;
+  color: var(--brand-deep);
 }

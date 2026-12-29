@@ -1,4 +1,13 @@
-import { Component, computed, effect, inject, linkedSignal, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  DOCUMENT,
+  effect,
+  inject,
+  linkedSignal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
@@ -32,6 +41,7 @@ export class TripDetailPage {
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
   private readonly unsentFlights = inject(UnsentFlightsService);
+  private readonly document = inject(DOCUMENT);
   protected readonly tripsService = inject(TripsService);
 
   private readonly legID = toSignal(
@@ -64,6 +74,10 @@ export class TripDetailPage {
     },
   });
 
+  /** In the form, or in a card of its own once the guest needs no pickup. */
+  private readonly pickupChoice = viewChild(PickupChoice);
+  private usedPickupChoice: PickupChoice | undefined;
+
   constructor() {
     effect(() => {
       const status = this.tripsService.status();
@@ -79,6 +93,21 @@ export class TripDetailPage {
         this.unsentFlights.forget(this.formKey());
       }
     });
+    // Choosing replaces the button that was used, so keyboard focus moves on to the new one
+    effect(() => {
+      const choice = this.pickupChoice();
+      if (choice && this.usedPickupChoice && choice !== this.usedPickupChoice) {
+        this.usedPickupChoice = undefined;
+        const active = this.document.activeElement;
+        if (!active || active === this.document.body) {
+          choice.focus();
+        }
+      }
+    });
+  }
+
+  protected rememberPickupChoice(): void {
+    this.usedPickupChoice = this.pickupChoice();
   }
 
   /** Only runs for changes made in the form, so an untouched form never counts as unsent. */

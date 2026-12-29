@@ -1,3 +1,4 @@
+import { NgOptimizedImage } from '@angular/common';
 import {
   Component,
   computed,
@@ -13,6 +14,7 @@ import type { ResortArrivals } from '../../../../shared/flight-info.schema';
 import { AuthService } from '../../core/auth-service';
 import { LocalTimePipe } from '../../core/local-time-pipe';
 import { pageTitle } from '../../core/page-title';
+import { getResortPhotoById, getResortPhotoByName } from '../../core/resort-photo';
 import { ResortArrivalsService } from '../../core/resort-arrivals-service';
 import { ArrivalsBoard } from './arrivals-board';
 
@@ -38,7 +40,7 @@ interface ListSource {
 
 @Component({
   selector: 'app-resort-arrivals-page',
-  imports: [ArrivalsBoard, LocalTimePipe],
+  imports: [ArrivalsBoard, LocalTimePipe, NgOptimizedImage],
   host: { '(document:visibilitychange)': 'refreshIfVisible()' },
   templateUrl: './resort-arrivals-page.html',
   styleUrl: './resort-arrivals-page.css',
@@ -80,6 +82,13 @@ export class ResortArrivalsPage {
   });
   protected readonly refreshing = this.reply.isLoading;
   protected readonly refreshFailed = computed(() => this.reply.value()?.kind === 'error');
+  protected readonly photoUrl = computed(() => {
+    const id = this.resortId();
+    if (id) {
+      return getResortPhotoById(id, 'thumb');
+    }
+    return getResortPhotoByName(this.list()?.arrivals.resortName, 'thumb');
+  });
 
   constructor() {
     const timer = setInterval(() => this.refreshIfVisible(), REFRESH_INTERVAL_MS);

@@ -5,28 +5,34 @@
 
 ul:not([hidden]) {
   position: absolute;
-  z-index: 1;
+  z-index: 30;
   left: 0;
-  width: 26rem;
+  top: calc(100% + 2px);
+  width: 24rem;
   margin: 0;
-  padding: 0.35rem 0;
+  padding: 0.4rem 0;
   list-style: none;
-  background: #ffffff;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  box-shadow: 0 8px 20px rgb(17 24 39 / 15%);
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-elevated);
+  transform-origin: top left;
+  animation: motion-dropdown-in var(--dur-fast) var(--ease-out) both;
 }
 
 a {
   display: block;
-  padding: 0.6rem 1rem;
+  padding: 0.65rem 1.05rem;
   border-left: 4px solid transparent;
-  color: #111827;
+  color: var(--ink-strong);
+  font-size: 0.92rem;
   text-decoration: none;
+  transition: background-color 120ms ease;
 }
 
 a:hover {
-  background: #f3f4f6;
+  background: var(--brand-soft);
+  color: var(--brand-deep);
 }
 
 a:focus-visible {
@@ -34,8 +40,10 @@ a:focus-visible {
 }
 
 a.current {
-  border-left-color: #1d4ed8;
-  font-weight: 600;
+  border-left-color: var(--brand-dark);
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+  font-weight: 700;
 }
 
 /* The list then takes the full width of the menu, instead of starting at the button */

@@ -24,13 +24,16 @@
         <app-trip-summary [trip]="currentTrip" />
         <!-- Tracked by key, so another account or trip always gets a new form -->
         @for (key of [formKey()]; track key) {
-          <app-pickup-choice [trip]="currentTrip" />
-          @if (!currentTrip.pickupDeclined) {
+          @if (currentTrip.pickupDeclined) {
+            <app-pickup-choice [trip]="currentTrip" (chosen)="rememberPickupChoice()" />
+          } @else {
             <app-flight-form
               [trip]="currentTrip"
               [value]="formValue()"
               (valueChange)="changeForm($event)"
-            />
+            >
+              <app-pickup-choice [trip]="currentTrip" (chosen)="rememberPickupChoice()" />
+            </app-flight-form>
           }
         }
       </div>

@@ -24,6 +24,8 @@
     "@angular/forms": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
     "@angular/router": "^22.3.0",
+    "@fontsource-variable/oswald": "^6.0.1",
+    "@fontsource/lato": "^6.0.1",
     "firebase": "^13.5.1",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"

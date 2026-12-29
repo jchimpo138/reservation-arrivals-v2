@@ -1,4 +1,13 @@
-import { Component, inject, input, linkedSignal, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import type { InternationalTripDoc } from '../../../../shared/flight-info.schema';
 import { PickupService, type PickupChoiceResult } from '../../core/pickup-service';
 
@@ -16,8 +25,11 @@ const PROBLEMS: Record<PickupChoiceResult, string | null> = {
 })
 export class PickupChoice {
   private readonly pickupService = inject(PickupService);
+  private readonly button = viewChild.required<ElementRef<HTMLButtonElement>>('button');
 
   readonly trip = input.required<InternationalTripDoc>();
+  /** The guest used the button. Their choice still has to be saved. */
+  readonly chosen = output<void>();
 
   protected readonly saving = signal(false);
   /** Why the choice wasn't saved. Goes away if the trip changes after all. */
@@ -31,9 +43,14 @@ export class PickupChoice {
       return;
     }
     const { legID, pickupDeclined } = this.trip();
+    this.chosen.emit();
     this.saving.set(true);
     this.problem.set(null);
     this.problem.set(PROBLEMS[await this.pickupService.setDeclined(legID, !pickupDeclined)]);
     this.saving.set(false);
+  }
+
+  focus(): void {
+    this.button().nativeElement.focus();
   }
 }

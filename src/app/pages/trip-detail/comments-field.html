@@ -1,5 +1,13 @@
 <div class="form-field">
   <label for="field-comments">Comments (Optional)</label>
+  <textarea
+    id="field-comments"
+    rows="3"
+    placeholder="Luggage details, child seats, or special pickup instructions"
+    [formField]="comments()"
+    [attr.aria-invalid]="error() ? 'true' : null"
+    [attr.aria-describedby]="error() ? 'err-comments hint-comments' : 'hint-comments'"
+  ></textarea>
   <div class="comment-chips" role="group" aria-label="Common comments">
     @for (chip of chips(); track chip.phrase) {
       <button
@@ -13,14 +21,6 @@
       </button>
     }
   </div>
-  <textarea
-    id="field-comments"
-    rows="3"
-    placeholder="Luggage details, child seats, or special pickup instructions"
-    [formField]="comments()"
-    [attr.aria-invalid]="error() ? 'true' : null"
-    [attr.aria-describedby]="error() ? 'err-comments hint-comments' : 'hint-comments'"
-  ></textarea>
   <p id="hint-comments" class="field-hint">
     {{ length() }} / {{ maxLength }} characters. Leave blank if none.
   </p>

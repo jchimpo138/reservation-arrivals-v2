@@ -1,16 +1,23 @@
-import { Component, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { Router, RouterLink, RouterOutlet } from '@angular/router';
+import { NgOptimizedImage } from '@angular/common';
+import { Component, computed, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { filter, map, startWith } from 'rxjs';
 import { APP_TITLE } from '../../shared/flight-info.schema';
 import { AuthService } from './core/auth-service';
 import { MainNav } from './main-nav';
 
+function routePath(url: string): string {
+  return url.split('?')[0].split('#')[0];
+}
+
 function isPublicRoute(url: string): boolean {
-  const path = url.split('?')[0].split('#')[0];
+  const path = routePath(url);
   return path === '/login' || path === '/magic-link';
 }
 
 @Component({
-  imports: [MainNav, RouterOutlet, RouterLink],
+  imports: [MainNav, NgOptimizedImage, RouterOutlet, RouterLink],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
@@ -20,6 +27,15 @@ export class App {
   protected readonly authService = inject(AuthService);
   protected readonly title = signal(APP_TITLE);
   protected readonly signingOut = signal(false);
+  private readonly currentPath = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(() => routePath(this.router.url)),
+      startWith(routePath(this.router.url)),
+    ),
+    { initialValue: routePath(this.router.url) },
+  );
+  protected readonly isLoginRoute = computed(() => this.currentPath() === '/login');
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
 
   // Only redirect on an active signed-in -> signed-out transition (e.g. sign-out in another tab).

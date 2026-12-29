@@ -1,6 +1,40 @@
-h3 {
-  margin: 0;
+:host {
+  display: contents;
 }
-p {
-  margin: 0.35rem 0 0.85rem;
+
+.pickup-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.65rem;
+}
+
+.pickup-inline-hint {
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+
+.pickup-inline-btn {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.95rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.pickup-declined h3 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 500;
+  color: var(--brand-dark);
+}
+
+.pickup-declined p {
+  margin: 0.4rem 0 1rem;
+  color: var(--ink-muted);
+  font-size: 0.95rem;
+}
+
+.pickup-error {
+  flex-basis: 100%;
+  margin: 0.25rem 0 0;
 }

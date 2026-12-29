@@ -85,12 +85,37 @@ describe('TripsDashboardPage', () => {
     await fixture.whenStable();
 
     const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="trips-greeting"]')?.textContent).toContain(
+      `Welcome, ${trip1.name}`
+    );
+
     const cards = Array.from(el.querySelectorAll('article.trip-card'));
     expect(cards.map((c) => c.getAttribute('data-leg-id'))).toEqual([
       '904218',
       '904295',
       '905104',
     ]);
+
+    // Dates & reservation number stay visible on the card while extra details start collapsed
+    const highlights = cards[0].querySelector('.trip-highlights')?.textContent ?? '';
+    expect(highlights).toContain(trip1.arrivalDate);
+    expect(highlights).toContain(trip1.departureDate);
+    expect(highlights).toContain(`Res #${trip1.resID}`);
+    expect(highlights).toContain(trip1.confirmationNumber);
+
+    const detailsRegion = cards[0].querySelector<HTMLElement>('.details-collapse')!;
+    const detailsToggle = cards[0].querySelector<HTMLButtonElement>('.details-toggle')!;
+    expect(detailsRegion.classList.contains('open')).toBe(false);
+    expect(detailsRegion.getAttribute('aria-hidden')).toBe('true');
+    expect(detailsToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(cards[0].querySelector('.btn-primary')).not.toBeNull();
+    expect(cards[0].querySelector('app-copy-magic-link button')).not.toBeNull();
+
+    detailsToggle.click();
+    await fixture.whenStable();
+    expect(detailsRegion.classList.contains('open')).toBe(true);
+    expect(detailsRegion.getAttribute('aria-hidden')).toBe('false');
+    expect(detailsToggle.getAttribute('aria-expanded')).toBe('true');
 
     expect(cards[0].textContent).toContain('Check-in within 7 days');
     expect(cards[0].textContent).toContain(trip1.name);
@@ -104,7 +129,7 @@ describe('TripsDashboardPage', () => {
     expect(cards[2].textContent).toContain('DL1482');
     expect(cards[2].textContent).toContain('Change Not Confirmed');
 
-    const copyBtn = cards[0].querySelector('button') as HTMLButtonElement;
+    const copyBtn = cards[0].querySelector('app-copy-magic-link button') as HTMLButtonElement;
     copyBtn.click();
     await fixture.whenStable();
 

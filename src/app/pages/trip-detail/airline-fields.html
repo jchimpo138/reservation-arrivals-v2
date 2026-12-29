@@ -1,19 +1,73 @@
 <div class="form-field">
-  <label for="field-airline">Airline <span aria-hidden="true">*</span></label>
-  <input
-    id="field-airline"
-    type="text"
-    list="airline-options"
-    [formField]="airline()"
-    [attr.aria-invalid]="errors().airline ? 'true' : null"
-    [attr.aria-describedby]="errors().airline ? 'err-airline hint-airline' : 'hint-airline'"
-    (input)="completeFlightNumber()"
-  />
-  <datalist id="airline-options">
-    @for (option of airlines; track option.name) {
-      <option [value]="option.name">{{ option.code }}</option>
+  <label for="field-airline">
+    Airline <span aria-hidden="true">*</span>
+    @if (isAirlineValid()) {
+      <span class="valid-mark" aria-hidden="true" title="Valid" animate.enter="motion-check-in">✓</span>
     }
-  </datalist>
+  </label>
+  <div #combobox class="combobox">
+    <input
+      #airlineInput
+      id="field-airline"
+      type="text"
+      role="combobox"
+      autocomplete="off"
+      aria-autocomplete="list"
+      aria-controls="airline-options"
+      [attr.aria-expanded]="dropdownOpen()"
+      [attr.aria-activedescendant]="activeOptionId()"
+      [formField]="airline()"
+      [class.is-valid]="isAirlineValid()"
+      [attr.aria-invalid]="errors().airline ? 'true' : null"
+      [attr.aria-describedby]="errors().airline ? 'err-airline hint-airline' : 'hint-airline'"
+      (focus)="onAirlineFocus()"
+      (click)="openList()"
+      (input)="onAirlineInput()"
+      (keydown)="onAirlineKeydown($event)"
+    />
+    <button
+      type="button"
+      class="combobox-toggle"
+      tabindex="-1"
+      aria-label="Show airline suggestions"
+      [disabled]="airline()().disabled()"
+      [attr.aria-expanded]="dropdownOpen()"
+      (mousedown)="toggleDropdown($event)"
+    >
+      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+        <path
+          d="M5.5 7.5 10 12l4.5-4.5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </button>
+
+    <ul
+      id="airline-options"
+      role="listbox"
+      aria-label="Suggested airlines"
+      class="airline-listbox"
+      [hidden]="!dropdownOpen()"
+    >
+      @for (option of filteredAirlines(); track option.name; let i = $index) {
+        <li
+          [id]="'airline-option-' + i"
+          role="option"
+          class="airline-option"
+          [class.active]="i === activeIndex()"
+          [attr.aria-selected]="airline()().value() === option.name"
+          (mousedown)="$event.preventDefault(); selectAirline(option.name)"
+        >
+          <span class="option-name">{{ option.name }}</span>
+          <span class="option-code">{{ option.code }}</span>
+        </li>
+      }
+    </ul>
+  </div>
   <p id="hint-airline" class="field-hint">
     Choose your airline, or type its name if it isn't listed.
   </p>
@@ -23,13 +77,19 @@
 </div>
 
 <div class="form-field">
-  <label for="field-flight-number">Flight Number <span aria-hidden="true">*</span></label>
+  <label for="field-flight-number">
+    Flight Number <span aria-hidden="true">*</span>
+    @if (isFlightNumberValid()) {
+      <span class="valid-mark" aria-hidden="true" title="Valid" animate.enter="motion-check-in">✓</span>
+    }
+  </label>
   <input
     #flightNumberInput
     id="field-flight-number"
     type="text"
     placeholder="e.g., AA100 or DL1482"
     [formField]="flightNumber()"
+    [class.is-valid]="isFlightNumberValid()"
     [attr.aria-invalid]="errors().flightNumber ? 'true' : null"
     [attr.aria-describedby]="
       errors().flightNumber ? 'err-flight-number hint-flight-number' : 'hint-flight-number'
@@ -38,8 +98,7 @@
     (blur)="completeFlightNumber()"
   />
   <p id="hint-flight-number" class="field-hint">
-    Enter the flight that lands at your destination. Change the airline code if your ticket shows a
-    different one, such as for a codeshare or connecting flight.
+    Landing flight number. Edit prefix for codeshares.
   </p>
   @if (errors().flightNumber; as error) {
     <p id="err-flight-number" class="field-error" role="alert">{{ error }}</p>

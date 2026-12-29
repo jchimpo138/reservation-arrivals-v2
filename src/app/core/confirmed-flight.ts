@@ -22,16 +22,19 @@ import { LocalTimePipe } from './local-time-pipe';
   styles: `
     :host {
       display: block;
-      padding: 0.75rem 0.9rem;
-      border: 1px solid #bbf7d0;
-      border-radius: 5px;
-      background: #f0fdf4;
+      padding: 0.85rem 1.05rem;
+      border: 1px solid var(--status-confirmed-border);
+      border-left: 4px solid var(--brand);
+      border-radius: var(--radius-md);
+      background: var(--status-confirmed-bg);
     }
     p {
       margin: 0.2rem 0;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-strong);
     }
     .comments {
-      color: #374151;
+      color: var(--ink-muted);
       font-size: 0.9rem;
     }
   `,

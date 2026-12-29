@@ -1,87 +1,113 @@
 .scroller {
   overflow-x: auto;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  background: #ffffff;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-card);
 }
+
 table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
 }
+
 th,
 td {
-  padding: 0.55rem 0.6rem;
+  padding: 0.7rem 0.75rem;
   text-align: left;
   vertical-align: top;
 }
+
 tbody tr {
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--border-subtle);
+  transition: background-color 110ms ease;
 }
+
+tbody tr:hover {
+  background: var(--surface-subtle);
+}
+
 thead th {
   padding: 0;
-  background: #f3f4f6;
+  background: #f1f4f0;
   white-space: nowrap;
 }
+
 thead button {
   width: 100%;
-  padding: 0.6rem;
+  padding: 0.75rem;
   border: 0;
   background: none;
-  color: #111827;
-  font-weight: 600;
+  color: var(--ink-strong);
+  font-weight: 700;
   text-align: left;
+  transition: background-color 120ms ease;
 }
+
 thead button:hover {
-  background: #e5e7eb;
+  background: #e5ece4;
 }
+
 thead button:focus-visible {
   outline-offset: -3px;
 }
+
 .arrow {
-  color: #6b7280;
+  color: var(--ink-muted);
   font-size: 0.75rem;
 }
+
 [aria-sort] .arrow {
-  color: #1d4ed8;
+  color: var(--brand-dark);
 }
+
 .resort {
   min-width: 9rem;
 }
+
 .date {
   white-space: nowrap;
 }
+
 .sub {
-  color: #4b5563;
+  color: var(--ink-muted);
   font-size: 0.82rem;
   white-space: nowrap;
 }
+
 .unconfirmed {
   display: block;
   margin-top: 0.2rem;
   white-space: normal;
 }
+
 .badge {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   white-space: nowrap;
 }
+
 .status-needs-info {
-  background: #fef3c7;
-  color: #92400e;
-  border-color: #f59e0b;
+  background: var(--status-action-bg);
+  color: var(--status-action-ink);
+  border-color: var(--status-action-border);
 }
+
 .status-confirmed {
-  background: #dcfce7;
-  color: #166534;
-  border-color: #22c55e;
+  background: var(--status-confirmed-bg);
+  color: var(--status-confirmed-ink);
+  border-color: var(--status-confirmed-border);
 }
+
 .status-no-pickup {
-  background: #dbeafe;
-  color: #1e40af;
-  border-color: #60a5fa;
+  background: var(--status-pending-bg);
+  color: var(--status-pending-ink);
+  border-color: var(--status-pending-border);
 }
+
 .status-past {
-  background: #f3f4f6;
-  color: #374151;
-  border-color: #9ca3af;
+  background: var(--surface-subtle);
+  color: var(--ink-muted);
+  border-color: #c5cdc6;
 }

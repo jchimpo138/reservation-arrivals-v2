@@ -16,12 +16,39 @@
   }
   @case ('ready') {
     <div class="dashboard">
+      <header class="greeting-banner motion-card-in" data-testid="trips-greeting">
+        <p class="greeting-title">
+          @if (customerName(); as name) {
+            Welcome, {{ name }}
+          } @else {
+            Welcome back
+          }
+        </p>
+        <div class="greeting-stats" aria-label="Trip summary">
+          <div class="stat-item">
+            <span class="stat-number tabular">{{ totalTrips() }}</span>
+            <span class="stat-label">{{ totalTrips() === 1 ? 'Upcoming stay' : 'Upcoming stays' }}</span>
+          </div>
+          @if (actionNeededCount() > 0) {
+            <div class="stat-item stat-action">
+              <span class="stat-number tabular">{{ actionNeededCount() }}</span>
+              <span class="stat-label">Need flight info</span>
+            </div>
+          } @else {
+            <div class="stat-item stat-done">
+              <span class="stat-number" aria-hidden="true">✓</span>
+              <span class="stat-label">All flights set</span>
+            </div>
+          }
+        </div>
+      </header>
+
       @for (group of groups(); track group.id) {
         <section [attr.aria-labelledby]="group.id">
           <h2 [id]="group.id">{{ group.heading }} ({{ group.trips.length }})</h2>
           <div class="trip-list">
-            @for (trip of group.trips; track trip.legID) {
-              <app-trip-card [trip]="trip" />
+            @for (trip of group.trips; track trip.legID; let i = $index) {
+              <app-trip-card [trip]="trip" class="motion-card-in" [style.--stagger]="i" />
             }
           </div>
         </section>

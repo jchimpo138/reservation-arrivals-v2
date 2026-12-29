@@ -1,58 +1,109 @@
-<article class="card trip-card" [attr.data-leg-id]="trip().legID">
-  <div class="trip-card-header">
-    <div>
-      <h3 class="resort-name">{{ trip().resortName }}</h3>
-      <p class="destination">{{ trip().destination }} · {{ trip().developer }}</p>
+<article
+  class="card trip-card"
+  [class.details-open]="detailsOpen()"
+  [attr.data-leg-id]="trip().legID"
+>
+  <div class="trip-photo" aria-hidden="true">
+    <div class="trip-photo-frame">
+      <img [ngSrc]="photoUrl()" alt="" fill />
     </div>
-    <app-trip-badges [status]="status()" />
+    <span class="photo-caption">{{ trip().destination }}</span>
   </div>
 
-  @if (status().showPersistentUncertaintyPill) {
-    <div class="banner banner-warning" role="status">{{ uncertaintyMessage }}</div>
-  }
+  <div class="trip-body">
+    <div class="trip-card-header">
+      <div>
+        <h3 class="resort-name">{{ trip().resortName }}</h3>
+        <p class="destination">{{ trip().destination }} · {{ trip().developer }}</p>
+      </div>
+      <app-trip-badges [status]="status()" />
+    </div>
 
-  <dl class="trip-meta">
-    <div>
-      <dt>Name</dt>
-      <dd>{{ trip().name }}</dd>
-    </div>
-    <div>
-      <dt>Confirmation #</dt>
-      <dd>{{ trip().confirmationNumber }} (Res #{{ trip().resID }} · Leg {{ trip().legID }})</dd>
-    </div>
-    <div>
-      <dt>Stay Dates</dt>
-      <dd>
-        {{ trip().arrivalDate }} to {{ trip().departureDate }} ({{ trip().numOfNights }} nights)
-      </dd>
-    </div>
-    <div>
-      <dt>Party &amp; Room</dt>
-      <dd>
-        {{ trip().numInParty }} guests ({{ trip().numOfAdults }} adults,
-        {{ trip().numOfChildren }} children) · {{ trip().roomType }}
-      </dd>
-    </div>
-    <div>
-      <dt>Resort Address</dt>
-      <dd>{{ trip().resortAddress }}</dd>
-    </div>
-    <div>
-      <dt>Arrival Airport</dt>
-      <dd>{{ trip().arrivalAirport }}</dd>
-    </div>
-  </dl>
+    <dl class="trip-highlights">
+      <div>
+        <dt>Stay Dates</dt>
+        <dd class="tabular">
+          {{ trip().arrivalDate }} – {{ trip().departureDate }} ({{ trip().numOfNights }} nights)
+        </dd>
+      </div>
+      <div>
+        <dt>Reservation #</dt>
+        <dd class="tabular">
+          Res #{{ trip().resID }} · Conf {{ trip().confirmationNumber }}
+        </dd>
+      </div>
+    </dl>
 
-  @if (!trip().pickupDeclined && trip().flightDetails; as confirmed) {
-    <app-confirmed-flight [flight]="confirmed">
-      <h4>Confirmed Flight Details</h4>
-    </app-confirmed-flight>
-  }
+    @if (status().showPersistentUncertaintyPill) {
+      <div class="banner banner-warning" role="status">{{ uncertaintyMessage }}</div>
+    }
 
-  <div class="card-actions">
-    <a [routerLink]="['/trips', trip().legID]" class="btn btn-primary">
-      {{ actionLabel() }}
-    </a>
-    <app-copy-magic-link [legID]="trip().legID" />
+    @if (!trip().pickupDeclined && trip().flightDetails; as confirmed) {
+      <app-confirmed-flight [flight]="confirmed">
+        <h4>Confirmed Flight Details</h4>
+      </app-confirmed-flight>
+    }
+
+    <div class="card-actions">
+      <a [routerLink]="['/trips', trip().legID]" class="btn btn-primary">
+        {{ actionLabel() }}
+      </a>
+      <app-copy-magic-link [legID]="trip().legID" />
+      <button
+        type="button"
+        class="details-toggle"
+        [attr.aria-controls]="detailsId()"
+        [attr.aria-expanded]="detailsOpen()"
+        (click)="detailsOpen.set(!detailsOpen())"
+      >
+        <span>{{ detailsOpen() ? 'Hide details' : 'More details' }}</span>
+        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+          <path
+            d="M5.5 7.5 10 12l4.5-4.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </button>
+    </div>
+
+    <div
+      [id]="detailsId()"
+      class="details-collapse"
+      [class.open]="detailsOpen()"
+      [attr.aria-hidden]="!detailsOpen()"
+      [attr.inert]="!detailsOpen() ? '' : null"
+    >
+      <div class="details-collapse-inner">
+        <dl class="trip-meta trip-details">
+          <div>
+            <dt>Guest Name</dt>
+            <dd>{{ trip().name }}</dd>
+          </div>
+          <div>
+            <dt>Party &amp; Room</dt>
+            <dd>
+              {{ trip().numInParty }} guests ({{ trip().numOfAdults }} adults,
+              {{ trip().numOfChildren }} children) · {{ trip().roomType }}
+            </dd>
+          </div>
+          <div>
+            <dt>Arrival Airport</dt>
+            <dd>{{ trip().arrivalAirport }}</dd>
+          </div>
+          <div>
+            <dt>Resort Address</dt>
+            <dd>{{ trip().resortAddress }}</dd>
+          </div>
+          <div>
+            <dt>Leg #</dt>
+            <dd class="tabular">{{ trip().legID }}</dd>
+          </div>
+        </dl>
+      </div>
+    </div>
   </div>
 </article>
