@@ -13,7 +13,8 @@
       <div class="guest-stay">
         <span class="guest-name">{{ trip().name }}</span>
         <span class="stay-dates tabular">
-          {{ trip().arrivalDate }} – {{ trip().departureDate }} · {{ trip().numOfNights }} nights
+          {{ trip().arrivalDate | date: 'MMM d, y' }} –
+          {{ trip().departureDate | date: 'MMM d, y' }} · {{ trip().numOfNights }} nights
         </span>
       </div>
     </div>

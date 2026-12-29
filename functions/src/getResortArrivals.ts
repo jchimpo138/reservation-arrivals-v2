@@ -1,18 +1,43 @@
 import { getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import {
+  addDaysToIsoDate,
   formatIsoDateInTimeZone,
   type InternationalTripDoc,
   type ResortArrivals,
 } from '../../shared/flight-info.schema';
 import { readAccessibleResorts } from './accessibleResorts';
 
+/** Keeps a late flight on the list past midnight, until its guests are picked up. */
+const LISTED_AFTER_LANDING_MS = 6 * 60 * 60 * 1000;
+
+/** In the form of a flight's date and time, such as 2027-01-10T23:45. */
+function formatLocalDateTime(timeZone: string, date: Date): string {
+  const time = date.toLocaleTimeString('en-GB', {
+    timeZone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  });
+  return `${formatIsoDateInTimeZone(timeZone, date)}T${time}`;
+}
+
+function landsAt(flight: { readonly arrivalDate: string; readonly arrivalTime: string }): string {
+  return `${flight.arrivalDate}T${flight.arrivalTime}`;
+}
+
 /** Picks out what the resort needs to plan pickups, leaving out account and submission data. */
 export function buildResortArrivals(
-  resort: { readonly name: string; readonly arrivalAirport: string },
+  resort: { readonly name: string; readonly arrivalAirport: string; readonly timeZone: string },
   trips: readonly InternationalTripDoc[],
-  today: string,
+  now: Date,
 ): ResortArrivals {
+  const today = formatIsoDateInTimeZone(resort.timeZone, now);
+  const yesterday = addDaysToIsoDate(today, -1);
+  const landedLately = formatLocalDateTime(
+    resort.timeZone,
+    new Date(now.getTime() - LISTED_AFTER_LANDING_MS),
+  );
   const active = trips.filter(
     (trip) => trip.category === 'international' && trip.reservationStatus === 'Confirmed',
   );
@@ -27,19 +52,21 @@ export function buildResortArrivals(
 
   for (const trip of active) {
     const { flightDetails: flight, arrivalDate: checkInDate } = trip;
-    if ((flight?.arrivalDate ?? checkInDate) < today) {
-      continue;
-    }
     const booking = { confirmationNumber: trip.confirmationNumber, name: trip.name, checkInDate };
     if (trip.pickupDeclined) {
-      arrivals.noPickup.push(booking);
+      if ((flight?.arrivalDate ?? checkInDate) >= today) {
+        arrivals.noPickup.push(booking);
+      }
       continue;
     }
     // Set while a submission is running, and kept if it failed or its reply was lost
     const hasUnconfirmedDetails = trip.lastAttemptedFlightDetails !== null;
     if (flight) {
-      arrivals.pickups.push({ ...booking, hasUnconfirmedDetails, flight });
-    } else {
+      if (flight.arrivalDate >= today || landsAt(flight) >= landedLately) {
+        arrivals.pickups.push({ ...booking, hasUnconfirmedDetails, flight });
+      }
+    } else if (checkInDate >= yesterday) {
+      // A guest who is a day late still needs a pickup
       arrivals.awaitingDetails.push({
         ...booking,
         hasUnconfirmedDetails,
@@ -48,9 +75,7 @@ export function buildResortArrivals(
     }
   }
 
-  const landsAt = ({ flight }: ResortArrivals['pickups'][number]) =>
-    `${flight.arrivalDate}T${flight.arrivalTime}`;
-  arrivals.pickups.sort((a, b) => landsAt(a).localeCompare(landsAt(b)));
+  arrivals.pickups.sort((a, b) => landsAt(a.flight).localeCompare(landsAt(b.flight)));
   for (const list of [arrivals.awaitingDetails, arrivals.noPickup]) {
     list.sort((a, b) => a.checkInDate.localeCompare(b.checkInDate));
   }
@@ -66,16 +91,16 @@ export const getResortArrivals = onCall(async (request): Promise<ResortArrivals>
     throw new HttpsError('permission-denied', 'This account has no access to this resort.');
   }
 
-  const today = formatIsoDateInTimeZone(resort.timeZone);
+  const now = new Date();
   const tripsSnap = await getFirestore()
     .collectionGroup('trips')
     .where('resortName', '==', resort.name)
-    .where('departureDate', '>=', today)
+    .where('departureDate', '>=', formatIsoDateInTimeZone(resort.timeZone, now))
     .get();
 
   return buildResortArrivals(
     resort,
     tripsSnap.docs.map((doc) => doc.data() as InternationalTripDoc),
-    today,
+    now,
   );
 });

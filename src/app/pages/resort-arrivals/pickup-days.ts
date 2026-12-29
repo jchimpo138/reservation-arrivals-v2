@@ -2,7 +2,7 @@ import { addDaysToIsoDate, type ResortPickup } from '../../../../shared/flight-i
 
 export interface PickupDay {
   readonly date: string;
-  /** "Today, " or "Tomorrow, " in front of the date. Empty for any other day. */
+  /** "Yesterday, ", "Today, " or "Tomorrow, " in front of the date. Empty for any other day. */
   readonly label: string;
   readonly guests: number;
   readonly pickups: ResortPickup[];
@@ -11,6 +11,7 @@ export interface PickupDay {
 /** Groups pickups by arrival day, keeping their order. */
 export function groupByDay(pickups: readonly ResortPickup[], today: string): PickupDay[] {
   const labels: Record<string, string> = {
+    [addDaysToIsoDate(today, -1)]: 'Yesterday, ',
     [today]: 'Today, ',
     [addDaysToIsoDate(today, 1)]: 'Tomorrow, ',
   };

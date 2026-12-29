@@ -12,23 +12,27 @@ import { TripCard } from './trip-card';
 })
 export class TripsDashboardPage {
   private readonly router = inject(Router);
-  private readonly authService = inject(AuthService, { optional: true });
+  private readonly authService = inject(AuthService);
   protected readonly tripsService = inject(TripsService);
 
+  /** The person signed in. An account without a name gets its trips' name, if they all agree. */
   protected readonly customerName = computed(() => {
-    const tripName = this.tripsService
-      .trips()
-      .map((trip) => trip.name.trim())
-      .find((name) => name.length > 0);
-    if (tripName) {
-      return tripName;
+    const accountName = this.authService.user()?.displayName?.trim();
+    if (accountName) {
+      return accountName;
     }
-    return this.authService?.user()?.displayName?.trim() || null;
+    const [tripName, ...others] = new Set(this.tripsService.trips().map(({ name }) => name.trim()));
+    return others.length === 0 && tripName ? tripName : null;
   });
 
   protected readonly totalTrips = computed(() => this.tripsService.trips().length);
   protected readonly actionNeededCount = computed(
     () => this.tripsService.actionNeededTrips().length,
+  );
+  protected readonly unconfirmedChangeCount = computed(
+    () =>
+      this.tripsService.confirmedTrips().filter((trip) => trip.lastAttemptedFlightDetails !== null)
+        .length,
   );
 
   protected readonly groups = computed(() =>

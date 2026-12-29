@@ -9,7 +9,6 @@
 .app-header {
   position: relative;
   z-index: 20;
-  view-transition-name: app-header;
   background: var(--brand);
   color: #ffffff;
   box-shadow: 0 2px 10px rgb(20 42 22 / 14%);
@@ -230,5 +229,16 @@
 
   .app-main {
     padding: 1.25rem 0.9rem 2.75rem;
+  }
+}
+
+/* Keeps the testers' menu clear of Sign Out in the narrowest windows, such as at 400% zoom */
+@media (max-width: 22rem) {
+  .app-subbar-inner {
+    padding: 0 0.5rem;
+  }
+
+  .sign-out-btn {
+    padding-inline: 0.5rem;
   }
 }

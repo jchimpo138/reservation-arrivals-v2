@@ -175,6 +175,15 @@ function extractNetworkErrorCode(error: unknown): string | null {
   return null;
 }
 
+/** The service confirms a submission with nothing but JSON `true`. */
+function isConfirmation(responseText: string): boolean {
+  try {
+    return JSON.parse(responseText) === true;
+  } catch {
+    return false;
+  }
+}
+
 function isAbortError(error: unknown, signalAborted: boolean): boolean {
   if (signalAborted) {
     return true;
@@ -307,28 +316,21 @@ export async function postFlightInfoUpstream(
     };
   }
 
-  if (response.status === 200) {
-    try {
-      const parsed: unknown = JSON.parse(rawResponseText);
-      if (parsed === true) {
-        return {
-          outcome: 'submitted',
-          httpStatus: 200,
-          lastError: null,
-        };
-      }
-      return {
-        outcome: 'upstream_error',
-        httpStatus: 200,
-        lastError: 'Upstream returned HTTP 200 without confirmation body (expected JSON true)',
-      };
-    } catch {
-      return {
-        outcome: 'upstream_error',
-        httpStatus: 200,
-        lastError: 'Upstream returned malformed JSON on HTTP 200',
-      };
-    }
+  if (response.status === 200 && isConfirmation(rawResponseText)) {
+    return {
+      outcome: 'submitted',
+      httpStatus: 200,
+      lastError: null,
+    };
+  }
+
+  if (response.ok) {
+    // Not turned away, so the details may have arrived. The guest must not be told that they didn't
+    return {
+      outcome: 'uncertain_timeout',
+      httpStatus: response.status,
+      lastError: `Upstream returned HTTP ${response.status} without confirmation (expected 200 with JSON true)`,
+    };
   }
 
   return {

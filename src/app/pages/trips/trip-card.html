@@ -23,7 +23,8 @@
       <div>
         <dt>Stay Dates</dt>
         <dd class="tabular">
-          {{ trip().arrivalDate }} – {{ trip().departureDate }} ({{ trip().numOfNights }} nights)
+          {{ trip().arrivalDate | date: 'MMM d, y' }} –
+          {{ trip().departureDate | date: 'MMM d, y' }} ({{ trip().numOfNights }} nights)
         </dd>
       </div>
       <div>

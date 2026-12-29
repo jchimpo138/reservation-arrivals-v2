@@ -46,7 +46,8 @@ export function getTripCardStatusView(
 ): TripCardStatusView {
   const stalePending = isPendingLockStale(trip, nowMs);
   const urgencyCutoff = addDaysToIsoDate(localToday, 7);
-  const showUrgencyChip = !trip.arrivalConfirmed && trip.arrivalDate <= urgencyCutoff;
+  const showUrgencyChip =
+    !trip.arrivalConfirmed && trip.arrivalDate >= localToday && trip.arrivalDate <= urgencyCutoff;
   // Asks the guest to send again, so not while that is happening
   const showPersistentUncertaintyPill =
     (trip.hasUncertainPriorAttempt === true || stalePending) && !isSubmissionRunning(trip, nowMs);

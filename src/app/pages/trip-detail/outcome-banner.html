@@ -7,7 +7,8 @@
   <div class="receipt-summary">
     <p>
       <strong>Receipt:</strong> {{ receipt.airline }} · Flight {{ receipt.flightNumber }} ·
-      {{ receipt.arrivalDate }} at {{ receipt.arrivalTime | localTime }} (Destination Local Time) ·
+      {{ receipt.arrivalDate | date: 'MMM d, y' }} at
+      {{ receipt.arrivalTime | localTime }} (Destination Local Time) ·
       {{ receipt.numOfGuests }} guest(s)
     </p>
     @if (receipt.comments) {

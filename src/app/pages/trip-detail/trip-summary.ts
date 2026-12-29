@@ -1,4 +1,4 @@
-import { NgOptimizedImage } from '@angular/common';
+import { DatePipe, NgOptimizedImage } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import type { InternationalTripDoc } from '../../../../shared/flight-info.schema';
 import { ConfirmedFlight } from '../../core/confirmed-flight';
@@ -10,7 +10,7 @@ import { TripsService } from '../../core/trips-service';
 /** The reservation the flight form belongs to. */
 @Component({
   selector: 'app-trip-summary',
-  imports: [ConfirmedFlight, NgOptimizedImage, TripBadges],
+  imports: [ConfirmedFlight, DatePipe, NgOptimizedImage, TripBadges],
   templateUrl: './trip-summary.html',
   styleUrl: './trip-summary.css',
 })

@@ -194,7 +194,9 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
     setInput(el, '#field-comments', '   ');
     await fixture.whenStable();
 
-    expect(el.querySelector('#warn-arrival-date')?.textContent).toContain('2027-01-03');
+    expect(el.querySelector('#warn-arrival-date')?.textContent).toContain(
+      '(Jan 4, 2027) differs from your scheduled resort check-in date (Jan 3, 2027)'
+    );
     expect(el.querySelector('#warn-num-guests')?.textContent).toContain('3 guest(s)');
 
     form.dispatchEvent(new Event('submit'));
@@ -217,6 +219,10 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
     expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
       seedTrips[0].resortAddress
     );
+    expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
+      'Jan 4, 2027 at'
+    );
+    expect(el.querySelector('.stay-dates')?.textContent).toContain('Jan 3, 2027 – Jan 7, 2027');
     expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
       'Los Cabos International Airport (SJD)'
     );

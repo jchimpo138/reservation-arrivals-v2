@@ -1,4 +1,4 @@
-import { NgOptimizedImage } from '@angular/common';
+import { DatePipe, NgOptimizedImage } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { InternationalTripDoc } from '../../../../shared/flight-info.schema';
@@ -12,7 +12,7 @@ import { CopyMagicLink } from './copy-magic-link';
 /** One trip on the dashboard. */
 @Component({
   selector: 'app-trip-card',
-  imports: [ConfirmedFlight, CopyMagicLink, NgOptimizedImage, RouterLink, TripBadges],
+  imports: [ConfirmedFlight, CopyMagicLink, DatePipe, NgOptimizedImage, RouterLink, TripBadges],
   templateUrl: './trip-card.html',
   styleUrl: './trip-card.css',
 })

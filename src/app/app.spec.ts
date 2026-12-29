@@ -156,6 +156,34 @@ describe('App', () => {
     expect(document.activeElement).toBe(main);
   });
 
+  it('says when a page could not be loaded, and links to it for a fresh start', async () => {
+    await configureWithRoutes([
+      { path: 'login', component: StubLoginComponent },
+      {
+        path: 'admin',
+        loadComponent: () => Promise.reject(new TypeError('Failed to fetch the module')),
+      },
+    ]);
+    const router = TestBed.inject(Router);
+    const fixture = TestBed.createComponent(App);
+    await router.navigateByUrl('/login');
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const alert = () => el.querySelector('[role="alert"]');
+    expect(alert()).toBeNull();
+
+    await router.navigateByUrl('/admin').catch(() => undefined);
+    await fixture.whenStable();
+    expect(alert()?.textContent).toContain("We couldn't open that page.");
+    expect(alert()?.querySelector('a')?.getAttribute('href')).toBe('/admin');
+    expect(document.activeElement).toBe(alert());
+    expect(el.querySelector('#login-stub')).not.toBeNull(); // Nothing on the page is lost
+
+    await router.navigateByUrl('/login?again');
+    await fixture.whenStable();
+    expect(alert()).toBeNull();
+  });
+
   it('redirects protected routes to /login when another tab signs an active user out, while leaving /magic-link untouched', async () => {
     await configureWithRoutes();
     const router = TestBed.inject(Router);

@@ -86,6 +86,15 @@ describe('LoginPage', () => {
     }
   });
 
+  it('says how long a reservation link works', async () => {
+    const { fixture } = setup(() => Promise.resolve());
+    await fixture.whenStable();
+    const note = (fixture.nativeElement as HTMLElement).querySelector('.auth-footnote');
+    const text = note?.textContent?.replace(/\s+/g, ' ');
+    expect(text).toContain('until 3 days after check-in');
+    expect(text).not.toContain('anytime');
+  });
+
   it('displays cancellation message when Google popup is closed by user', async () => {
     const { fixture, navigateSpy } = setup(() =>
       Promise.reject({ code: 'auth/popup-closed-by-user' })

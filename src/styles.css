@@ -465,15 +465,6 @@ button[aria-disabled='true'] {
 }
 
 /* Native Motion & View Transitions (Angular 22 animate.enter / CSS) */
-@keyframes motion-fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
 @keyframes motion-fade-out {
   from {
     opacity: 1;
@@ -551,17 +542,18 @@ button[aria-disabled='true'] {
   animation: motion-check-in 200ms var(--ease-spring) both;
 }
 
-::view-transition-old(root) {
-  animation: 140ms var(--ease-out) both motion-fade-out;
+/* Page changes: only the old page is captured, and fades out above the live new one.
+   See page-transition.ts */
+:root {
+  view-transition-name: none;
 }
 
-::view-transition-new(root) {
-  animation: 220ms var(--ease-out) both motion-fade-in;
+::view-transition {
+  pointer-events: none;
 }
 
-::view-transition-group(app-header) {
-  animation-duration: 200ms;
-  animation-timing-function: var(--ease-out);
+::view-transition-old(old-page) {
+  animation: 180ms var(--ease-out) both motion-fade-out;
 }
 
 @media (prefers-reduced-motion: reduce) {

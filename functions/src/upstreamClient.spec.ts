@@ -136,13 +136,21 @@ describe('functions/src/upstreamClient (real node:http contract)', () => {
     );
   });
 
-  it('rejects HTTP 200 responses whose JSON body is not strictly boolean true', async () => {
-    const bodies = ['false', '{}', '"true"', 'null', 'OK-NOT-JSON', ''];
+  it('treats any other success reply than HTTP 200 with JSON true as not confirmed', async () => {
+    const replies: Array<[number, string]> = [
+      ...['false', '{}', '"true"', 'null', 'OK-NOT-JSON', ''].map((body): [number, string] => [
+        200,
+        body,
+      ]),
+      [201, 'true'],
+      [202, ''],
+      [204, ''],
+    ];
 
-    for (const body of bodies) {
+    for (const [status, body] of replies) {
       await withTestHttpServer(
         (_req, res) => {
-          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.writeHead(status, { 'Content-Type': 'application/json' });
           res.end(body);
         },
         async (endpointUrl) => {
@@ -153,10 +161,10 @@ describe('functions/src/upstreamClient (real node:http contract)', () => {
           });
           assert.equal(
             result.outcome,
-            'upstream_error',
-            `Expected HTTP 200 with body ${JSON.stringify(body)} to return upstream_error`
+            'uncertain_timeout',
+            `Expected HTTP ${status} with body ${JSON.stringify(body)} to return uncertain_timeout`
           );
-          assert.equal(result.httpStatus, 200);
+          assert.equal(result.httpStatus, status);
         }
       );
     }

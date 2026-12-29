@@ -5,6 +5,7 @@ import {
   COMMENTS_MAX_LENGTH,
   diffIsoDateDays,
   FLIGHT_NUMBER_REGEX,
+  formatDisplayDate,
   formatIsoDateInTimeZone,
   getRoomCapacity,
   getUtcMinus12hToday,
@@ -182,7 +183,7 @@ describe('shared/flight-info.schema', () => {
       );
       assert.equal(beforeMin.valid, false);
       if (!beforeMin.valid) {
-        assert.match(beforeMin.fieldErrors.arrivalDate ?? '', /2027-01-03/);
+        assert.match(beforeMin.fieldErrors.arrivalDate ?? '', /Jan 3, 2027/);
       }
 
       const afterMax = validateFlightInfoInput(
@@ -193,7 +194,7 @@ describe('shared/flight-info.schema', () => {
       if (!afterMax.valid) {
         assert.equal(
           afterMax.fieldErrors.arrivalDate,
-          'Arrival date must be on or before your resort check-out date (2027-01-14).'
+          'Arrival date must be on or before your resort check-out date (Jan 14, 2027).'
         );
       }
     });
@@ -344,6 +345,11 @@ describe('shared/flight-info.schema', () => {
       assert.equal(isValidHttpHeaderValue('token-part1\ntoken-part2'), false);
       assert.equal(isValidHttpHeaderValue('token-part1\rtoken-part2'), false);
       assert.equal(isValidHttpHeaderValue('null\u0000byte'), false);
+    });
+
+    it('writes out a date for people to read', () => {
+      assert.equal(formatDisplayDate('2027-01-04'), 'Jan 4, 2027');
+      assert.equal(formatDisplayDate('2026-12-31'), 'Dec 31, 2026');
     });
 
     it('knows the date in another time zone, daylight saving time included', () => {

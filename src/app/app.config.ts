@@ -1,7 +1,12 @@
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { provideRouter, withComponentInputBinding, withViewTransitions } from '@angular/router';
+import {
+  provideRouter,
+  withComponentInputBinding,
+  withRouterConfig,
+  withViewTransitions,
+} from '@angular/router';
 import { routes } from './app.routes';
-import { skipNeedlessTransition } from './core/page-transition';
+import { fadeOutOldPage } from './core/page-transition';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -9,9 +14,11 @@ export const appConfig: ApplicationConfig = {
     provideRouter(
       routes,
       withComponentInputBinding(),
+      // PageLoadError tells the user, so the page that started the navigation doesn't have to
+      withRouterConfig({ resolveNavigationPromiseOnError: true }),
       withViewTransitions({
         skipInitialTransition: true,
-        onViewTransitionCreated: skipNeedlessTransition,
+        onViewTransitionCreated: fadeOutOldPage,
       }),
     ),
   ],

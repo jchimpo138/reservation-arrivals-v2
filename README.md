@@ -95,7 +95,7 @@ flowchart LR
 
 - **The browser never writes to Firestore.** Security rules let users read only their own trips. Every
   write goes through a function that checks the input again.
-- **A submission without an answer is sent once more.** Each try has 15 seconds. The reservation service
+- **A submission without a clear answer is sent once more.** Each try has 15 seconds. The reservation service
   can't be asked whether it received something, so it may get the same details twice.
 - **A lost reply is not treated as a failure.** If the second try gets no answer either, the app says that
   the details are not confirmed yet and to send them again, so guests never have to guess.
@@ -107,7 +107,9 @@ flowchart LR
   reservation service has no field for this, so the choice is saved only in Firestore.
 - **What a guest types isn't lost.** Unsent flight details are still there after a look at another page,
   marked as not sent. Reloading the site clears them.
-- **A resort's page goes by the date at the resort,** not by that of whoever is looking at it.
+- **A resort's page goes by the date at the resort,** not by that of whoever is looking at it. A flight
+  stays listed for six hours after landing, also past midnight, and a guest without flight details until
+  the day after check-in.
 - **Resort staff see only what a pickup needs.** They get the guest's name, flight, guest count, notes,
   check-in date and confirmation number for their own resort, through a function instead of database
   access. Staff need Google sign-in for it, so a guest's magic link can't open it.

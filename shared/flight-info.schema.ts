@@ -294,6 +294,14 @@ export function formatIsoDateInTimeZone(timeZone: string, date: Date = new Date(
   return `${year}-${month}-${day}`;
 }
 
+/** For people to read, such as "Jan 4, 2027". Templates use the date pipe's 'MMM d, y' instead. */
+export function formatDisplayDate(isoDate: string): string {
+  return new Date(`${isoDate}T00:00:00Z`).toLocaleDateString('en-US', {
+    dateStyle: 'medium',
+    timeZone: 'UTC',
+  });
+}
+
 export function formatUtcIsoDate(date: Date = new Date()): string {
   const year = date.getUTCFullYear();
   const month = String(date.getUTCMonth() + 1).padStart(2, '0');
@@ -462,9 +470,9 @@ export function validateFlightInfoInput(
     } else if (!isValidIsoCalendarDate(trimmed)) {
       fieldErrors.arrivalDate = 'Enter a valid calendar date in YYYY-MM-DD format.';
     } else if (trimmed < options.minDate) {
-      fieldErrors.arrivalDate = `Arrival date cannot be earlier than ${options.minDate}.`;
+      fieldErrors.arrivalDate = `Arrival date cannot be earlier than ${formatDisplayDate(options.minDate)}.`;
     } else if (options.maxDate !== undefined && trimmed > options.maxDate) {
-      fieldErrors.arrivalDate = `Arrival date must be on or before your resort check-out date (${options.maxDate}).`;
+      fieldErrors.arrivalDate = `Arrival date must be on or before your resort check-out date (${formatDisplayDate(options.maxDate)}).`;
     } else {
       cleanArrivalDate = trimmed;
     }

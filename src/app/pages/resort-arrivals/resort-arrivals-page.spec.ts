@@ -75,7 +75,13 @@ describe('ResortArrivalsPage', () => {
     const changed = { ...pickup('C-3', 1, 1), hasUnconfirmedDetails: true };
     const { fixture, load, text, el } = setup(
       ready({
-        pickups: [pickup('C-1', 0, 2), pickup('C-2', 0, 3), changed, pickup('C-4', 5, 2)],
+        pickups: [
+          pickup('C-0', -1, 2),
+          pickup('C-1', 0, 2),
+          pickup('C-2', 0, 3),
+          changed,
+          pickup('C-4', 5, 2),
+        ],
         awaitingDetails: [
           {
             confirmationNumber: 'C-5',
@@ -94,17 +100,18 @@ describe('ResortArrivalsPage', () => {
     const days = [...el.querySelectorAll('h4')].map((h) =>
       h.textContent!.replace(/\s+/g, ' ').trim(),
     );
-    expect(days).toHaveLength(3);
-    expect(days[0]).toBe('Today, Monday, March 1 · 2 pickups, 5 guests');
-    expect(days[1]).toBe('Tomorrow, Tuesday, March 2 · 1 pickup, 1 guest');
-    expect(days[2]).not.toMatch(/Today|Tomorrow/);
+    expect(days).toHaveLength(4);
+    expect(days[0]).toBe('Yesterday, Sunday, February 28 · 1 pickup, 2 guests');
+    expect(days[1]).toBe('Today, Monday, March 1 · 2 pickups, 5 guests');
+    expect(days[2]).toBe('Tomorrow, Tuesday, March 2 · 1 pickup, 1 guest');
+    expect(days[3]).not.toMatch(/Yesterday|Today|Tomorrow/);
 
     const cards = [...el.querySelectorAll('.arrival')].map((c) => c.textContent!);
-    expect(cards[0]).not.toContain('not confirmed');
-    expect(cards[2]).toContain('New details not confirmed');
-    expect(cards[0]).toContain('Guest of C-1');
-    expect(cards[4]).toContain('C-5');
-    expect(cards[4]).toContain('Ana Test');
+    expect(cards[1]).not.toContain('not confirmed');
+    expect(cards[3]).toContain('New details not confirmed');
+    expect(cards[1]).toContain('Guest of C-1');
+    expect(cards[5]).toContain('C-5');
+    expect(cards[5]).toContain('Ana Test');
     expect(text()).toContain('Waiting for Flight Details (1)');
     expect(text()).not.toContain('No Pickup Needed');
   });

@@ -6,7 +6,12 @@ import { buildResortArrivals } from './getResortArrivals';
 
 describe('buildResortArrivals', () => {
   const today = '2027-01-10';
-  const resort = { name: 'Quiet Resort', arrivalAirport: 'Test Airport (TST)' };
+  const resort = {
+    name: 'Quiet Resort',
+    arrivalAirport: 'Test Airport (TST)',
+    timeZone: 'America/Cancun', // Five hours behind UTC
+  };
+  const noon = new Date('2027-01-10T17:00:00.000Z');
   const [awaiting, , confirmed] = buildSeedTrips('2027-01-01');
 
   function landing(
@@ -22,7 +27,7 @@ describe('buildResortArrivals', () => {
     return { ...awaiting, confirmationNumber, arrivalDate };
   }
 
-  it('lists pickups by landing time and missing details by check-in, from today on', () => {
+  it('lists pickups by landing time and missing details by check-in', () => {
     const { pickups, awaitingDetails } = buildResortArrivals(
       resort,
       [
@@ -33,8 +38,9 @@ describe('buildResortArrivals', () => {
         dueOn('due-later', '2027-01-14'),
         dueOn('due-today', today),
         dueOn('due-yesterday', '2027-01-09'),
+        dueOn('due-two-days-ago', '2027-01-08'),
       ],
-      today,
+      noon,
     );
 
     assert.deepEqual(
@@ -43,8 +49,23 @@ describe('buildResortArrivals', () => {
     );
     assert.deepEqual(
       awaitingDetails.map((a) => a.confirmationNumber),
-      ['due-today', 'due-later'],
+      ['due-yesterday', 'due-today', 'due-later'],
     );
+  });
+
+  it('keeps a flight for six hours after landing, also past midnight at the resort', () => {
+    const listedAt = (utc: string) =>
+      buildResortArrivals(
+        resort,
+        [landing('early', '2027-01-09', '18:20'), landing('late', '2027-01-09', '23:45')],
+        new Date(utc),
+      ).pickups.map((p) => p.confirmationNumber);
+
+    assert.deepEqual(listedAt('2027-01-10T04:59:00.000Z'), ['early', 'late']); // 23:59
+    assert.deepEqual(listedAt('2027-01-10T05:05:00.000Z'), ['early', 'late']); // 00:05
+    assert.deepEqual(listedAt('2027-01-10T05:30:00.000Z'), ['late']); // 00:30
+    assert.deepEqual(listedAt('2027-01-10T10:45:00.000Z'), ['late']); // 05:45
+    assert.deepEqual(listedAt('2027-01-10T10:46:00.000Z'), []); // 05:46
   });
 
   it('passes on the name, with or without a flight', () => {
@@ -54,7 +75,7 @@ describe('buildResortArrivals', () => {
         { ...landing('landing', today, '10:00'), name: 'Ana Test' },
         { ...dueOn('due', today), name: 'Ben Test' },
       ],
-      today,
+      noon,
     );
     assert.equal(pickups[0].name, 'Ana Test');
     assert.equal(awaitingDetails[0].name, 'Ben Test');
@@ -66,7 +87,7 @@ describe('buildResortArrivals', () => {
     const { pickups } = buildResortArrivals(
       resort,
       [{ ...trip, lastAttemptedFlightDetails: draft }],
-      today,
+      noon,
     );
     assert.equal(pickups[0].flight.arrivalTime, '10:00');
     assert.equal(pickups[0].hasUnconfirmedDetails, true);
@@ -81,7 +102,7 @@ describe('buildResortArrivals', () => {
         dueOn('due-yesterday', '2027-01-09'),
         landing('landed-yesterday', '2027-01-09', '10:00'),
       ].map((trip) => ({ ...trip, name: 'Ana Test', pickupDeclined: true })),
-      today,
+      noon,
     );
     assert.deepEqual([pickups, awaitingDetails], [[], []]);
     assert.deepEqual(noPickup, [
@@ -91,7 +112,7 @@ describe('buildResortArrivals', () => {
   });
 
   it('works for a resort with no upcoming bookings', () => {
-    assert.deepEqual(buildResortArrivals(resort, [], today), {
+    assert.deepEqual(buildResortArrivals(resort, [], noon), {
       resortName: 'Quiet Resort',
       arrivalAirport: 'Test Airport (TST)',
       today,

@@ -1,8 +1,10 @@
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import type { User } from 'firebase/auth';
 import type { InternationalTripDoc } from '../../../../shared/flight-info.schema';
 import { buildSeedTrips } from '../../../../shared/trip-fixtures';
+import { AuthService } from '../../core/auth-service';
 import { MagicLinkService } from '../../core/magic-link-service';
 import { PERSISTENT_UNCERTAINTY_MESSAGE } from '../../core/trip-status';
 import { TRIPS_LOAD_ERROR_MESSAGE, type TripsLoadStatus, TripsService } from '../../core/trips-service';
@@ -11,7 +13,11 @@ import { TripsDashboardPage } from './trips-dashboard-page';
 describe('TripsDashboardPage', () => {
   const localToday = '2026-12-27';
 
-  function setup(initialStatus: TripsLoadStatus, initialTrips: InternationalTripDoc[]) {
+  function setup(
+    initialStatus: TripsLoadStatus,
+    initialTrips: InternationalTripDoc[],
+    displayName: string | null = null
+  ) {
     const status = signal<TripsLoadStatus>(initialStatus);
     const trips = signal<InternationalTripDoc[]>(initialTrips);
     const errorMessage = signal<string | null>(
@@ -28,6 +34,7 @@ describe('TripsDashboardPage', () => {
       imports: [TripsDashboardPage],
       providers: [
         provideRouter([]),
+        { provide: AuthService, useValue: { user: signal({ displayName } as User) } },
         {
           provide: TripsService,
           useValue: {
@@ -98,8 +105,7 @@ describe('TripsDashboardPage', () => {
 
     // Dates & reservation number stay visible on the card while extra details start collapsed
     const highlights = cards[0].querySelector('.trip-highlights')?.textContent ?? '';
-    expect(highlights).toContain(trip1.arrivalDate);
-    expect(highlights).toContain(trip1.departureDate);
+    expect(highlights).toContain('Jan 3, 2027 – Jan 7, 2027');
     expect(highlights).toContain(`Res #${trip1.resID}`);
     expect(highlights).toContain(trip1.confirmationNumber);
 
@@ -127,6 +133,7 @@ describe('TripsDashboardPage', () => {
     // Group 2 keeps Flight Confirmed + original DL1482 summary + draft chip
     expect(cards[2].textContent).toContain('Flight Confirmed');
     expect(cards[2].textContent).toContain('DL1482');
+    expect(el.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
     expect(cards[2].textContent).toContain('Change Not Confirmed');
 
     const copyBtn = cards[0].querySelector('app-copy-magic-link button') as HTMLButtonElement;
@@ -139,6 +146,49 @@ describe('TripsDashboardPage', () => {
     expect(cards[0].querySelector('.output .message')?.textContent).toMatch(
       /works until 3 days after\s+check-in/
     );
+  });
+
+  it('only says that all flights are set once every change is confirmed too', async () => {
+    const [trip1, , trip3] = buildSeedTrips(localToday);
+    const changed: InternationalTripDoc = {
+      ...trip3,
+      submissionStatus: 'uncertain_timeout',
+      hasUncertainPriorAttempt: true,
+      lastAttemptedFlightDetails: { ...trip3.flightDetails!, arrivalTime: '20:10' },
+    };
+    const greet = async (trips: InternationalTripDoc[]) => {
+      TestBed.resetTestingModule();
+      const { fixture } = setup('ready', trips);
+      await fixture.whenStable();
+      const greeting = (fixture.nativeElement as HTMLElement).querySelector('.greeting-stats');
+      return greeting?.textContent?.replace(/\s+/g, ' ').trim();
+    };
+    const declined = { ...trip1, pickupDeclined: true };
+
+    expect(await greet([trip3, declined])).toMatch(/All flights set$/);
+    expect(await greet([changed, declined])).toMatch(/1 Change not confirmed$/);
+    expect(await greet([changed, { ...changed, legID: 'other' }])).toMatch(
+      /2 Changes not confirmed$/
+    );
+    expect(await greet([changed, trip1])).toMatch(/Need flight info$/);
+  });
+
+  it('greets the person signed in, and never guesses between the guests on their trips', async () => {
+    const [trip1, trip2] = buildSeedTrips(localToday).map((trip) => ({
+      ...trip,
+      name: 'Ana Test',
+    }));
+    const greet = async (trips: InternationalTripDoc[], displayName: string | null) => {
+      TestBed.resetTestingModule();
+      const { fixture } = setup('ready', trips, displayName);
+      await fixture.whenStable();
+      const title = (fixture.nativeElement as HTMLElement).querySelector('.greeting-title');
+      return title?.textContent?.trim();
+    };
+
+    expect(await greet([trip1, trip2], ' Ben Test ')).toBe('Welcome, Ben Test');
+    expect(await greet([trip1, trip2], null)).toBe('Welcome, Ana Test');
+    expect(await greet([trip1, { ...trip2, name: 'Cy Test' }], null)).toBe('Welcome back');
   });
 
   it('keeps trips that need no pickup in a group of their own', async () => {

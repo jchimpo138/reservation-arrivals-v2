@@ -3,6 +3,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { defineSecret, defineString } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import {
+  formatDisplayDate,
   formatRoomCapacityError,
   getRoomCapacity,
   getUtcMinus12hToday,
@@ -79,7 +80,7 @@ export const submitFlightInfo = onCall(
       const tripFieldErrors: FlightInfoFieldErrors = {
         ...(cleanPayload.arrivalDate > trip.departureDate
           ? {
-              arrivalDate: `Arrival date must be on or before your resort check-out date (${trip.departureDate}).`,
+              arrivalDate: `Arrival date must be on or before your resort check-out date (${formatDisplayDate(trip.departureDate)}).`,
             }
           : {}),
         ...(roomCapacity !== null && cleanPayload.numOfGuests > roomCapacity

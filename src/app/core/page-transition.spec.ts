@@ -1,13 +1,22 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, type ActivatedRouteSnapshot } from '@angular/router';
-import { skipNeedlessTransition } from './page-transition';
+import { fadeOutOldPage } from './page-transition';
 
 @Component({ template: '' })
 class StubPage {}
 
-describe('skipNeedlessTransition', () => {
-  afterEach(() => vi.unstubAllGlobals());
+describe('fadeOutOldPage', () => {
+  let main: HTMLElement;
+
+  beforeEach(() => {
+    main = document.body.appendChild(document.createElement('main'));
+  });
+
+  afterEach(() => {
+    main.remove();
+    vi.unstubAllGlobals();
+  });
 
   async function isSkipped(fromUrl: string, toUrl: string, reducedMotion = false) {
     vi.stubGlobal('matchMedia', () => ({ matches: reducedMotion }));
@@ -27,11 +36,13 @@ describe('skipNeedlessTransition', () => {
     const from = await open(fromUrl);
     const to = await open(toUrl);
     const skipTransition = vi.fn();
-    skipNeedlessTransition({
-      transition: { skipTransition } as unknown as ViewTransition,
-      from,
-      to,
-    });
+    TestBed.runInInjectionContext(() =>
+      fadeOutOldPage({
+        transition: { skipTransition } as unknown as ViewTransition,
+        from,
+        to,
+      }),
+    );
     return skipTransition.mock.calls.length > 0;
   }
 
@@ -41,6 +52,13 @@ describe('skipNeedlessTransition', () => {
 
   it('plays between two trips, which share a route', async () => {
     expect(await isSkipped('/trips/904218', '/trips/905104')).toBe(false);
+  });
+
+  it('turns only the old page into a picture, so the new one can be used at once', async () => {
+    await isSkipped('/trips', '/trips/904218');
+    expect(main.style.getPropertyValue('view-transition-name')).toBe('old-page');
+    await TestBed.inject(Router).navigateByUrl('/trips');
+    expect(main.style.getPropertyValue('view-transition-name')).toBe('');
   });
 
   it('is skipped when only the query changes', async () => {

@@ -30,6 +30,7 @@ import { RouterLink } from '@angular/router';
 import {
   AIRLINE_MAX_LENGTH,
   COMMENTS_MAX_LENGTH,
+  formatDisplayDate,
   getRoomCapacity,
   MAX_GUESTS,
   normalizeFlightNumber,
@@ -280,7 +281,7 @@ export class FlightForm implements OnInit {
     if (entered === checkIn || this.flightForm.arrivalDate().invalid()) {
       return null;
     }
-    return `Note: This arrival date (${entered}) differs from your scheduled resort check-in date (${checkIn}).`;
+    return `Note: This arrival date (${formatDisplayDate(entered)}) differs from your scheduled resort check-in date (${formatDisplayDate(checkIn)}).`;
   });
   protected readonly numOfGuestsWarning = computed(() => {
     const count = this.value().numOfGuests;

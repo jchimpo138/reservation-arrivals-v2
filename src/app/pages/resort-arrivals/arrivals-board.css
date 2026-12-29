@@ -65,6 +65,11 @@ section[aria-labelledby='no-pickup-heading'] .arrival {
   white-space: pre-line;
 }
 
+/* Whole sentences, too long for one line on a phone */
+.notes .badge {
+  white-space: normal;
+}
+
 @media (max-width: 600px) {
   .arrival {
     grid-template-columns: 1fr 1fr;

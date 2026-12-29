@@ -6,6 +6,7 @@ import { filter, map, startWith } from 'rxjs';
 import { APP_TITLE } from '../../shared/flight-info.schema';
 import { AuthService } from './core/auth-service';
 import { MainNav } from './main-nav';
+import { PageLoadError } from './page-load-error';
 
 function routePath(url: string): string {
   return url.split('?')[0].split('#')[0];
@@ -17,7 +18,7 @@ function isPublicRoute(url: string): boolean {
 }
 
 @Component({
-  imports: [MainNav, NgOptimizedImage, RouterOutlet, RouterLink],
+  imports: [MainNav, NgOptimizedImage, PageLoadError, RouterOutlet, RouterLink],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',

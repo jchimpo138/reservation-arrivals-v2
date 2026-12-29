@@ -2,7 +2,7 @@ import type { UpstreamPostResult } from './upstreamClient';
 
 export const RETRY_PAUSE_MS = 1_000;
 
-/** Whether the same request could still get through: no answer came, or the service had a problem. */
+/** Whether the same request could still get through: no clear answer, or the service had a problem. */
 function isWorthRetrying({ outcome, connectionRefused }: UpstreamPostResult): boolean {
   return outcome === 'uncertain_timeout' || connectionRefused === true;
 }

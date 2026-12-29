@@ -34,6 +34,13 @@
               <span class="stat-number tabular">{{ actionNeededCount() }}</span>
               <span class="stat-label">Need flight info</span>
             </div>
+          } @else if (unconfirmedChangeCount() > 0) {
+            <div class="stat-item stat-action">
+              <span class="stat-number tabular">{{ unconfirmedChangeCount() }}</span>
+              <span class="stat-label">
+                {{ unconfirmedChangeCount() === 1 ? 'Change' : 'Changes' }} not confirmed
+              </span>
+            </div>
           } @else {
             <div class="stat-item stat-done">
               <span class="stat-number" aria-hidden="true">✓</span>

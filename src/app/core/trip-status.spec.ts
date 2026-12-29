@@ -19,6 +19,15 @@ describe('trip-status badge & staleness derivation', () => {
     expect(view2.showUrgencyChip).toBe(false);
   });
 
+  it('shows the urgency chip from seven days before check-in up to the day itself', () => {
+    const showsChip = (arrivalDate: string) =>
+      getTripCardStatusView({ ...trip1, arrivalDate }, baseNowMs, localToday).showUrgencyChip;
+    expect(showsChip('2027-01-04')).toBe(false);
+    expect(showsChip('2027-01-03')).toBe(true);
+    expect(showsChip(localToday)).toBe(true);
+    expect(showsChip('2026-12-26')).toBe(false); // Check-in has passed
+  });
+
   it('automatically flips pending badge from Submitting… (<45s) to amber Sent but Not Confirmed (>=45s)', () => {
     const startedIso = new Date(baseNowMs).toISOString();
     const pendingTrip = {
