@@ -1,11 +1,12 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import type { User } from 'firebase/auth';
 import type { Reservation } from '../../../../shared/flight-info.schema';
 import { RESORTS } from '../../../../shared/resorts';
+import { AdminService, type AdminListResult } from '../../core/admin-service';
 import { AuthService } from '../../core/auth-service';
 import { MagicLinkService } from '../../core/magic-link-service';
-import { ReservationsService, type ReservationsResult } from '../../core/reservations-service';
 import { AdminPage } from './admin-page';
 
 describe('AdminPage', () => {
@@ -37,15 +38,18 @@ describe('AdminPage', () => {
         flightNumber: 'TA204',
         arrivalDate: '2027-01-10',
         arrivalTime: '15:20',
+        createdAtMs: new Date(2026, 11, 28, 9, 5).getTime(),
+        updatedAtMs: new Date(2026, 11, 29, 21, 14).getTime(),
       },
     },
     { ...base, name: 'Cai Test', legID: '905104', status: 'no-pickup' },
   ];
-  const ready: ReservationsResult = { kind: 'ready', reservations };
+  type Result = AdminListResult<Reservation>;
+  const ready: Result = { kind: 'ready', items: reservations };
 
-  async function setup(...results: Array<ReservationsResult | Promise<ReservationsResult>>) {
+  async function setup(...results: Array<Result | Promise<Result>>) {
     const user = signal<User | null>({ uid: 'tester-1' } as User);
-    const load = vi.fn<ReservationsService['load']>();
+    const load = vi.fn<AdminService['loadReservations']>();
     for (const result of results) {
       load.mockReturnValueOnce(Promise.resolve(result));
     }
@@ -53,7 +57,8 @@ describe('AdminPage', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: MagicLinkService, useValue: { createMagicLink } },
-        { provide: ReservationsService, useValue: { load } },
+        provideRouter([]),
+        { provide: AdminService, useValue: { loadReservations: load } },
         { provide: AuthService, useValue: { user } },
       ],
     });
@@ -93,6 +98,9 @@ describe('AdminPage', () => {
     for (const part of ['Flight Confirmed', 'Change sent but not confirmed', 'TA204', 'Jan 10,']) {
       expect(ben).toContain(part);
     }
+    expect(ben).toContain('Created Dec 28, ');
+    expect(ben).toContain('Updated Dec 29, ');
+    expect(ana).not.toMatch(/Created|Updated/);
     expect(cai).toContain('No Pickup Needed');
   });
 
@@ -106,7 +114,7 @@ describe('AdminPage', () => {
     expect(text()).toContain('Showing 2 of 3 trips');
     await choose('#filter-resort', RESORTS[1].name);
     expect(names()).toEqual(['Ben Test']);
-    await choose('#filter-status', 'no-pickup');
+    await choose('#filter-kind', 'no-pickup');
     expect(names()).toEqual([]);
     expect(el.querySelector('table')).toBeNull();
     expect(text()).toContain('No trips match these filters.');
@@ -114,7 +122,7 @@ describe('AdminPage', () => {
     expect(clear.getAttribute('aria-disabled')).toBe('false');
     await click('Clear Filters');
     expect(names()).toHaveLength(3);
-    for (const id of ['search', 'resort', 'status']) {
+    for (const id of ['search', 'resort', 'kind']) {
       expect(el.querySelector<HTMLInputElement>(`#filter-${id}`)!.value).toBe('');
     }
   });
@@ -140,11 +148,11 @@ describe('AdminPage', () => {
     const { load, text, names, click, choose } = await setup(
       ready,
       { kind: 'error' },
-      { kind: 'ready', reservations: [...reservations, more] },
+      { kind: 'ready', items: [...reservations, more] },
     );
     await click('Name');
     await click('Name');
-    await choose('#filter-status', 'needs-info');
+    await choose('#filter-kind', 'needs-info');
 
     await click('Refresh');
     expect(names()).toEqual(['Ana Test']);
@@ -176,7 +184,7 @@ describe('AdminPage', () => {
       const past: Reservation = { ...base, name: 'Dee Test', legID: '905200', status: 'past' };
       const { el } = await setup({
         kind: 'ready',
-        reservations: [...reservations, { ...past, canCreateMagicLink: false }],
+        items: [...reservations, { ...past, canCreateMagicLink: false }],
       });
       const cells = [...el.querySelectorAll('tbody tr td:last-child')].map((cell) =>
         cell.textContent!.replace(/\s+/g, ' ').trim(),

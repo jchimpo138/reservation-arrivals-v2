@@ -1,8 +1,8 @@
 import type { Reservation } from '../../../../shared/flight-info.schema';
+import { NO_FILTERS } from './admin-filters';
 import {
   DEFAULT_SORT,
   filterReservations,
-  NO_FILTERS,
   sortReservations,
   type ReservationFilters,
   type ReservationSort,
@@ -28,7 +28,7 @@ describe('reservation list', () => {
   }
   const flight = (arrivalDate: string, arrivalTime: string) => ({
     status: 'confirmed' as const,
-    flight: { flightNumber: 'TA1', arrivalDate, arrivalTime },
+    flight: { flightNumber: 'TA1', arrivalDate, arrivalTime, createdAtMs: null, updatedAtMs: null },
   });
   const legs = (list: readonly Reservation[]) => list.map(({ legID }) => legID);
 
@@ -66,15 +66,13 @@ describe('reservation list', () => {
 
     it('filters by resort and status, alone and together', () => {
       expect(find({ resortName: 'City Resort' })).toEqual(['905104', '905200']);
-      expect(find({ status: 'needs-info' })).toEqual(['904218']);
-      expect(find({ status: 'confirmed' })).toEqual(['905104']);
-      expect(find({ status: 'no-pickup' })).toEqual(['904295']);
-      expect(find({ status: 'past' })).toEqual(['905200']);
-      expect(find({ status: 'unconfirmed' })).toEqual(['905104']);
-      expect(find({ resortName: 'City Resort', status: 'past', search: 'ana' })).toEqual([
-        '905200',
-      ]);
-      expect(find({ resortName: 'Beach Resort', status: 'past' })).toEqual([]);
+      expect(find({ kind: 'needs-info' })).toEqual(['904218']);
+      expect(find({ kind: 'confirmed' })).toEqual(['905104']);
+      expect(find({ kind: 'no-pickup' })).toEqual(['904295']);
+      expect(find({ kind: 'past' })).toEqual(['905200']);
+      expect(find({ kind: 'unconfirmed' })).toEqual(['905104']);
+      expect(find({ resortName: 'City Resort', kind: 'past', search: 'ana' })).toEqual(['905200']);
+      expect(find({ resortName: 'Beach Resort', kind: 'past' })).toEqual([]);
     });
   });
 

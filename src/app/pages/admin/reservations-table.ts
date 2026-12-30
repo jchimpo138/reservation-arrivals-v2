@@ -1,15 +1,16 @@
 import { DatePipe } from '@angular/common';
 import { Component, input, model, output } from '@angular/core';
 import type { Reservation } from '../../../../shared/flight-info.schema';
+import { LocalDateTimePipe } from '../../core/local-date-time-pipe';
 import { LocalTimePipe } from '../../core/local-time-pipe';
 import { STATUS_LABELS, type ReservationSort, type SortColumn } from './reservation-list';
 
 /** One row per leg. The column headers sort the list. */
 @Component({
   selector: 'app-reservations-table',
-  imports: [DatePipe, LocalTimePipe],
+  imports: [DatePipe, LocalDateTimePipe, LocalTimePipe],
   templateUrl: './reservations-table.html',
-  styleUrl: './reservations-table.css',
+  styleUrls: ['./admin-table.css', './reservations-table.css'],
 })
 export class ReservationsTable {
   /** Already filtered and sorted. */

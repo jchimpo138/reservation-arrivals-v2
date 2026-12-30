@@ -286,6 +286,7 @@ export function buildDemoGuestTrips(now: Date): InternationalTripDoc[] {
       numOfAdults,
       numOfChildren,
       pickupDeclined: guest.pickupDeclined ?? false,
+      pickupDeclinedAtMs: guest.pickupDeclined ? now.getTime() : null,
       arrivalConfirmed: flightDetails !== undefined,
       flightDetails: flightDetails ?? null,
       lastAttemptedFlightDetails:

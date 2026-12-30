@@ -1,0 +1,58 @@
+@if (list().status() !== 'denied') {
+  <nav class="tabs" aria-label="Admin">
+    @for (tab of tabs; track tab.path) {
+      <a
+        [routerLink]="tab.path"
+        routerLinkActive="current"
+        [routerLinkActiveOptions]="{ exact: true }"
+        ariaCurrentWhenActive="page"
+        >{{ tab.label }}</a
+      >
+    }
+  </nav>
+}
+@switch (list().status()) {
+  @case ('loading') {
+    <section class="card">
+      <p role="status">Loading {{ noun() }}…</p>
+    </section>
+  }
+  @case ('denied') {
+    <section class="card" aria-labelledby="denied-heading">
+      <h2 id="denied-heading">No admin access</h2>
+      <p>This account can't see the reservations of other guests.</p>
+    </section>
+  }
+  @case ('error') {
+    <section class="card" aria-labelledby="error-heading">
+      <h2 id="error-heading">Unable to load {{ noun() }}</h2>
+      <div class="banner banner-danger" role="alert">
+        Couldn't load the {{ noun() }}. Please try again.
+      </div>
+      <button type="button" class="btn btn-primary" (click)="list().refresh()">Try Again</button>
+    </section>
+  }
+  @case ('ready') {
+    @if (list().loaded(); as data) {
+      <div class="page-header">
+        <div>
+          <h2>{{ heading() }}</h2>
+          <p class="sub">{{ description() }}</p>
+        </div>
+        <div class="refresh">
+          <span class="sub">Updated {{ data.updatedAt | localTime }}</span>
+          <button type="button" class="btn btn-secondary" (click)="list().refresh()">
+            {{ list().refreshing() ? 'Refreshing…' : 'Refresh' }}
+          </button>
+        </div>
+      </div>
+
+      @if (data.refreshFailed) {
+        <div class="banner banner-warning" role="status">
+          Couldn't refresh the list. It may be out of date.
+        </div>
+      }
+    }
+  }
+}
+<ng-content />

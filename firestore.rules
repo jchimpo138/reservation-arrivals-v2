@@ -39,6 +39,7 @@ rules_version = '2';
 //   - numOfAdults: int (required, >= 0) - adult count on reservation
 //   - numOfChildren: int (required, >= 0) - child count on reservation
 //   - pickupDeclined: bool (required) - the guest makes their own way, so no flight is needed
+//   - pickupDeclinedAtMs: int | null (optional) - when they said so, in epoch milliseconds
 //   - flightDetails: map | null (required) - last confirmed FlightInfoPayload:
 //       { airline: string (2-100), arrivalDate: string (YYYY-MM-DD),
 //         arrivalTime: string (HH:mm), flightNumber: string,
@@ -48,6 +49,8 @@ rules_version = '2';
 //       'submitted', 'uncertain_timeout', 'failed'])
 //   - pendingStartedAt: string | null (required) - ISO-8601 lock start timestamp
 //   - lastSubmissionId: string | null (required) - UUID write-fencing token
+//   - recentSendsMs: list of int (optional) - when details were sent in the last hour, in epoch
+//       milliseconds, for the limit of 10 an hour
 //   - hasUncertainPriorAttempt: bool (required) - sticky uncertain-delivery indicator
 //   - flightConfirmationNumber: string | null (required) - such as FLT-7K3M-9QXC, new each time
 //       flight details are confirmed or changed (confirmationNumber is the reservation's own)
@@ -81,6 +84,19 @@ rules_version = '2';
 //   - resortName: string (required) - the resort whose arrivals this person may see, through the
 //       getResortArrivals function
 //   - seededAt: timestamp (required) - when access was given
+//
+// Collection: activity (server-only)
+// Document ID: {legID}_{atMs}_{type}
+// What happened to a trip, for the Activity Log that only admins can open. Deleted after 30 days
+// Fields (ActivityEntry):
+//   - type: string (required) - such as 'flight_confirmed', 'pickup_declined' or 'link_opened'
+//   - atMs: int (required) - when it happened, in epoch milliseconds
+//   - createdAtMs, updatedAtMs: int | null (required) - for a change, when what it changed was
+//       first saved and when it changed. Otherwise atMs and null
+//   - name, legID, confirmationNumber, resortName: string (required) - copied from the trip
+//   - flightNumber, flightConfirmationNumber, reason: string (optional) - only for flights
+//   - createdBy: string (optional, enum: ['admin', 'resort']) - only for new magic links
+//   - expiresAt: timestamp (required) - when Firestore deletes the entry
 //
 // Collection: counters (server-only)
 // Document ID: visitorTrips
@@ -139,6 +155,10 @@ service cloud.firestore {
     }
 
     match /resortStaff/{emailHash} {
+      allow read, write: if false;
+    }
+
+    match /activity/{entry} {
       allow read, write: if false;
     }
 

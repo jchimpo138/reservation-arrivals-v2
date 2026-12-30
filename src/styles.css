@@ -267,6 +267,15 @@ button[aria-disabled='true'] {
   border-radius: 4px;
 }
 
+/* How many entries an Admin page's list has */
+.list-count {
+  margin: 1.1rem 0 0.65rem;
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Status Badges — refined, restrained, high contrast */
 .badge {
   display: inline-flex;

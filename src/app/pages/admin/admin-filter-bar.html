@@ -1,4 +1,4 @@
-<div class="filters" role="search" aria-label="Filter reservations">
+<div class="filters" role="search" aria-label="Filter the list">
   <div class="form-field search">
     <label for="filter-search">Search</label>
     <input
@@ -20,11 +20,11 @@
     </select>
   </div>
   <div class="form-field">
-    <label for="filter-status">Status</label>
-    <select id="filter-status" [formField]="filterForm.status">
-      <option value="">All statuses</option>
-      @for (status of statuses; track status.value) {
-        <option [value]="status.value">{{ status.label }}</option>
+    <label for="filter-kind">{{ kindLabel() }}</label>
+    <select id="filter-kind" [formField]="filterForm.kind">
+      <option value="">{{ allKinds() }}</option>
+      @for (kind of kinds(); track kind.value) {
+        <option [value]="kind.value">{{ kind.label }}</option>
       }
     </select>
   </div>
@@ -36,7 +36,5 @@
   >
     Clear Filters
   </button>
-  <p id="hint-search" class="field-hint">
-    Search by name, or by reservation, confirmation or leg number.
-  </p>
+  <p id="hint-search" class="field-hint">{{ searchHint() }}</p>
 </div>

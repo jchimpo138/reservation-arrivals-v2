@@ -1,4 +1,5 @@
 import type { Reservation, ReservationStatus } from '../../../../shared/flight-info.schema';
+import { applyFilters, type AdminFilters } from './admin-filters';
 
 /** In the order they are sorted by: whoever still has to do something comes first. */
 export const STATUS_LABELS: Record<ReservationStatus, string> = {
@@ -9,14 +10,20 @@ export const STATUS_LABELS: Record<ReservationStatus, string> = {
 };
 const STATUS_ORDER = Object.keys(STATUS_LABELS);
 
-/** An empty string leaves that filter out. */
-export interface ReservationFilters {
-  readonly search: string;
-  readonly resortName: string;
-  readonly status: ReservationStatus | 'unconfirmed' | '';
-}
+type StatusChoice = ReservationStatus | 'unconfirmed';
 
-export const NO_FILTERS: ReservationFilters = { search: '', resortName: '', status: '' };
+export const STATUS_CHOICES: ReadonlyArray<{
+  readonly value: StatusChoice;
+  readonly label: string;
+}> = [
+  ...Object.entries(STATUS_LABELS).map(([value, label]) => ({
+    value: value as ReservationStatus,
+    label,
+  })),
+  { value: 'unconfirmed', label: 'Sent but Not Confirmed' },
+];
+
+export type ReservationFilters = AdminFilters<StatusChoice>;
 
 export type SortColumn =
   | 'name'
@@ -35,28 +42,17 @@ export interface ReservationSort {
 
 export const DEFAULT_SORT: ReservationSort = { column: 'status', descending: false };
 
-/** Ignores case and accents, so "joaquin" finds "Joaquín". */
-function simplify(text: string): string {
-  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-}
-
-/** Keeps what passes every filter. Each word of the search has to be in the name or a number. */
 export function filterReservations(
   reservations: readonly Reservation[],
-  { search, resortName, status }: ReservationFilters,
+  filters: ReservationFilters,
 ): Reservation[] {
-  const words = simplify(search).split(/\s+/).filter(Boolean);
-  return reservations.filter((reservation) => {
-    const { name, resID, legID, confirmationNumber } = reservation;
-    const text = simplify([name, resID, legID, confirmationNumber].join(' '));
-    const hasStatus =
-      status === 'unconfirmed' ? reservation.hasUnconfirmedDetails : reservation.status === status;
-    return (
-      words.every((word) => text.includes(word)) &&
-      (!resortName || reservation.resortName === resortName) &&
-      (!status || hasStatus)
-    );
-  });
+  return applyFilters(
+    reservations,
+    filters,
+    ({ name, resID, legID, confirmationNumber }) => [name, resID, legID, confirmationNumber],
+    ({ hasUnconfirmedDetails, status }, kind) =>
+      kind === 'unconfirmed' ? hasUnconfirmedDetails : status === kind,
+  );
 }
 
 function sortValue(reservation: Reservation, column: SortColumn): string | number | null {

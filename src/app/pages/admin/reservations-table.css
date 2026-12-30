@@ -1,45 +1,10 @@
-/* Positioned, so that the text for screen readers scrolls along and never widens the page */
-.scroller {
-  position: relative;
-  overflow-x: auto;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--surface-card);
-  box-shadow: var(--shadow-card);
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.9rem;
-  font-variant-numeric: tabular-nums;
-}
-
-th,
-td {
-  padding: 0.7rem 0.5rem;
-  text-align: left;
-  vertical-align: top;
-}
-
-tbody tr {
-  border-top: 1px solid var(--border-subtle);
-  transition: background-color 110ms ease;
-}
-
-tbody tr:hover {
-  background: var(--surface-subtle);
-}
-
 thead th {
   padding: 0;
-  background: #f1f4f0;
-  white-space: nowrap;
 }
 
 thead button {
   width: 100%;
-  padding: 0.75rem 0.5rem;
+  padding: 0.75rem 0.4rem;
   border: 0;
   background: none;
   color: var(--ink-strong);
@@ -57,7 +22,7 @@ thead button:focus-visible {
 }
 
 thead .plain {
-  padding: 0.75rem 0.5rem;
+  padding: 0.75rem 0.4rem;
   color: var(--ink-strong);
 }
 
@@ -70,35 +35,20 @@ thead .plain {
   color: var(--brand-dark);
 }
 
-.resort {
-  min-width: 8.5rem;
-}
-
-.date {
-  white-space: nowrap;
-}
-
-.sub {
-  color: var(--ink-muted);
-  font-size: 0.82rem;
-  white-space: nowrap;
-}
-
 .unconfirmed {
   display: block;
   margin-top: 0.2rem;
   white-space: normal;
 }
 
+.saved {
+  display: block;
+}
+
 .create-link {
   min-height: 2.25rem;
   padding: 0.3rem 0.7rem;
   font-size: 0.85rem;
-  white-space: nowrap;
-}
-
-.badge {
-  font-size: 0.78rem;
   white-space: nowrap;
 }
 

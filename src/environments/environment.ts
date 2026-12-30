@@ -11,10 +11,10 @@ export const environment: AppEnvironment = {
   },
   functionsRegion: 'us-central1',
   firebase: {
-    apiKey: 'REPLACE_IN_PHASE_7_PROD_CONFIG',
-    authDomain: 'REPLACE_IN_PHASE_7_PROD_CONFIG.firebaseapp.com',
-    projectId: 'REPLACE_IN_PHASE_7_PROD_CONFIG',
-    appId: 'REPLACE_IN_PHASE_7_PROD_CONFIG',
+    apiKey: 'REPLACE_ME',
+    authDomain: 'REPLACE_ME.firebaseapp.com',
+    projectId: 'REPLACE_ME',
+    appId: 'REPLACE_ME',
   },
   reviewerDomain: '',
 };

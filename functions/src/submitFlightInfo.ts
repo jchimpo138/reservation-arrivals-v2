@@ -8,6 +8,7 @@ import {
   formatRoomCapacityError,
   getRoomCapacity,
   getUtcMinus12hToday,
+  MAX_SENDS_PER_HOUR,
   validateFlightInfoInput,
   validateLegId,
   type FlightInfoFieldErrors,
@@ -17,6 +18,7 @@ import {
   type SubmitFlightInfoResponse,
 } from '../../shared/flight-info.schema';
 import { isSubmissionRunning, readActiveTrip } from './activeTrip';
+import { newActivity } from './activity';
 import { checkSendLimit } from './sendLimit';
 import { sendWithRetry } from './sendWithRetry';
 import {
@@ -119,8 +121,13 @@ export const submitFlightInfo = onCall(
         recentSendsMs: sendLimit.recentSendsMs,
         lastAttemptedFlightDetails: cleanPayload,
         pickupDeclined: false, // Sending a flight means they do want a pickup
+        pickupDeclinedAtMs: null,
         ...(nextUncertain ? { hasUncertainPriorAttempt: true } : {}),
       });
+      if (sendLimit.recentSendsMs.length === MAX_SENDS_PER_HOUR) {
+        // Not for every attempt that is refused after this one, as those could fill the log
+        tx.set(...newActivity(db, trip, { type: 'limit_reached', atMs: nowMs }));
+      }
 
       return { acquired: true };
     });
@@ -149,6 +156,7 @@ export const submitFlightInfo = onCall(
       }
 
       const wasConfirmed = current.arrivalConfirmed === true;
+      const { flightNumber } = cleanPayload;
 
       switch (upstreamResult.outcome) {
         case 'submitted': {
@@ -168,36 +176,56 @@ export const submitFlightInfo = onCall(
             lastError: null,
             lastMode: mode,
           });
+          tx.set(
+            ...newActivity(db, current, {
+              type: wasConfirmed ? 'flight_changed' : 'flight_confirmed',
+              atMs: confirmedAtMs,
+              flightNumber,
+              flightConfirmationNumber,
+            })
+          );
           return { outcome: 'submitted', mode, flightConfirmationNumber };
         }
 
         case 'upstream_auth_error':
+        case 'upstream_error': {
+          const reason = upstreamResult.lastError ?? 'Upstream rejected submission';
           tx.update(tripRef, {
             pendingStartedAt: null,
             submissionStatus: wasConfirmed ? 'submitted' : 'failed',
-            lastError: 'Upstream authentication failed (401)',
+            lastError: reason,
             lastMode: mode,
           });
-          return { outcome: 'upstream_auth_error', mode };
+          tx.set(
+            ...newActivity(db, current, {
+              type: 'flight_failed',
+              atMs: Date.now(),
+              flightNumber,
+              reason,
+            })
+          );
+          return { outcome: upstreamResult.outcome, mode };
+        }
 
-        case 'upstream_error':
-          tx.update(tripRef, {
-            pendingStartedAt: null,
-            submissionStatus: wasConfirmed ? 'submitted' : 'failed',
-            lastError: upstreamResult.lastError ?? 'Upstream rejected submission',
-            lastMode: mode,
-          });
-          return { outcome: 'upstream_error', mode };
-
-        case 'uncertain_timeout':
+        case 'uncertain_timeout': {
+          const reason = upstreamResult.lastError ?? 'Upstream confirmation timed out';
           tx.update(tripRef, {
             pendingStartedAt: null,
             submissionStatus: 'uncertain_timeout',
             hasUncertainPriorAttempt: true,
-            lastError: upstreamResult.lastError ?? 'Upstream confirmation timed out',
+            lastError: reason,
             lastMode: mode,
           });
+          tx.set(
+            ...newActivity(db, current, {
+              type: 'flight_unconfirmed',
+              atMs: Date.now(),
+              flightNumber,
+              reason,
+            })
+          );
           return { outcome: 'uncertain_timeout', mode };
+        }
       }
     });
 

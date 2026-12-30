@@ -1,0 +1,23 @@
+thead th {
+  padding: 0.75rem;
+  color: var(--ink-strong);
+}
+
+tbody th,
+td {
+  padding-inline: 0.75rem;
+}
+
+tbody .sub {
+  font-weight: 400;
+}
+
+.event {
+  min-width: 13rem;
+}
+
+.details {
+  display: block;
+  margin-top: 0.25rem;
+  white-space: normal;
+}

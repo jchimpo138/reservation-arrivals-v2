@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { getFirestore, Timestamp, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
+import { getFirestore, Timestamp, type DocumentReference } from 'firebase-admin/firestore';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import {
   validateLegId,
@@ -8,6 +8,13 @@ import {
 } from '../../shared/flight-info.schema';
 import { readAccess } from './accessibleResorts';
 import { isStayOver } from './activeTrip';
+import { newActivity } from './activity';
+
+interface LinkableTrip {
+  readonly ref: DocumentReference;
+  readonly trip: InternationalTripDoc;
+  readonly createdBy: 'admin' | 'resort';
+}
 
 /**
  * The trip, if the caller may make a link to ask for its flight: an admin for any guest without a
@@ -17,7 +24,7 @@ import { isStayOver } from './activeTrip';
 async function readLinkableTrip(
   request: CallableRequest,
   legID: string,
-): Promise<QueryDocumentSnapshot | null> {
+): Promise<LinkableTrip | null> {
   const { role, resorts } = await readAccess(request);
   if (role === 'guest') {
     return null;
@@ -37,7 +44,7 @@ async function readLinkableTrip(
     !isStayOver(trip) &&
     resorts.some(({ name }) => name === trip.resortName) &&
     (role === 'admin' || !trip.pickupDeclined);
-  return mayAsk ? docs[0] : null;
+  return mayAsk ? { ref: docs[0].ref, trip, createdBy: role } : null;
 }
 
 export const createMagicLink = onCall(async (request): Promise<CreateMagicLinkResponse> => {
@@ -58,20 +65,27 @@ export const createMagicLink = onCall(async (request): Promise<CreateMagicLinkRe
   }
 
   const { legID } = legCheck;
-  const tripSnap = await readLinkableTrip(request, legID);
-  if (!tripSnap) {
+  const linkable = await readLinkableTrip(request, legID);
+  if (!linkable) {
     throw new HttpsError('permission-denied', 'No matching trip found.');
   }
 
   const rawCode = randomBytes(32).toString('base64url');
   const tokenHash = createHash('sha256').update(rawCode, 'utf8').digest('hex');
 
-  await getFirestore().collection('magicLinks').doc(tokenHash).set({
-    uid: tripSnap.ref.parent.parent!.id,
-    legID,
-    createdBy: request.auth.uid,
-    createdAt: Timestamp.now(),
-  });
+  const { ref, trip, createdBy } = linkable;
+  const db = getFirestore();
+  const createdAt = Timestamp.now();
+  await db
+    .batch()
+    .set(db.collection('magicLinks').doc(tokenHash), {
+      uid: ref.parent.parent!.id,
+      legID,
+      createdBy: request.auth.uid,
+      createdAt,
+    })
+    .set(...newActivity(db, trip, { type: 'link_created', atMs: createdAt.toMillis(), createdBy }))
+    .commit();
 
   return { code: rawCode };
 });

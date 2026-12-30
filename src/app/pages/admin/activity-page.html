@@ -1,0 +1,31 @@
+<app-admin-frame
+  heading="Activity Log"
+  [description]="
+    'Flights, pickup choices and magic links of the last ' + days + ' days, newest first.'
+  "
+  noun="activity log"
+  [list]="list"
+>
+  @if (list.loaded(); as data) {
+    <app-admin-filter-bar
+      [(filters)]="filters"
+      searchHint="Search by name, or by confirmation, leg or flight number."
+      kindLabel="What happened"
+      allKinds="Everything"
+      [kinds]="types"
+    />
+
+    <p class="list-count" role="status">
+      @if (shown().length > 0) {
+        Showing {{ shown().length }} of the latest {{ data.items.length }} entries
+      } @else if (data.items.length > 0) {
+        No entries match these filters.
+      } @else {
+        Nothing has happened yet.
+      }
+    </p>
+    @if (shown().length > 0) {
+      <app-activity-table [entries]="shown()" />
+    }
+  }
+</app-admin-frame>

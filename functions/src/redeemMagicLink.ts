@@ -9,6 +9,7 @@ import {
 } from '../../shared/flight-info.schema';
 import { isOwnSignIn, OWN_LINK_CLAIM } from './accessibleResorts';
 import { isStayOver } from './activeTrip';
+import { newActivity } from './activity';
 
 interface MagicLinkDoc {
   uid: string;
@@ -39,7 +40,8 @@ export const redeemMagicLink = onCall(
 
     // Uses the trip's current check-out date, so the link still fits if the stay is moved
     const tripSnap = await db.collection('users').doc(uid).collection('trips').doc(legID).get();
-    if (!tripSnap.exists || isStayOver(tripSnap.data() as InternationalTripDoc)) {
+    const trip = tripSnap.data() as InternationalTripDoc | undefined;
+    if (!trip || isStayOver(trip)) {
       return { status: 'invalid_or_expired' };
     }
 
@@ -53,10 +55,12 @@ export const redeemMagicLink = onCall(
     // pages. An owner who is already signed in keeps the pages they have
     const isOwnLink = request.auth?.uid === uid && isOwnSignIn(request.auth);
 
-    return {
-      status: 'redeemed',
-      customToken: await getAuth().createCustomToken(uid, { [OWN_LINK_CLAIM]: isOwnLink }),
-      legID,
-    };
+    const customToken = await getAuth().createCustomToken(uid, { [OWN_LINK_CLAIM]: isOwnLink });
+
+    // The guest gets in even if this can't be logged
+    const [entryRef, entry] = newActivity(db, trip, { type: 'link_opened', atMs: Date.now() });
+    await entryRef.set(entry).catch(() => undefined);
+
+    return { status: 'redeemed', customToken, legID };
   }
 );

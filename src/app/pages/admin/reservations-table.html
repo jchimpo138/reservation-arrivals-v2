@@ -60,6 +60,12 @@
               <br /><span class="sub">
                 {{ flight.arrivalDate | date: 'MMM d' }}, {{ flight.arrivalTime | localTime }}
               </span>
+              @if (flight.createdAtMs; as createdAtMs) {
+                <span class="sub saved">Created {{ createdAtMs | localDateTime }}</span>
+              }
+              @if (flight.updatedAtMs; as updatedAtMs) {
+                <span class="sub saved">Updated {{ updatedAtMs | localDateTime }}</span>
+              }
             } @else {
               <span class="sub">None</span>
             }

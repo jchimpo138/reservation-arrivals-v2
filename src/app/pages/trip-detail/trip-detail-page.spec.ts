@@ -30,7 +30,7 @@ import {
 } from '../../core/trips-service';
 import { TripDetailPage } from './trip-detail-page';
 
-describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
+describe('TripDetailPage', () => {
   const localToday = '2026-12-27';
   const seedTrips = buildSeedTrips(localToday);
 

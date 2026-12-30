@@ -1,0 +1,43 @@
+<!-- Can be scrolled with the keyboard on screens too narrow for every column -->
+<div class="scroller" role="region" aria-label="Activity log" tabindex="0">
+  <table>
+    <caption class="sr-only">
+      Activity log, newest first
+    </caption>
+    <thead>
+      <tr>
+        <th scope="col">Created</th>
+        <th scope="col">Updated</th>
+        <th scope="col">Guest</th>
+        <th scope="col">Resort</th>
+        <th scope="col">What Happened</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (entry of entries(); track entry.id) {
+        <tr>
+          @for (atMs of [entry.createdAtMs, entry.updatedAtMs]; track $index) {
+            <td class="date">
+              @if (atMs) {
+                {{ atMs | localDateTime }}
+              } @else {
+                <span class="sub" aria-hidden="true">–</span><span class="sr-only">None</span>
+              }
+            </td>
+          }
+          <th scope="row">
+            {{ entry.name }}
+            <br /><span class="sub">{{ entry.confirmationNumber }}, leg {{ entry.legID }}</span>
+          </th>
+          <td class="resort">{{ entry.resortName }}</td>
+          <td class="event">
+            <span [class]="'badge ' + looks[entry.type].badge">{{ looks[entry.type].label }}</span>
+            @if (describe(entry); as details) {
+              <span class="sub details">{{ details }}</span>
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

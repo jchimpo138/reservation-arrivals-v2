@@ -24,8 +24,21 @@ describe('buildReservation', () => {
       status: 'confirmed',
       hasUnconfirmedDetails: false,
       canCreateMagicLink: false,
-      flight: { flightNumber, arrivalDate, arrivalTime },
+      flight: {
+        flightNumber,
+        arrivalDate,
+        arrivalTime,
+        createdAtMs: confirmed.flightFirstConfirmedAtMs,
+        updatedAtMs: null,
+      },
     });
+  });
+
+  it('says when a flight was updated only if it was changed after it was first confirmed', () => {
+    const [flightFirstConfirmedAtMs, flightLastUpdatedAtMs] = [1_000, 2_000];
+    const changed = { ...confirmed, flightFirstConfirmedAtMs, flightLastUpdatedAtMs };
+    const { flight } = buildReservation(changed, today);
+    assert.deepEqual([flight?.createdAtMs, flight?.updatedAtMs], [1_000, 2_000]);
   });
 
   it('knows who needs info, and who entered details that were not confirmed', () => {

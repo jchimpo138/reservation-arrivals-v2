@@ -1,0 +1,56 @@
+/* Positioned, so that the text for screen readers scrolls along and never widens the page */
+.scroller {
+  position: relative;
+  overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-card);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: 0.7rem 0.4rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+tbody tr {
+  border-top: 1px solid var(--border-subtle);
+  transition: background-color 110ms ease;
+}
+
+tbody tr:hover {
+  background: var(--surface-subtle);
+}
+
+thead th {
+  background: #f1f4f0;
+  white-space: nowrap;
+}
+
+.resort {
+  min-width: 8.5rem;
+}
+
+.date {
+  white-space: nowrap;
+}
+
+.sub {
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.badge {
+  font-size: 0.78rem;
+  white-space: nowrap;
+}

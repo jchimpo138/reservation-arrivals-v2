@@ -24,6 +24,8 @@ function readStatus(trip: InternationalTripDoc, today: string): ReservationStatu
 export function buildReservation(trip: InternationalTripDoc, today: string): Reservation {
   const status = readStatus(trip, today);
   const flight = trip.pickupDeclined ? null : trip.flightDetails;
+  const createdAtMs = trip.flightFirstConfirmedAtMs ?? null;
+  const updatedAtMs = trip.flightLastUpdatedAtMs ?? null;
   return {
     name: trip.name,
     resID: trip.resID,
@@ -43,6 +45,8 @@ export function buildReservation(trip: InternationalTripDoc, today: string): Res
       flightNumber: flight.flightNumber,
       arrivalDate: flight.arrivalDate,
       arrivalTime: flight.arrivalTime,
+      createdAtMs,
+      updatedAtMs: updatedAtMs === createdAtMs ? null : updatedAtMs,
     },
   };
 }

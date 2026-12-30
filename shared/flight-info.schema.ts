@@ -21,6 +21,9 @@ export const PENDING_LOCK_STALE_MS = 45_000;
 /** How many times one trip's flight details can be sent in any 60 minutes. */
 export const MAX_SENDS_PER_HOUR = 10;
 
+/** How long the Activity Log goes back. Older entries are deleted. */
+export const ACTIVITY_DAYS = 30;
+
 export const AIRLINE_MIN_LENGTH = 2;
 export const AIRLINE_MAX_LENGTH = 100;
 export const MIN_GUESTS = 1;
@@ -78,6 +81,8 @@ export interface InternationalTripDoc {
 
   /** The guest is making their own way to the resort, so no flight details are needed. */
   pickupDeclined: boolean;
+  /** When they said so, in milliseconds since 1970. */
+  pickupDeclinedAtMs?: number | null;
 
   // Flight Submission & Concurrency State (Admin SDK writes only)
   flightDetails: FlightInfoPayload | null;
@@ -90,7 +95,7 @@ export interface InternationalTripDoc {
   hasUncertainPriorAttempt: boolean;
   /** For the confirmed flight, unlike `confirmationNumber`. Every confirmed change gets a new one. */
   flightConfirmationNumber: string | null;
-  /** In milliseconds since 1970. Only for debugging, so neither date is shown anywhere. */
+  /** In milliseconds since 1970. Only the Admin pages show these two. */
   flightFirstConfirmedAtMs: number | null;
   flightLastUpdatedAtMs: number | null;
   editCount: number;
@@ -229,11 +234,56 @@ export interface Reservation {
   hasUnconfirmedDetails: boolean;
   /** There is no confirmed flight yet, so an admin may make a magic link to ask for it. */
   canCreateMagicLink: boolean;
-  flight: Pick<FlightInfoPayload, 'flightNumber' | 'arrivalDate' | 'arrivalTime'> | null;
+  flight: ReservationFlight | null;
+}
+
+interface ReservationFlight
+  extends Pick<FlightInfoPayload, 'flightNumber' | 'arrivalDate' | 'arrivalTime'> {
+  /** When it was first confirmed, in milliseconds since 1970. */
+  createdAtMs: number | null;
+  /** When a change was last confirmed, or `null` if there was none. */
+  updatedAtMs: number | null;
 }
 
 export interface GetReservationsResponse {
   reservations: Reservation[];
+}
+
+export type ActivityType =
+  | 'flight_confirmed'
+  | 'flight_changed'
+  | 'flight_unconfirmed'
+  | 'flight_failed'
+  | 'limit_reached'
+  | 'pickup_declined'
+  | 'pickup_requested'
+  | 'link_created'
+  | 'link_opened';
+
+/** Something that happened to a trip. Has no comments, email addresses, account IDs or link codes. */
+export interface ActivityEntry {
+  id: string;
+  type: ActivityType;
+  /** In milliseconds since 1970, like the next two. */
+  atMs: number;
+  /** The same moment, unless this is a change: then when what it changed was first saved. */
+  createdAtMs: number | null;
+  /** The moment of a change, or `null` if this isn't one. */
+  updatedAtMs: number | null;
+  name: string;
+  legID: string;
+  confirmationNumber: string;
+  resortName: string;
+  flightNumber?: string;
+  flightConfirmationNumber?: string;
+  /** Why the reservation service didn't confirm the flight. */
+  reason?: string;
+  /** Who made a magic link. */
+  createdBy?: Exclude<AccountRole, 'guest'>;
+}
+
+export interface GetActivityResponse {
+  entries: ActivityEntry[];
 }
 
 export type FlightInfoField =

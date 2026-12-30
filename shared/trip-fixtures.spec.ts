@@ -62,7 +62,7 @@ describe('demo trips', () => {
     assert.deepEqual({ ...guests[7][0], name, resID, legID, confirmationNumber }, guests[0][0]);
   });
 
-  it('numbers and dates every confirmed flight, and only those', () => {
+  it('numbers and dates every confirmed flight, and dates every pickup turned down', () => {
     const now = new Date('2027-01-01T00:00:00.000Z');
     const all = [
       ...Array.from({ length: 9 }, (_, n) => buildSeedTrips('2027-01-01', now.getTime(), n)).flat(),
@@ -76,6 +76,8 @@ describe('demo trips', () => {
       const expected = trip.flightDetails ? now.getTime() : null;
       assert.deepEqual(dates, [expected, expected], trip.legID);
       assert.equal(trip.flightConfirmationNumber !== null, trip.flightDetails !== null, trip.legID);
+      const declinedAtMs = trip.pickupDeclined ? now.getTime() : null;
+      assert.equal(trip.pickupDeclinedAtMs ?? null, declinedAtMs, trip.legID);
     }
   });
 

@@ -39,6 +39,7 @@ import {
 } from 'firebase/functions';
 
 import {
+  ACTIVITY_DAYS,
   addDaysToIsoDate,
   diffIsoDateDays,
   formatIsoDateInTimeZone,
@@ -50,6 +51,7 @@ import {
   type EnsureReviewerTripsRequest,
   type EnsureReviewerTripsResponse,
   type FlightInfoPayload,
+  type GetActivityResponse,
   type GetReservationsResponse,
   type GetResortArrivalsRequest,
   type GetResortsResponse,
@@ -144,6 +146,7 @@ async function expectGuestOnly(client: TestClient, ownLegID: string): Promise<vo
   const callable = httpsCallable<void, GetResortsResponse>(client.functions, 'getResorts');
   assert.deepEqual((await callable()).data, { role: 'guest', resorts: [] });
   await expectPermissionDenied(() => getReservations(client));
+  await expectPermissionDenied(() => getActivity(client));
   for (const resortId of [undefined, ...RESORTS.map(({ id }) => id)]) {
     await expectPermissionDenied(() => getResortArrivals(client, resortId));
   }
@@ -182,6 +185,11 @@ async function getReservations(client: TestClient): Promise<GetReservationsRespo
     client.functions,
     'getReservations'
   );
+  return (await callable()).data;
+}
+
+async function getActivity(client: TestClient): Promise<GetActivityResponse> {
+  const callable = httpsCallable<void, GetActivityResponse>(client.functions, 'getActivity');
   return (await callable()).data;
 }
 
@@ -368,7 +376,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
   });
 
   describe('1. firestore.rules security enforcement', () => {
-    it('denies all unauthenticated reads and writes across users, trips, magicLinks, and reviewerClaims', async () => {
+    it('denies all unauthenticated reads and writes across users, trips, magicLinks, activity, and reviewerClaims', async () => {
       await expectPermissionDenied(() =>
         getDoc(doc(unauthClient.db, 'users', TRAVELER_UID))
       );
@@ -383,6 +391,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       await expectPermissionDenied(() =>
         getDoc(doc(unauthClient.db, 'magicLinks', 'some-token-hash'))
       );
+      await expectPermissionDenied(() => getDocs(collection(unauthClient.db, 'activity')));
       await expectPermissionDenied(() =>
         getDoc(doc(unauthClient.db, 'reviewerClaims', sha256Hex(REVIEWER_EMAIL)))
       );
@@ -417,6 +426,10 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       );
       await expectPermissionDenied(() =>
         setDoc(doc(travelerClient.db, 'magicLinks', 'any-hash'), { legID: '904218' })
+      );
+      await expectPermissionDenied(() => getDocs(collection(travelerClient.db, 'activity')));
+      await expectPermissionDenied(() =>
+        setDoc(doc(travelerClient.db, 'activity', 'forged'), { type: 'flight_confirmed' })
       );
       await expectPermissionDenied(() =>
         getDoc(doc(travelerClient.db, 'reviewerClaims', sha256Hex(REVIEWER_EMAIL)))
@@ -1877,7 +1890,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
     });
 
     it('refuses visitors, guests, and staff who came in through a magic link', async () => {
-      for (const request of [getResortArrivals, getResortNames, getReservations]) {
+      for (const request of [getResortArrivals, getResortNames, getReservations, getActivity]) {
         await assert.rejects(
           () => request(unauthClient),
           (err: unknown) => (err as { code?: string }).code === 'functions/unauthenticated'
@@ -2004,7 +2017,11 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       await submit({ legID: LEG, flightDetails: flight('AS204') });
       const confirmed = await read();
       assert.equal(await setDeclined(otherClient, LEG, true), 'saved');
-      assert.deepEqual(await read(), { ...confirmed, pickupDeclined: true });
+      const { pickupDeclinedAtMs, ...declined } = await read();
+      assert.ok(Date.now() - pickupDeclinedAtMs! < 60_000);
+      const { pickupDeclinedAtMs: cleared, ...before } = confirmed;
+      assert.equal(cleared, null);
+      assert.deepEqual(declined, { ...before, pickupDeclined: true });
       assert.equal(await setDeclined(otherClient, LEG, false), 'saved');
       assert.deepEqual(await read(), confirmed);
 
@@ -2016,6 +2033,147 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       assert.equal((await read()).pickupDeclined, false);
       await tripRef.update({ pendingStartedAt: new Date(Date.now() - 50_000).toISOString() });
       assert.equal(await setDeclined(otherClient, LEG, true), 'saved');
+    });
+  });
+
+  describe('9. activity log and getActivity', () => {
+    const ADMIN_EMAIL = 'activity.admin@example.com';
+    const STAFF_EMAIL = 'activity.staff@example.com';
+    const LEG = 'activity-leg';
+
+    it('records what happens to a trip once, and shows it to admins only', async () => {
+      const [trip] = buildSeedTrips(todayIso);
+      const tripRef = adminDb.doc(`users/${OTHER_UID}/trips/${LEG}`);
+      await tripRef.set({ ...trip, legID: LEG });
+      await adminDb.doc(`reviewerClaims/${sha256Hex(ADMIN_EMAIL)}`).set({ guestNumber: 92 });
+      await adminDb
+        .doc(`resortStaff/${sha256Hex(STAFF_EMAIL)}`)
+        .set({ resortName: trip.resortName });
+      const admin = createTestClient('activity-admin-client');
+      const staff = createTestClient('activity-staff-client');
+      await signInWithGoogle(admin, ADMIN_EMAIL);
+      await signInWithGoogle(staff, STAFF_EMAIL);
+
+      const readLog = async () => {
+        const { entries } = await getActivity(admin);
+        assert.deepEqual(
+          entries.map(({ atMs }) => atMs),
+          entries.map(({ atMs }) => atMs).sort((a, b) => b - a)
+        );
+        return entries.filter(({ legID }) => legID === LEG).reverse();
+      };
+      assert.deepEqual(await readLog(), []);
+
+      // The guest gets a link from the staff and another from an admin, and opens one of them
+      await createMagicLink(staff, LEG);
+      const code = await createMagicLink(admin, LEG);
+      const redeem = httpsCallable<RedeemMagicLinkRequest, RedeemMagicLinkResponse>(
+        unauthClient.functions,
+        'redeemMagicLink'
+      );
+      assert.equal((await redeem({ code })).data.status, 'redeemed');
+
+      // Choosing the same again changes nothing, so it isn't news either
+      const choosePickup = httpsCallable<SetPickupDeclinedRequest, SetPickupDeclinedResponse>(
+        otherClient.functions,
+        'setPickupDeclined'
+      );
+      for (const pickupDeclined of [true, true, false]) {
+        await choosePickup({ legID: LEG, pickupDeclined });
+      }
+
+      const submit = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
+        otherClient.functions,
+        'submitFlightInfo'
+      );
+      const send = async (flightNumber: string) =>
+        (
+          await submit({
+            legID: LEG,
+            flightDetails: {
+              airline: 'Delta Air Lines',
+              flightNumber,
+              arrivalDate: trip.arrivalDate,
+              arrivalTime: '14:35',
+              numOfGuests: 1,
+              comments: 'Private note',
+            },
+          })
+        ).data;
+      await send('ZZ422');
+      await send('ZZ9999');
+      const first = await send('DL1482');
+      const lastHourMs = Array.from({ length: MAX_SENDS_PER_HOUR - 1 }, () => Date.now());
+      await tripRef.update({ recentSendsMs: lastHourMs });
+      const second = await send('DL1490');
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        assert.equal((await send('DL1500')).outcome, 'too_many_sends');
+      }
+
+      const log = await readLog();
+      const { name, confirmationNumber, resortName } = trip;
+      assert.deepEqual(
+        log.map(({ id, atMs, createdAtMs, updatedAtMs, ...entry }) => entry),
+        [
+          { type: 'link_created', createdBy: 'resort' },
+          { type: 'link_created', createdBy: 'admin' },
+          { type: 'link_opened' },
+          { type: 'pickup_declined' },
+          { type: 'pickup_requested' },
+          {
+            type: 'flight_failed',
+            flightNumber: 'ZZ422',
+            reason: 'Upstream rejected submission (422)',
+          },
+          {
+            type: 'flight_unconfirmed',
+            flightNumber: 'ZZ9999',
+            reason: 'Simulated upstream timeout (ZZ9999)',
+          },
+          {
+            type: 'flight_confirmed',
+            flightNumber: 'DL1482',
+            flightConfirmationNumber: first.flightConfirmationNumber,
+          },
+          { type: 'limit_reached' },
+          {
+            type: 'flight_changed',
+            flightNumber: 'DL1490',
+            flightConfirmationNumber: second.flightConfirmationNumber,
+          },
+        ].map((entry) => ({ ...entry, legID: LEG, name, confirmationNumber, resortName }))
+      );
+
+      // A change has the time of what it changed as well
+      const timeOf = (type: string) => log.find((entry) => entry.type === type)!.atMs;
+      const changes = new Map([
+        ['pickup_requested', timeOf('pickup_declined')],
+        ['flight_changed', timeOf('flight_confirmed')],
+      ]);
+      for (const { type, atMs, createdAtMs, updatedAtMs } of log) {
+        const changedAtMs = changes.get(type);
+        assert.deepEqual(
+          [createdAtMs, updatedAtMs],
+          changedAtMs ? [changedAtMs, atMs] : [atMs, null],
+          type
+        );
+      }
+
+      // Stored with a date to be deleted on, and without anything private
+      const stored = await adminDb.collection('activity').where('legID', '==', LEG).get();
+      assert.equal(stored.size, log.length);
+      for (const entry of stored.docs) {
+        const { atMs, expiresAt } = entry.data();
+        assert.equal(expiresAt.toMillis() - atMs, ACTIVITY_DAYS * 24 * 60 * 60 * 1000);
+        const text = JSON.stringify([entry.id, entry.data()]);
+        for (const secret of [code, sha256Hex(code), OTHER_UID, 'Private note', '@']) {
+          assert.ok(!text.includes(secret), `Expected no ${secret} in ${text}`);
+        }
+      }
+
+      for (const client of [staff, otherClient]) {
+        await expectPermissionDenied(() => getActivity(client));
+      }
     });
   });
 });

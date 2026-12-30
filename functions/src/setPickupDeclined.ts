@@ -2,6 +2,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { validateLegId, type SetPickupDeclinedResponse } from '../../shared/flight-info.schema';
 import { isSubmissionRunning, readActiveTrip } from './activeTrip';
+import { newActivity } from './activity';
 
 /**
  * Records whether a guest is making their own way to the resort. The reservation service has no
@@ -26,10 +27,15 @@ export const setPickupDeclined = onCall(async (request): Promise<SetPickupDeclin
   const tripRef = db.doc(`users/${request.auth.uid}/trips/${legCheck.legID}`);
   return db.runTransaction<SetPickupDeclinedResponse>(async (tx) => {
     const trip = await readActiveTrip(tx, tripRef);
-    if (isSubmissionRunning(trip, Date.now())) {
+    const nowMs = Date.now();
+    if (isSubmissionRunning(trip, nowMs)) {
       return { outcome: 'already_in_progress' };
     }
-    tx.update(tripRef, { pickupDeclined });
+    if (pickupDeclined !== trip.pickupDeclined) {
+      const type = pickupDeclined ? 'pickup_declined' : 'pickup_requested';
+      tx.update(tripRef, { pickupDeclined, pickupDeclinedAtMs: pickupDeclined ? nowMs : null });
+      tx.set(...newActivity(db, trip, { type, atMs: nowMs }));
+    }
     return { outcome: 'saved' };
   });
 });
