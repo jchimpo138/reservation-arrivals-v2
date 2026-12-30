@@ -1,6 +1,6 @@
 export const APP_TITLE = 'Pre-Arrival International Flight Information';
 
-// Normalize flightNumber FIRST by stripping all whitespace & uppercasing ("aa 100" -> "AA100").
+// Normalize flightNumber FIRST with normalizeFlightNumber ("aa 100" and "AA-100" -> "AA100").
 // 2-char IATA (at least one letter) or 3-letter ICAO carrier + 1-4 digit flight # (not all zeros, even with suffix).
 // Accepts: "DL1482", "BA0123", "AA100", "B6123", "WN42A". Rejects: "000", "1482", "BA0000", "BA0000A".
 export const FLIGHT_NUMBER_REGEX = /^(?:[A-Z]{3}|[A-Z]{2}|[A-Z]\d|\d[A-Z])(?!0+[A-Z]?$)\d{1,4}[A-Z]?$/;
@@ -31,7 +31,9 @@ export const MAX_GUESTS = 20;
 export const COMMENTS_MAX_LENGTH = 500;
 
 const UNICODE_LETTER_GLOBAL_REGEX = /\p{L}/gu;
-const ALL_CONTROL_CHAR_REGEX = /\p{Cc}/u;
+// Control characters, invisible ones such as a zero-width space, and half an emoji
+const HIDDEN_OR_BROKEN_CHAR_REGEX = /[\p{Cc}\p{Cf}\p{Cs}]/u;
+const BROKEN_CHAR_REGEX = /\p{Cs}/u;
 // Allow \t (0x09), \n (0x0A), \r (0x0D) inside multiline comments while blocking other control chars
 const DISALLOWED_COMMENT_CONTROL_CHAR_REGEX = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/u;
 
@@ -323,8 +325,13 @@ export function formatRoomCapacityError(capacity: number): string {
   return `Your room sleeps up to ${capacity} guest${capacity === 1 ? '' : 's'}.`;
 }
 
+// The dash behind an airline code, also when that code was typed behind the one the form filled in
+const DASH_AFTER_CODE_REGEX =
+  /^((?:[A-Z\d]{2})?(?:[A-Z]{2,3}|[A-Z]\d|\d[A-Z]))\p{Pd}+(?=\d)/u;
+
+/** Keeps any other dash, so that two flights such as "AA10-11" are never sent as AA1011. */
 export function normalizeFlightNumber(raw: string): string {
-  return raw.replace(/\s+/g, '').toUpperCase();
+  return raw.replace(/\s+/g, '').toUpperCase().replace(DASH_AFTER_CODE_REGEX, '$1');
 }
 
 export function isValidIsoCalendarDate(value: string): boolean {
@@ -506,14 +513,15 @@ export function validateFlightInfoInput(
     const letterCount = trimmed.match(UNICODE_LETTER_GLOBAL_REGEX)?.length ?? 0;
     if (trimmed.length === 0) {
       fieldErrors.airline = 'Airline name is required.';
-    } else if (ALL_CONTROL_CHAR_REGEX.test(trimmed)) {
-      fieldErrors.airline = 'Airline name must not contain control characters.';
+    } else if (HIDDEN_OR_BROKEN_CHAR_REGEX.test(trimmed)) {
+      fieldErrors.airline =
+        'Airline name has a hidden or broken character. Please clear this field and type the name again.';
     } else if (trimmed.length < AIRLINE_MIN_LENGTH || trimmed.length > AIRLINE_MAX_LENGTH) {
       fieldErrors.airline = `Airline name must be between ${AIRLINE_MIN_LENGTH} and ${AIRLINE_MAX_LENGTH} characters.`;
     } else if (letterCount < 2) {
       fieldErrors.airline = 'Airline name must contain at least 2 letters.';
     } else {
-      cleanAirline = trimmed;
+      cleanAirline = trimmed.replace(/\s+/g, ' ');
     }
   }
 
@@ -596,6 +604,9 @@ export function validateFlightInfoInput(
       fieldErrors.comments = 'Comments must be plain text.';
     } else if (DISALLOWED_COMMENT_CONTROL_CHAR_REGEX.test(rawComments)) {
       fieldErrors.comments = 'Comments contain invalid control characters.';
+    } else if (BROKEN_CHAR_REGEX.test(rawComments)) {
+      fieldErrors.comments =
+        'Comments contain a broken emoji or symbol. Please remove it and add it again.';
     } else {
       const normalizedComments = rawComments.replace(/\r\n/g, '\n').trim();
       if (normalizedComments.length > COMMENTS_MAX_LENGTH) {

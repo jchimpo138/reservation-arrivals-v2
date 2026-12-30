@@ -44,6 +44,10 @@ describe('shared/flight-info.schema', () => {
         ['9W8', '9W8'],
         ['WN42A', 'WN42A'],
         ['ual 0042', 'UAL0042'],
+        ['DL-1482', 'DL1482'],
+        ['dl \u2013 1482', 'DL1482'], // Phones turn a hyphen into a longer dash
+        ['B6-123', 'B6123'],
+        ['UAL-0042', 'UAL0042'],
       ];
 
       for (const [raw, expected] of accepted) {
@@ -73,7 +77,11 @@ describe('shared/flight-info.schema', () => {
         '99123',
         'ABCD123',
         'AA12345',
-        'AA-100',
+        'AA10-11', // Two flights, not AA1011
+        'AA-10-11',
+        'AA100-',
+        'A-100',
+        '-100',
         'AA100BB',
       ];
 
@@ -89,6 +97,14 @@ describe('shared/flight-info.schema', () => {
   });
 
   describe('airline validation', () => {
+    it('sends only single spaces between the words of an airline', () => {
+      const res = validateFlightInfoInput(
+        { ...baseValidInput, airline: ' Delta   Air \u00a0Lines ' },
+        defaultBounds
+      );
+      assert.equal(res.valid && res.payload.airline, 'Delta Air Lines');
+    });
+
     it('accepts trimmed Unicode airline names with at least 2 letters up to 100 chars', () => {
       for (const airline of [
         '  Aeroméxico  ',
@@ -116,6 +132,8 @@ describe('shared/flight-info.schema', () => {
         '✈️✈️',
         'Delta\nAir',
         'Delta\u0000Air',
+        'Delta\u200b Air', // An invisible space
+        'Delta \ud83d', // Half an emoji
         'A'.repeat(101),
         null,
         undefined,
@@ -323,6 +341,11 @@ describe('shared/flight-info.schema', () => {
         defaultBounds
       );
       assert.equal(nulChar.valid, false);
+
+      const withEmoji = (comments: string) =>
+        validateFlightInfoInput({ ...baseValidInput, comments }, defaultBounds);
+      assert.equal(withEmoji('Two car seats \ud83d').valid, false); // Half an emoji
+      assert.equal(withEmoji('Two car seats \u{1f697} \u{1f468}\u200d\u{1f467}').valid, true);
 
       for (const nonString of [123, false, {}, []]) {
         const badType = validateFlightInfoInput(

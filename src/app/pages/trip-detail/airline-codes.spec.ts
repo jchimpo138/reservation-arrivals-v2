@@ -37,6 +37,17 @@ describe('airline codes', () => {
       ['DL', 'DL', '', ''], // airline no longer a listed one
       ['DL1482', 'DL', '', 'DL1482'],
       ['1482', '', '', '1482'],
+      // A whole flight number typed behind the code
+      ['DLDL1482', 'DL', 'DL', 'DL1482'],
+      ['DLZZ9999', 'DL', 'DL', 'ZZ9999'],
+      ['DLAF3611', 'DL', 'DL', 'AF3611'],
+      ['DLDAL1482', 'DL', 'DL', 'DAL1482'],
+      ['DLDL1482', '', 'DL', 'DL1482'], // checked before the guest leaves the field
+      ['DLDL1482', 'DL', '', 'DL1482'],
+      ['9W9W12', '9W', '9W', '9W12'],
+      ['DLH430', 'DL', 'DL', 'DLH430'], // valid as it is, although "H430" would be too
+      ['DLDL', 'DL', 'DL', 'DLDL'],
+      ['DLDL14823', 'DL', 'DL', 'DLDL14823'], // still an error, for the guest to correct
     ];
     for (const [typed, previous, code, expected] of cases) {
       expect(applyAirlineCode(typed, previous, code), `${typed}|${previous}|${code}`).toBe(

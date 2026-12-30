@@ -1,3 +1,5 @@
+import { FLIGHT_NUMBER_REGEX } from '../../../../shared/flight-info.schema';
+
 /**
  * Suggested airlines and their flight number prefixes (IATA codes): the main carriers to the demo
  * trips' destinations. Guests can type any other name.
@@ -107,10 +109,24 @@ export function findAirlineCode(airlineName: string): string {
 }
 
 /**
+ * Removes the code when a whole flight number was typed behind it, such as "DLDL1482" or "DLAF3611".
+ * "DLH430" stays as it is, because that is a flight number of its own.
+ */
+function withoutExtraCode(flightNumber: string, code: string): string {
+  const rest = flightNumber.slice(code.length);
+  const hasExtraCode =
+    flightNumber.startsWith(code) &&
+    !FLIGHT_NUMBER_REGEX.test(flightNumber) &&
+    FLIGHT_NUMBER_REGEX.test(rest);
+  return hasExtraCode ? rest : flightNumber;
+}
+
+/**
  * Puts the airline's code in front of the flight number. Replaces `previousCode`, the code this
  * function added earlier, but never a code the guest typed, such as a codeshare partner's.
  */
-export function applyAirlineCode(flightNumber: string, previousCode: string, code: string): string {
+export function applyAirlineCode(typed: string, previousCode: string, code: string): string {
+  const flightNumber = withoutExtraCode(typed, previousCode || code);
   const hasPrevious = previousCode !== '' && flightNumber.startsWith(previousCode);
   const number = hasPrevious ? flightNumber.slice(previousCode.length) : flightNumber;
   const isNumberOnly = hasPrevious ? /^(\d+[A-Z]?)?$/.test(number) : /^\d*$/.test(number);

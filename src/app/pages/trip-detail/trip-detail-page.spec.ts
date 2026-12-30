@@ -1046,6 +1046,7 @@ describe('TripDetailPage', () => {
     };
     const typeFlight = async (value: string) => {
       setInput(el, '#field-flight-number', value);
+      await fixture.whenStable();
       flight.dispatchEvent(new Event('blur'));
       await fixture.whenStable();
       return flight.value;
@@ -1086,6 +1087,7 @@ describe('TripDetailPage', () => {
     expect(await chooseAirline('United Airlines')).toBe('UA');
     expect(await typeFlight('1482')).toBe('UA1482'); // typed over the selected code
     expect(await chooseAirline('Delta Air Lines')).toBe('DL1482');
+    expect(await typeFlight('dl dl1482')).toBe('DL1482'); // typed behind the code
     expect(await typeFlight('af 1482')).toBe('AF1482'); // codeshare
     expect(await chooseAirline('My Charter Co')).toBe('AF1482');
 
@@ -1097,6 +1099,19 @@ describe('TripDetailPage', () => {
       flightNumber: 'AF1482',
       arrivalTime: '14:35',
     });
+  });
+
+  it('sends a whole flight number typed behind the airline code, straight from the field', async () => {
+    const { fixture, submitFlightInfo } = setup({ legID: '904218', status: 'ready' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    setInput(el, '#field-arrival-time', '14:35');
+    setInput(el, '#field-airline', 'Delta Air Lines');
+    await fixture.whenStable();
+    setInput(el, '#field-flight-number', 'DLAF3611');
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit')); // Enter
+    await fixture.whenStable();
+    expect(submitFlightInfo.mock.calls[0][1]).toMatchObject({ flightNumber: 'AF3611' });
   });
 
   it('steps the guest count between 1 and what the room sleeps', async () => {
