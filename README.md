@@ -23,7 +23,7 @@ Cloud Functions. All reservations are made up.
 
 ## The challenge, and what was added
 
-**The challenge** was a form behind Google sign-in that collects the airline, flight number, arrival date and
+**The challenge** was a form for authorized guests that collects the airline, flight number, arrival date and
 time, number of guests and optional comments, checks them, sends them to the reservation service, and tells
 the guest whether that worked. The code for it is mainly in
 [`flight-form.ts`](src/app/pages/trip-detail/flight-form.ts),
