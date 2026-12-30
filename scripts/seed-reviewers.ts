@@ -267,7 +267,7 @@ async function main(): Promise<void> {
           `  ${label}: ${result ?? 'SKIPPED, submitting flight details now. Run this again in a minute.'}`,
         );
       } catch (error: unknown) {
-        throw new Error(`${label}: ${(error as Error).message}`);
+        throw new Error(`${label}: ${(error as Error).message}`, { cause: error });
       }
     }
     for (const [index, { email, resort }] of staff.entries()) {

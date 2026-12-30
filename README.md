@@ -116,12 +116,13 @@ About 300 automated tests cover the pages, the functions and the security rules.
 site in Chrome, and check every page with axe in light and dark mode.
 
 ```bash
+npm run lint              # Angular's rules for code and accessible templates
 npm test                  # Types, unit tests and Angular tests
 npm run test:integration  # Security rules and functions. Stop dev:emulator first
 npm run test:e2e          # The site in your installed Chrome. Stop dev:emulator first
 ```
 
-GitHub Actions runs all three on every push.
+GitHub Actions runs all of these on every push, and builds the site for production.
 
 ## How it works
 

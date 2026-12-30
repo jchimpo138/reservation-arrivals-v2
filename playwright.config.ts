@@ -19,7 +19,7 @@ export default defineConfig({
   webServer: {
     command: 'npm run dev:emulator',
     url: 'http://localhost:4200',
-    timeout: 120_000,
+    timeout: 300_000, // The first start also downloads the emulators
     gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
   },
 });

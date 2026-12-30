@@ -1,0 +1,46 @@
+# Checks the code, builds the site and runs every test on each push. It uses no secrets and never deploys.
+name: Tests
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Lint
+            script: lint
+          - name: Production build
+            script: build
+          - name: Unit tests
+            script: test
+          - name: Security rules and functions
+            script: test:integration
+          - name: The site in Chrome
+            script: test:e2e
+    env:
+      SKIP_FUNCTIONS_POSTINSTALL: '1' # The step below installs the exact versions instead
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22 # As the deployed functions
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+      - uses: actions/setup-java@v6
+        if: startsWith(matrix.script, 'test:') # For the emulators
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: npm ci
+      - run: npm ci --prefix functions
+      - run: npm run ${{ matrix.script }}

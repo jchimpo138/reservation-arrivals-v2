@@ -221,7 +221,7 @@ describe('AdminPage', () => {
     });
 
     it('keeps its Close button, and so the keyboard focus on it, when the link arrives', async () => {
-      const { fixture, el, createMagicLink, click } = await setup(ready);
+      const { fixture, el, createMagicLink } = await setup(ready);
       let arrive!: (link: { code: string; url: string }) => void;
       createMagicLink.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
       el.querySelector<HTMLElement>('.create-link')!.click();
