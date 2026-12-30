@@ -29,6 +29,9 @@ describe('automated backend & repository security/privacy hygiene audit', () => 
     assert.ok(prodFiles.length >= 7, 'Expected all shared and functions production TS files');
 
     for (const filePath of prodFiles) {
+      if (filePath.endsWith('logFailedSave.ts')) {
+        continue; // The one exception. Its own test checks that it logs nothing but an error code
+      }
       const source = readFileSync(filePath, 'utf8');
       assert.equal(
         /\b(?:console|logger)\s*\./.test(source),

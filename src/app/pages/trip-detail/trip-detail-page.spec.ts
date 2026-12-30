@@ -819,6 +819,27 @@ describe('TripDetailPage', () => {
     expect(shownFlight(el)).toContain('Two car seats');
   });
 
+  it('shows the confirmation if details that seemed not recorded turn out to be', async () => {
+    const { fixture, submitFlightInfo, trips } = setup({ legID: '905104', status: 'ready' });
+    submitFlightInfo.mockResolvedValue({ kind: 'outcome', outcome: 'submitted_not_recorded' });
+    await fixture.whenStable();
+    await clickEdit(fixture);
+    const el = fixture.nativeElement as HTMLElement;
+    setInput(el, '#field-comments', 'Two car seats');
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
+      'Received, but not confirmed yet',
+    );
+    expect(el.querySelector('button[type="submit"]')?.textContent?.trim()).toBe('Send Again');
+    expect(el.querySelector('[data-testid="flight-confirmation"]')).toBeNull();
+
+    trips.set([{ ...seedTrips[2], flightDetails: submitFlightInfo.mock.calls[0][1] }]);
+    await fixture.whenStable();
+    expect(el.querySelector('form')).toBeNull();
+    expect(el.querySelector('[data-testid="flight-confirmation"]')).not.toBeNull();
+  });
+
   it('keeps what the guest typed after a lost reply when the earlier details turn out confirmed', async () => {
     const { fixture, submitFlightInfo, trips } = setup({ legID: '905104', status: 'ready' });
     submitFlightInfo.mockResolvedValue({ kind: 'transport_error' });

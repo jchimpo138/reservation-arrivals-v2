@@ -89,7 +89,12 @@ function isUnsettled(result: FlightSubmissionCallResult): boolean {
   return (
     result.kind === 'transport_error' ||
     (result.kind === 'outcome' &&
-      ['uncertain_timeout', 'already_in_progress', 'superseded'].includes(result.outcome))
+      [
+        'submitted_not_recorded',
+        'uncertain_timeout',
+        'already_in_progress',
+        'superseded',
+      ].includes(result.outcome))
   );
 }
 

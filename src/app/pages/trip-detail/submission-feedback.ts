@@ -27,6 +27,12 @@ const OUTCOME_FEEDBACK: Record<
     message:
       "The resort now has the flight details you sent before. What you've changed since then hasn't been sent yet.",
   },
+  submitted_not_recorded: {
+    tone: 'warning',
+    heading: 'Received, but not confirmed yet',
+    message: `The resort received your flight details, but a problem on our side kept us from confirming them here. Please wait a minute, then choose Send Again. ${STILL_FILLED_IN}`,
+    offersSendAgain: true,
+  },
   upstream_auth_error: {
     tone: 'danger',
     heading: 'Submission could not be authenticated',

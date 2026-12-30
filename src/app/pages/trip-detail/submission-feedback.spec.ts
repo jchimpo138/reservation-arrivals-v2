@@ -16,6 +16,7 @@ describe('describeSubmission', () => {
 
   it('never leaves it to the guest to find out whether they have to send again', () => {
     const outcomes: SubmitFlightInfoOutcome[] = [
+      'submitted_not_recorded',
       'upstream_auth_error',
       'upstream_error',
       'uncertain_timeout',
@@ -35,7 +36,18 @@ describe('describeSubmission', () => {
       // The button is only called "Send Again" when the message says so, and the other way around
       expect(message.includes('Send Again')).toBe(offersSendAgain === true);
     }
-    expect(described.filter(({ offersSendAgain }) => offersSendAgain)).toHaveLength(5);
+    expect(described.filter(({ offersSendAgain }) => offersSendAgain)).toHaveLength(6);
+  });
+
+  it('says that the details arrived when only our own record of it is missing', () => {
+    const { heading, message } = describeSubmission(
+      { kind: 'outcome', outcome: 'submitted_not_recorded' },
+      true,
+    );
+    expect(heading).toBe('Received, but not confirmed yet');
+    expect(message).toContain('The resort received your flight details');
+    expect(message).toContain('wait a minute, then choose Send Again');
+    expect(message).not.toMatch(/connection/i);
   });
 
   it('says when a trip that reached the limit can send again, and never a minute too early', () => {

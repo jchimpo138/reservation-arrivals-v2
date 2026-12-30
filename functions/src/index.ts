@@ -1,3 +1,4 @@
+import './globalOptions'; // First, because each function reads the options when it is defined
 import { getApps, initializeApp } from 'firebase-admin/app';
 
 if (getApps().length === 0) {

@@ -19,6 +19,7 @@ import {
 } from '../../shared/flight-info.schema';
 import { isSubmissionRunning, readActiveTrip } from './activeTrip';
 import { newActivity } from './activity';
+import { logFailedSave } from './logFailedSave';
 import { checkSendLimit } from './sendLimit';
 import { sendWithRetry } from './sendWithRetry';
 import {
@@ -124,6 +125,9 @@ export const submitFlightInfo = onCall(
         pickupDeclinedAtMs: null,
         ...(nextUncertain ? { hasUncertainPriorAttempt: true } : {}),
       });
+      if (trip.pickupDeclined) {
+        tx.set(...newActivity(db, trip, { type: 'pickup_requested', atMs: nowMs }));
+      }
       if (sendLimit.recentSendsMs.length === MAX_SENDS_PER_HOUR) {
         // Not for every attempt that is refused after this one, as those could fill the log
         tx.set(...newActivity(db, trip, { type: 'limit_reached', atMs: nowMs }));
@@ -144,7 +148,7 @@ export const submitFlightInfo = onCall(
     );
 
     // 3. Fenced Final Write Transaction: abort mutation if a newer retry superseded `lastSubmissionId`
-    const finalOutcome = await db.runTransaction<SubmitFlightInfoResponse>(async (tx) => {
+    const save = db.runTransaction<SubmitFlightInfoResponse>(async (tx) => {
       const snap = await tx.get(tripRef);
       if (!snap.exists) {
         return { outcome: 'superseded', mode };
@@ -229,6 +233,12 @@ export const submitFlightInfo = onCall(
       }
     });
 
-    return finalOutcome;
+    // The details are out by now, so a failed save must not look as if the connection was lost. The
+    // trip stays locked until its 45 seconds are over, and then asks the guest to send them again
+    return save.catch((error: unknown): SubmitFlightInfoResponse => {
+      logFailedSave(error);
+      const { outcome } = upstreamResult;
+      return { outcome: outcome === 'submitted' ? 'submitted_not_recorded' : outcome, mode };
+    });
   }
 );

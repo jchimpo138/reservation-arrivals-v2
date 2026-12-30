@@ -977,6 +977,53 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       assert.equal(afterSuperseded.flightDetails?.flightNumber, 'WN777');
     });
 
+    it('says that the details arrived when only saving the answer fails, and confirms them on the next try', async () => {
+      const callTraveler = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
+        travelerClient.functions,
+        'submitFlightInfo'
+      );
+      const legID = 'failed_save_leg';
+      const [trip] = buildSeedTrips(todayIso);
+      const tripRef = adminDb.doc(`users/${TRAVELER_UID}/trips/${legID}`);
+      const readTrip = async () => (await tripRef.get()).data() as InternationalTripDoc;
+      const send = async (flightNumber: string) =>
+        (
+          await callTraveler({
+            legID,
+            flightDetails: {
+              airline: 'Delta Air Lines',
+              flightNumber,
+              arrivalDate: trip.arrivalDate,
+              arrivalTime: '14:35',
+              numOfGuests: 1,
+            },
+          })
+        ).data;
+      await tripRef.set({ ...trip, legID });
+
+      // The reply to ZZ409 takes 3 seconds. Without the resort's name, its log entry can't be written
+      const answer = send('ZZ409');
+      while ((await readTrip()).submissionStatus !== 'pending') {
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      await tripRef.update({ resortName: adminFirestoreModule.FieldValue.delete() });
+      assert.deepEqual(await answer, { outcome: 'submitted_not_recorded', mode: 'dry_run' });
+
+      const unsaved = await readTrip();
+      assert.equal(unsaved.submissionStatus, 'pending');
+      assert.equal(unsaved.arrivalConfirmed, false);
+      assert.equal(unsaved.flightDetails, null);
+      assert.equal(unsaved.lastAttemptedFlightDetails?.flightNumber, 'ZZ409');
+
+      await tripRef.update({ resortName: trip.resortName });
+      assert.equal((await send('DL1482')).outcome, 'already_in_progress');
+      await tripRef.update({ pendingStartedAt: new Date(Date.now() - 50_000).toISOString() });
+      assert.equal((await send('DL1482')).outcome, 'submitted');
+      const confirmed = await readTrip();
+      assert.equal(confirmed.flightDetails?.flightNumber, 'DL1482');
+      assert.equal(confirmed.hasUncertainPriorAttempt, false);
+    });
+
     it('sends a trip at most 10 times in an hour, and leaves the trip as it was after that', async () => {
       const callTraveler = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
         travelerClient.functions,
@@ -2008,13 +2055,24 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       });
 
       assert.equal(await setDeclined(otherClient, LEG, true), 'saved');
-      assert.equal((await read()).pickupDeclined, true);
+      const optedOut = await read();
+      assert.equal(optedOut.pickupDeclined, true);
+      /** When the pickups were turned down that the log says are wanted again. */
+      const readWantedAgain = async () => {
+        const entries = await adminDb.collection('activity').where('legID', '==', LEG).get();
+        return entries.docs
+          .filter((entry) => entry.data().type === 'pickup_requested')
+          .map((entry) => entry.data().createdAtMs);
+      };
+      assert.deepEqual(await readWantedAgain(), []);
 
       // Sending a flight after all, such as from an old tab, opts back in even if it is rejected
       await submit({ legID: LEG, flightDetails: flight('ZZ422') });
       assert.equal((await read()).pickupDeclined, false);
+      assert.deepEqual(await readWantedAgain(), [optedOut.pickupDeclinedAtMs]);
 
       await submit({ legID: LEG, flightDetails: flight('AS204') });
+      assert.equal((await readWantedAgain()).length, 1);
       const confirmed = await read();
       assert.equal(await setDeclined(otherClient, LEG, true), 'saved');
       const { pickupDeclinedAtMs, ...declined } = await read();

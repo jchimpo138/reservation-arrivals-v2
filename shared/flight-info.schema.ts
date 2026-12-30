@@ -107,6 +107,8 @@ export interface InternationalTripDoc {
 
 export type SubmitFlightInfoOutcome =
   | 'submitted'
+  /** The reservation service has the details, but Firestore couldn't record that. */
+  | 'submitted_not_recorded'
   | 'upstream_auth_error'
   | 'upstream_error'
   | 'uncertain_timeout'
