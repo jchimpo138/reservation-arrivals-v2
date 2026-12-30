@@ -1,7 +1,9 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import type { User } from 'firebase/auth';
+import { BehaviorSubject } from 'rxjs';
+import type { RedeemMagicLinkResponse } from '../../../../shared/flight-info.schema';
 import { AuthService } from '../../core/auth-service';
 import { MagicLinkService } from '../../core/magic-link-service';
 import { MagicLinkPage } from './magic-link-page';
@@ -15,6 +17,7 @@ describe('MagicLinkPage', () => {
     redeemMock?: ReturnType<typeof vi.fn>;
   }) {
     const userSignal = signal<User | null>(options.currentUser);
+    const fragment = new BehaviorSubject<string | null>(options.code || null);
     const redeemMagicLink = options.redeemMock ?? vi.fn();
     const signInWithMagicCustomToken = vi.fn().mockResolvedValue({ uid: 'target-uid' });
 
@@ -22,14 +25,7 @@ describe('MagicLinkPage', () => {
       imports: [MagicLinkPage],
       providers: [
         provideRouter([]),
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            snapshot: {
-              queryParamMap: convertToParamMap(options.code ? { code: options.code } : {}),
-            },
-          },
-        },
+        { provide: ActivatedRoute, useValue: { fragment } },
         {
           provide: AuthService,
           useValue: {
@@ -50,7 +46,7 @@ describe('MagicLinkPage', () => {
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(MagicLinkPage);
-    return { fixture, redeemMagicLink, signInWithMagicCustomToken, navigateSpy };
+    return { fixture, fragment, redeemMagicLink, signInWithMagicCustomToken, navigateSpy };
   }
 
   it('signs in and opens the trip that the link was made for, without a click', async () => {
@@ -135,6 +131,36 @@ describe('MagicLinkPage', () => {
     expect(redeemMagicLink).not.toHaveBeenCalled();
     expect(el.textContent).toContain("This link has expired or isn't valid.");
     expect(el.querySelector('a')?.textContent?.trim()).toBe('Sign in with Google');
+  });
+
+  it('opens another link that is pasted into the same tab, and ignores the answer to the first', async () => {
+    const otherCode = 'B'.repeat(43);
+    let answerFirst!: (response: RedeemMagicLinkResponse) => void;
+    const redeemMock = vi
+      .fn()
+      .mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)))
+      .mockResolvedValueOnce({ status: 'invalid_or_expired' })
+      .mockResolvedValueOnce({ status: 'redeemed', customToken: 'tok-3', legID: '904295' });
+    const { fixture, fragment, redeemMagicLink, signInWithMagicCustomToken, navigateSpy } = setup({
+      code: validCode,
+      currentUser: null,
+      redeemMock,
+    });
+    const el = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => expect(redeemMagicLink).toHaveBeenCalledTimes(1));
+
+    fragment.next(otherCode);
+    await vi.waitFor(() => expect(redeemMagicLink).toHaveBeenLastCalledWith(otherCode, false));
+    answerFirst({ status: 'redeemed', customToken: 'tok-1', legID: '904218' });
+    await fixture.whenStable();
+    expect(el.textContent).toContain("This link has expired or isn't valid.");
+    expect(signInWithMagicCustomToken).not.toHaveBeenCalled();
+
+    fragment.next(validCode);
+    await vi.waitFor(() =>
+      expect(navigateSpy).toHaveBeenCalledExactlyOnceWith(['/trips', '904295'], { replaceUrl: true }),
+    );
+    expect(signInWithMagicCustomToken).toHaveBeenCalledExactlyOnceWith('tok-3');
   });
 
   it('retains customToken and retries only sign-in when redeemMagicLink succeeds but signInWithCustomToken fails', async () => {

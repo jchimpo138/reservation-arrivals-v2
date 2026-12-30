@@ -36,23 +36,23 @@
         }
       }
     </p>
-    <div class="actions">
-      <button type="button" class="btn btn-primary" (click)="copy(url)">Copy Link</button>
-      <button type="button" class="btn btn-secondary" (click)="close()">Close</button>
-    </div>
   } @else if (link.status() === 'error') {
     <p class="banner banner-danger" role="alert">
       Couldn't create the link. Please try again. If that doesn't help, close this and refresh the
       list.
     </p>
-    <div class="actions">
-      <button type="button" class="btn btn-primary" (click)="link.reload()">Try Again</button>
-      <button type="button" class="btn btn-secondary" (click)="close()">Close</button>
-    </div>
   } @else {
     <p role="status">Creating the link…</p>
-    <div class="actions">
-      <button type="button" class="btn btn-secondary" (click)="close()">Close</button>
-    </div>
   }
+  <!-- One Close button throughout, so that keyboard focus stays on it when the link arrives -->
+  <div class="actions">
+    @if (link.hasValue()) {
+      <button type="button" class="btn btn-primary" (click)="copy(link.value().url)">
+        Copy Link
+      </button>
+    } @else if (link.status() === 'error') {
+      <button type="button" class="btn btn-primary" (click)="link.reload()">Try Again</button>
+    }
+    <button type="button" class="btn btn-secondary" (click)="close()">Close</button>
+  </div>
 </dialog>

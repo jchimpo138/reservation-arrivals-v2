@@ -273,7 +273,7 @@ export class FlightForm implements OnInit {
   );
   protected readonly submitLabel = computed(() => {
     if (this.flightForm().submitting()) {
-      return 'Submitting flight details… this may take up to 30 seconds';
+      return 'Submitting flight details…';
     }
     if (this.feedback()?.offersSendAgain || this.holdsUnconfirmedDetails()) {
       return 'Send Again';

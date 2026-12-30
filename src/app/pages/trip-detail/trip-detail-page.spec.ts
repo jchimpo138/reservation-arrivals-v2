@@ -263,7 +263,7 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
     expect(JSON.stringify(calledPayload)).not.toContain(seedTrips[0].name);
   });
 
-  it('locks submit button with 30s copy while in flight and maps all 6 outcomes + server fieldErrors', async () => {
+  it('locks submit button with 30s copy while in flight and maps all 7 outcomes + server fieldErrors', async () => {
     let resolveRpc!: (value: FlightSubmissionCallResult) => void;
     // Another tab's submission is running, which is what "already in progress" is about
     const pendingTrip: InternationalTripDoc = {
@@ -293,9 +293,7 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
 
     const submitBtn = el.querySelector<HTMLButtonElement>('button[type="submit"]');
     expect(submitBtn?.disabled).toBe(true);
-    expect(submitBtn?.textContent).toContain(
-      'Submitting flight details… this may take up to 30 seconds'
-    );
+    expect(submitBtn?.textContent?.trim()).toBe('Submitting flight details…');
 
     resolveRpc({ kind: 'outcome', outcome: 'uncertain_timeout', mode: 'dry_run' });
     await Promise.resolve();
@@ -322,6 +320,10 @@ describe('TripDetailPage (Phase 6 Flight Form & Outcome Matrix)', () => {
       [
         { kind: 'outcome', outcome: 'superseded', mode: 'dry_run' },
         'This attempt was replaced by a newer submission.',
+      ],
+      [
+        { kind: 'outcome', outcome: 'too_many_sends', retryAtMs: Date.UTC(2026, 11, 27, 18, 40) },
+        'This trip has reached its limit of 10 submissions an hour, so nothing was sent this time.',
       ],
     ];
 

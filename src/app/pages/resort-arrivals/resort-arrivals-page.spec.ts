@@ -161,7 +161,7 @@ describe('ResortArrivalsPage', () => {
       false,
     ]);
 
-    const url = 'https://site.example/magic-link?code=abc';
+    const url = 'https://site.example/magic-link#abc';
     createMagicLink.mockResolvedValue({ code: 'abc', url });
     await click('Create Link');
     expect(createMagicLink).toHaveBeenCalledExactlyOnceWith('904218');

@@ -1,4 +1,7 @@
-<section class="card status-card" aria-labelledby="no-trips-heading">
+<section
+  class="card status-card"
+  [attr.aria-labelledby]="hasHeading() ? 'no-trips-heading' : null"
+>
   @switch (tripsService.status()) {
     @case ('loading') {
       <p role="status">Checking your upcoming reservations…</p>
@@ -21,7 +24,7 @@
           [attr.aria-disabled]="switching()"
           (click)="switchAccount()"
         >
-          Sign Out / Switch Account
+          {{ switching() ? 'Signing out…' : 'Sign Out / Switch Account' }}
         </button>
       </div>
     }

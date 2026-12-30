@@ -156,7 +156,7 @@ describe('AdminPage', () => {
   });
 
   describe('magic links', () => {
-    const url = 'https://site.example/magic-link?code=abc';
+    const url = 'https://site.example/magic-link#abc';
     const writeText = vi.fn<(text: string) => Promise<void>>();
 
     beforeEach(() => {
@@ -210,6 +210,20 @@ describe('AdminPage', () => {
 
       await click('Close');
       expect(el.querySelector('dialog')).toBeNull();
+    });
+
+    it('keeps its Close button, and so the keyboard focus on it, when the link arrives', async () => {
+      const { fixture, el, createMagicLink, click } = await setup(ready);
+      let arrive!: (link: { code: string; url: string }) => void;
+      createMagicLink.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+      el.querySelector<HTMLElement>('.create-link')!.click();
+      await vi.waitFor(() => expect(el.querySelector('dialog .btn-secondary')).not.toBeNull());
+      const close = el.querySelector('dialog .btn-secondary');
+
+      arrive({ code: 'abc', url });
+      await fixture.whenStable();
+      expect(el.querySelector('#magic-link-url')).not.toBeNull();
+      expect(el.querySelector('dialog .btn-secondary')).toBe(close);
     });
 
     it('offers another try when the link could not be created', async () => {

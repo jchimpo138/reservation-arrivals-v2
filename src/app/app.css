@@ -19,7 +19,6 @@
   margin: 0 auto;
   padding: 0.75rem 1.25rem;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
@@ -44,7 +43,6 @@
 
 .app-title a:hover {
   color: #ffffff;
-  opacity: 0.94;
 }
 
 .app-title a:focus-visible {
@@ -58,6 +56,26 @@
   height: 2rem;
   flex-shrink: 0;
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 30%));
+}
+
+/* Rubber stamp: the outline draws its second, inner line */
+.demo-stamp {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0.5rem 0.85rem 0.5rem 0.95rem;
+  border: 2px solid #ffffff;
+  border-radius: 6px;
+  outline: 1px solid #ffffff;
+  outline-offset: -6px;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: rotate(-3deg);
 }
 
 /* Darker Green Secondary Bar: Primary Nav (left) + Account & Sign Out (right) */
@@ -197,11 +215,26 @@
   .user-label {
     display: none;
   }
+
+  /* On two lines, to leave room for the title */
+  .demo-stamp {
+    padding: 0.4rem 0.6rem 0.4rem 0.68rem;
+    font-size: 0.72rem;
+    transform: rotate(-5deg);
+  }
+
+  .demo-stamp span {
+    display: block;
+  }
 }
 
 @media (max-width: 40rem) {
   .app-header-inner {
     padding: 0.65rem 1rem;
+  }
+
+  .app-shell.login-mode .app-header-inner {
+    padding-inline: 1rem;
   }
 
   .app-subbar-inner {
@@ -232,8 +265,13 @@
   }
 }
 
-/* Keeps the testers' menu clear of Sign Out in the narrowest windows, such as at 400% zoom */
+/* Keeps the testers' menu clear of Sign Out in the narrowest windows, such as at 400% zoom, and the
+   title on two lines next to the stamp */
 @media (max-width: 22rem) {
+  .app-title {
+    font-size: 0.95rem;
+  }
+
   .app-subbar-inner {
     padding: 0 0.5rem;
   }

@@ -1,4 +1,7 @@
-import type { SubmitFlightInfoOutcome } from '../../../../shared/flight-info.schema';
+import {
+  MAX_SENDS_PER_HOUR,
+  type SubmitFlightInfoOutcome,
+} from '../../../../shared/flight-info.schema';
 import type { FlightSubmissionCallResult } from '../../core/flight-submission-service';
 
 /** What the form says while it holds something that the resort hasn't confirmed. */
@@ -13,7 +16,10 @@ export interface SubmissionFeedback {
 const STILL_FILLED_IN =
   "Your details are still filled in below, and it's fine to send them more than once.";
 
-const OUTCOME_FEEDBACK: Record<SubmitFlightInfoOutcome, SubmissionFeedback> = {
+const OUTCOME_FEEDBACK: Record<
+  Exclude<SubmitFlightInfoOutcome, 'too_many_sends'>,
+  SubmissionFeedback
+> = {
   // Closes the form, unless the guest went on typing before the answer was known
   submitted: {
     tone: 'info',
@@ -61,6 +67,22 @@ const EARLIER_SUBMISSION_ENDED: SubmissionFeedback = {
   offersSendAgain: true,
 };
 
+const MINUTE_MS = 60_000;
+
+function describeSendLimit(retryAtMs: number | undefined): SubmissionFeedback {
+  // Rounded up, so that it is never too early at the time shown
+  const wait =
+    retryAtMs === undefined
+      ? 'an hour'
+      : `until ${new Date(Math.ceil(retryAtMs / MINUTE_MS) * MINUTE_MS).toLocaleTimeString(undefined, { timeStyle: 'short' })}`;
+  return {
+    tone: 'warning',
+    heading: 'These details were not sent',
+    message: `This trip has reached its limit of ${MAX_SENDS_PER_HOUR} submissions an hour, so nothing was sent this time. Please wait ${wait}, then choose Send Again. Your details are still filled in below.`,
+    offersSendAgain: true,
+  };
+}
+
 /**
  * `isRunning` is whether any submission for the trip is still being sent. The form shows rejected
  * fields itself, so a validation error only needs describing when it doesn't name one.
@@ -84,6 +106,9 @@ export function describeSubmission(
         offersSendAgain: true,
       };
     case 'outcome':
+      if (result.outcome === 'too_many_sends') {
+        return describeSendLimit(result.retryAtMs);
+      }
       return result.outcome === 'already_in_progress' && !isRunning
         ? EARLIER_SUBMISSION_ENDED
         : OUTCOME_FEEDBACK[result.outcome];

@@ -17,6 +17,7 @@ import {
   type SubmitFlightInfoResponse,
 } from '../../shared/flight-info.schema';
 import { isSubmissionRunning, readActiveTrip } from './activeTrip';
+import { checkSendLimit } from './sendLimit';
 import { sendWithRetry } from './sendWithRetry';
 import {
   postFlightInfoUpstream,
@@ -29,7 +30,7 @@ export const candidateName = defineString('CANDIDATE_NAME', { default: 'test can
 
 type LockOutcome =
   | { readonly acquired: true }
-  | { readonly acquired: false; readonly outcome: 'already_in_progress' };
+  | { readonly acquired: false; readonly response: SubmitFlightInfoResponse };
 
 export const submitFlightInfo = onCall(
   {
@@ -74,7 +75,7 @@ export const submitFlightInfo = onCall(
     const submissionId = randomUUID();
 
     // 1. Lock Transaction: verify ownership, active trip eligibility, check-out upper date bound,
-    // room capacity, and 45s lock state
+    // room capacity, 45s lock state, and the hourly limit
     const lockResult = await db.runTransaction<LockOutcome>(async (tx) => {
       const trip = await readActiveTrip(tx, tripRef);
       const roomCapacity = getRoomCapacity(trip.roomType);
@@ -96,7 +97,15 @@ export const submitFlightInfo = onCall(
 
       const nowMs = Date.now();
       if (isSubmissionRunning(trip, nowMs)) {
-        return { acquired: false, outcome: 'already_in_progress' };
+        return { acquired: false, response: { outcome: 'already_in_progress' } };
+      }
+
+      const sendLimit = checkSendLimit(trip.recentSendsMs, nowMs);
+      if (!sendLimit.allowed) {
+        return {
+          acquired: false,
+          response: { outcome: 'too_many_sends', retryAtMs: sendLimit.retryAtMs },
+        };
       }
 
       // Still pending after its lock ran out: that attempt may have reached the service
@@ -107,6 +116,7 @@ export const submitFlightInfo = onCall(
         submissionStatus: 'pending',
         pendingStartedAt: new Date(nowMs).toISOString(),
         lastSubmissionId: submissionId,
+        recentSendsMs: sendLimit.recentSendsMs,
         lastAttemptedFlightDetails: cleanPayload,
         pickupDeclined: false, // Sending a flight means they do want a pickup
         ...(nextUncertain ? { hasUncertainPriorAttempt: true } : {}),
@@ -116,7 +126,7 @@ export const submitFlightInfo = onCall(
     });
 
     if (!lockResult.acquired) {
-      return { outcome: lockResult.outcome };
+      return lockResult.response;
     }
 
     // 2. Upstream HTTP POST (or deterministic emulator dry-run simulation), at most twice

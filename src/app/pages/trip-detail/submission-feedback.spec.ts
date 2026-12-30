@@ -20,6 +20,7 @@ describe('describeSubmission', () => {
       'upstream_error',
       'uncertain_timeout',
       'already_in_progress',
+      'too_many_sends',
       'superseded',
     ];
     const results: FlightSubmissionCallResult[] = [
@@ -34,6 +35,20 @@ describe('describeSubmission', () => {
       // The button is only called "Send Again" when the message says so, and the other way around
       expect(message.includes('Send Again')).toBe(offersSendAgain === true);
     }
-    expect(described.filter(({ offersSendAgain }) => offersSendAgain)).toHaveLength(4);
+    expect(described.filter(({ offersSendAgain }) => offersSendAgain)).toHaveLength(5);
+  });
+
+  it('says when a trip that reached the limit can send again, and never a minute too early', () => {
+    const messageFor = (retryAt: Date) =>
+      describeSubmission(
+        { kind: 'outcome', outcome: 'too_many_sends', retryAtMs: retryAt.getTime() },
+        false,
+      ).message;
+    const timeOf = (date: Date) => date.toLocaleTimeString(undefined, { timeStyle: 'short' });
+    const [at1540, at1541] = [40, 41].map((minute) => new Date(2026, 11, 30, 15, minute));
+
+    expect(messageFor(at1540)).toContain(`wait until ${timeOf(at1540)}, then choose Send Again`);
+    expect(messageFor(new Date(2026, 11, 30, 15, 40, 1))).toContain(`wait until ${timeOf(at1541)},`);
+    expect(messageFor(at1540)).toContain('nothing was sent this time');
   });
 });

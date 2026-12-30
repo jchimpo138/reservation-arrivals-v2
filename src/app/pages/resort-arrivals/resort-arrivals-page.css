@@ -16,9 +16,8 @@
 
 .resort-thumb {
   width: 6.25rem;
-  height: 4.15rem;
+  height: auto;
   border-radius: var(--radius-md);
-  object-fit: cover;
   flex-shrink: 0;
   box-shadow: 0 2px 8px rgb(20 42 25 / 14%);
 }
@@ -46,7 +45,6 @@ h2 {
 @media (max-width: 40rem) {
   .resort-thumb {
     width: 4.5rem;
-    height: 3.25rem;
   }
 
   h2 {

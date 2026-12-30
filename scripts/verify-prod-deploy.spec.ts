@@ -42,6 +42,10 @@ function runGuard(
 
 const envFile = (content: string) => ({ [`functions/.env.${PROJECT_ID}`]: content });
 
+const firebaseJson = readFileSync(join(rootDir, 'firebase.json'), 'utf8');
+const firebaseJsonFor = (projectId: string) =>
+  firebaseJson.replaceAll('reservation-arrivals-v2', projectId);
+
 const webConfig = (overrides: Record<string, string> = {}, flags = '') => {
   const firebase = {
     apiKey: 'fixture-key',
@@ -59,6 +63,7 @@ export const environment: AppEnvironment = {
 };
 `,
     'src/environments/environment.model.ts': 'export interface AppEnvironment { x?: unknown }\n',
+    'firebase.json': firebaseJsonFor(PROJECT_ID),
   };
 };
 
@@ -114,6 +119,11 @@ describe('verify-prod-deploy.mjs predeploy guard', { concurrency: 4 }, () => {
     ['an empty value', webConfig({ appId: '' }), /firebase\.appId/],
     ['another project', webConfig({ projectId: 'other' }), /for project "other"/],
     ['emulator settings', webConfig({}, 'useEmulators: true,'), /useEmulators: false/],
+    [
+      "another project's security policy",
+      { ...webConfig(), 'firebase.json': firebaseJsonFor('other') },
+      /needs https:\/\/fixture-prod\.firebaseapp\.com in frame-src/,
+    ],
   ];
   for (const [label, files, message] of blockedConfigs) {
     it(`--hosting blocks ${label}`, async () => {
@@ -135,5 +145,41 @@ describe('verify-prod-deploy.mjs predeploy guard', { concurrency: 4 }, () => {
       'node scripts/verify-prod-deploy.mjs --hosting',
       'npm run build:deploy',
     ]);
+  });
+
+  it('protects every page, but leaves alone the Firebase pages that Google sign-in puts in a frame', () => {
+    const { hosting: site } = JSON.parse(readFileSync(join(rootDir, 'firebase.json'), 'utf8'));
+    const rules: { regex: string; headers: { key: string }[] }[] = site.headers;
+    const headersOf = (path: string) =>
+      rules
+        .filter(({ regex }) => new RegExp(regex).test(path))
+        .flatMap(({ headers }) => headers.map(({ key }) => key));
+    const security = [
+      'Content-Security-Policy',
+      'Permissions-Policy',
+      'X-Frame-Options',
+      'X-Content-Type-Options',
+      'Referrer-Policy',
+    ];
+
+    // Pages are also checked for a new version each time, so nobody gets the old site after a deploy
+    for (const page of ['/', '/login', '/trips/904218', '/magic-link']) {
+      assert.deepEqual(headersOf(page), [...security, 'Cache-Control'], page);
+    }
+    // These get a new name with every change, so browsers can keep them
+    for (const file of ['/main-ABC123.js', '/styles-ABC123.css', '/media/lato-ABC123.woff2']) {
+      assert.deepEqual(headersOf(file), [...security, 'Cache-Control'], file);
+    }
+    assert.deepEqual(headersOf('/favicon.svg'), security);
+    for (const page of ['/__/auth/iframe', '/__/auth/iframe.js']) {
+      assert.deepEqual(headersOf(page), [], page);
+    }
+  });
+
+  it('never answers with a page for a file that is gone, which browsers would keep for a year', () => {
+    const { hosting: site } = JSON.parse(readFileSync(join(rootDir, 'firebase.json'), 'utf8'));
+    const [{ regex }] = site.rewrites;
+    assert.match('/trips/904218', new RegExp(regex));
+    assert.doesNotMatch('/chunk-ABC123.js', new RegExp(regex));
   });
 });

@@ -12,12 +12,12 @@ interface Access {
 
 const GUEST: Access = { role: 'guest', resorts: [] };
 
-/** Marks the login token of a magic link that was opened by the person whose trip it is. */
+/** Marks the login token of a magic link that its owner opened while they were already signed in. */
 export const OWN_LINK_CLAIM = 'ownLink';
 
 /**
- * Whether the account's owner signed in: with Google, or through a magic link that they made for
- * themselves. Any other link may be in the hands of whoever made it, so it only opens guest pages.
+ * Whether the account's owner signed in: with Google, or through a magic link that they opened while
+ * signed in that way. Any other link may be in someone else's hands, so it only opens guest pages.
  */
 export function isOwnSignIn({ token }: NonNullable<CallableRequest['auth']>): boolean {
   return token.firebase.sign_in_provider === 'google.com' || token[OWN_LINK_CLAIM] === true;
@@ -26,8 +26,8 @@ export function isOwnSignIn({ token }: NonNullable<CallableRequest['auth']>): bo
 /**
  * What the caller may see besides their own trips. Everyone is a guest unless their email is on the
  * list of reviewers, who are the admins of this demo, or of a resort's staff. Staff need Google
- * sign-in, because a guest's magic link must never open other guests' arrivals. A reviewer's own link
- * does, so that they never lose any pages.
+ * sign-in, because a guest's magic link must never open other guests' arrivals. A reviewer who opens
+ * a link to their own trip while signed in keeps every page.
  */
 export async function readAccess({ auth }: CallableRequest): Promise<Access> {
   if (!auth) {

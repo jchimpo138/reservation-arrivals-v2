@@ -16,6 +16,7 @@ export type FlightSubmissionCallResult =
       readonly outcome: SubmitFlightInfoOutcome;
       readonly mode?: SubmissionMode;
       readonly flightConfirmationNumber?: string;
+      readonly retryAtMs?: number;
     }
   | {
       readonly kind: 'validation_error';
@@ -67,8 +68,8 @@ export class FlightSubmissionService {
 
     try {
       const response = await callable({ legID, flightDetails });
-      const { outcome, mode, flightConfirmationNumber } = response.data;
-      return { kind: 'outcome', outcome, mode, flightConfirmationNumber };
+      const { outcome, mode, flightConfirmationNumber, retryAtMs } = response.data;
+      return { kind: 'outcome', outcome, mode, flightConfirmationNumber, retryAtMs };
     } catch (error: unknown) {
       const fnErr = error as { code?: unknown; details?: unknown };
       const code = typeof fnErr?.code === 'string' ? fnErr.code : '';

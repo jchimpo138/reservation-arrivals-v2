@@ -13,7 +13,6 @@ import { isStayOver } from './activeTrip';
 interface MagicLinkDoc {
   uid: string;
   legID: string;
-  createdBy?: string;
 }
 
 export const redeemMagicLink = onCall(
@@ -36,7 +35,7 @@ export const redeemMagicLink = onCall(
     if (!linkSnap.exists) {
       return { status: 'invalid_or_expired' };
     }
-    const { uid, legID, createdBy } = linkSnap.data() as MagicLinkDoc;
+    const { uid, legID } = linkSnap.data() as MagicLinkDoc;
 
     // Uses the trip's current check-out date, so the link still fits if the stay is moved
     const tripSnap = await db.collection('users').doc(uid).collection('trips').doc(legID).get();
@@ -50,9 +49,9 @@ export const redeemMagicLink = onCall(
       return { status: 'requires_switch_confirmation' };
     }
 
-    // Opening a link never takes pages away from the owner, who may already be signed in
-    const isOwnLink =
-      createdBy === uid || (request.auth?.uid === uid && isOwnSignIn(request.auth));
+    // Anyone can hold a link, even one that an admin made for their own trip, so it only opens guest
+    // pages. An owner who is already signed in keeps the pages they have
+    const isOwnLink = request.auth?.uid === uid && isOwnSignIn(request.auth);
 
     return {
       status: 'redeemed',

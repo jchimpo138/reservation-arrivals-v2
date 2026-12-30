@@ -24,7 +24,8 @@ export class MagicLinkService {
     );
     const result = await callable({ legID });
     const { code } = result.data;
-    const url = `${window.location.origin}/magic-link?code=${encodeURIComponent(code)}`;
+    // Browsers never send what comes after #, so the code can't end up in a server's logs
+    const url = `${window.location.origin}/magic-link#${code}`;
     return { code, url };
   }
 

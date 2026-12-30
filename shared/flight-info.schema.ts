@@ -18,6 +18,9 @@ export const MAGIC_LINK_CODE_REGEX = /^[A-Za-z0-9_-]{32,64}$/;
 // 45-second stale lock threshold (shared between Cloud Function lock takeover & Angular badge fallback)
 export const PENDING_LOCK_STALE_MS = 45_000;
 
+/** How many times one trip's flight details can be sent in any 60 minutes. */
+export const MAX_SENDS_PER_HOUR = 10;
+
 export const AIRLINE_MIN_LENGTH = 2;
 export const AIRLINE_MAX_LENGTH = 100;
 export const MIN_GUESTS = 1;
@@ -82,6 +85,8 @@ export interface InternationalTripDoc {
   submissionStatus: SubmissionStatus;
   pendingStartedAt: string | null;
   lastSubmissionId: string | null;
+  /** When details were sent in the last hour, in milliseconds since 1970. Missing before the first. */
+  recentSendsMs?: number[];
   hasUncertainPriorAttempt: boolean;
   /** For the confirmed flight, unlike `confirmationNumber`. Every confirmed change gets a new one. */
   flightConfirmationNumber: string | null;
@@ -99,6 +104,7 @@ export type SubmitFlightInfoOutcome =
   | 'upstream_error'
   | 'uncertain_timeout'
   | 'already_in_progress'
+  | 'too_many_sends'
   | 'superseded';
 
 export interface SubmitFlightInfoRequest {
@@ -111,6 +117,8 @@ export interface SubmitFlightInfoResponse {
   mode?: SubmissionMode;
   /** Only for the outcome `submitted`. */
   flightConfirmationNumber?: string;
+  /** Only for the outcome `too_many_sends`: when the next one is allowed. */
+  retryAtMs?: number;
 }
 
 export interface SetPickupDeclinedRequest {

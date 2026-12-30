@@ -79,6 +79,33 @@ async function checkWebConfig(rootDir, projectId) {
         `targets "${projectId}".`,
     );
   }
+  checkContentSecurityPolicy(rootDir, projectId, environment);
+}
+
+/** The browser blocks sign-in or every function if the policy names another project's addresses. */
+function checkContentSecurityPolicy(rootDir, projectId, { firebase, functionsRegion }) {
+  const { hosting } = JSON.parse(readFileSync(resolve(rootDir, 'firebase.json'), 'utf8'));
+  const policy = hosting.headers
+    .flatMap(({ headers }) => headers)
+    .find(({ key }) => key === 'Content-Security-Policy')?.value;
+  const sources = new Map(
+    (policy ?? '').split(';').map((directive) => {
+      const [name, ...values] = directive.trim().split(/\s+/);
+      return [name, values];
+    }),
+  );
+  const needed = {
+    'frame-src': `https://${firebase.authDomain}`,
+    'connect-src': `https://${functionsRegion}-${projectId}.cloudfunctions.net`,
+  };
+  for (const [directive, source] of Object.entries(needed)) {
+    if (!sources.get(directive)?.includes(source)) {
+      throw new Error(
+        `The Content-Security-Policy in firebase.json needs ${source} in ${directive}. Replace the ` +
+          'other project ID there with your own.',
+      );
+    }
+  }
 }
 
 try {

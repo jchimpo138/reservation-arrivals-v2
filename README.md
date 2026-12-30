@@ -81,7 +81,7 @@ flowchart LR
 
 | Function | Purpose |
 | --- | --- |
-| `submitFlightInfo` | Checks ownership and input, locks the trip, sends the details and records the result |
+| `submitFlightInfo` | Checks ownership, input and the hourly limit, locks the trip, sends the details and records the result |
 | `setPickupDeclined` | Records that a guest doesn't need a pickup, or changed their mind |
 | `createMagicLink`, `redeemMagicLink` | Create and open sign-in links that work through check-out day |
 | `ensureReviewerTrips` | Creates demo trips at sign-in: six for an authorized reviewer, one for any other visitor |
@@ -102,6 +102,8 @@ flowchart LR
   the details are not confirmed yet and to send them again, so guests never have to guess.
 - **One submission at a time per trip.** A 45-second lock stops double submissions, and each attempt has
   an ID, so a late reply can't overwrite a newer attempt.
+- **At most 10 submissions per trip in any hour,** so nobody can flood the reservation service. After that,
+  nothing is sent, the form keeps the details, and the guest is told when to try again.
 - **A confirmed flight is shown once.** The trip page then has the details and an **Edit** button instead of
   the form. The form opens by itself only while there is something to send.
 - **Every confirmed flight has a number,** such as `FLT-7K3M-9QXC`. A confirmed change gets a new one, so a
@@ -122,9 +124,9 @@ flowchart LR
 - **Resort staff see only what a pickup needs.** They get the guest's name, flight, guest count, notes,
   stay dates and confirmation number for their own resort, through a function instead of database
   access. Staff need Google sign-in for it, so a guest's magic link can't open it.
-- **Reviewers are the admins of this demo,** so that they can try everything. They keep that menu when
-  they open a magic link that they made for their own trip. A link that someone else made only opens the
-  guest side, even for an admin's trip, so resort staff can't use one to get into the other pages.
+- **Reviewers are the admins of this demo,** so that they can try everything. A magic link only opens the
+  guest side, even for an admin's own trip, so nobody can use one to get into the other pages. An admin
+  who is already signed in keeps their menu when they open one.
 - **Anyone with a Google account can try the guest side.** Someone who is on no list gets a made-up trip
   under their Google name, a week before check-in, and another one once that stay is over. They can't open
   any resort's page or Admin. Testers do see their name there.
@@ -134,7 +136,10 @@ flowchart LR
   every guest, and resort staff for those their resort is waiting for. The demo shows the link instead of
   sending it. In production the button would email it to the address on file, and staff would never see
   it, because it opens the guest's whole account.
-- **Links and the emails of reviewers and staff are stored only as SHA-256 hashes.**
+- **Links and the emails of reviewers and staff are stored only as SHA-256 hashes.** A link's code comes
+  after the `#`, which browsers never send, so it can't end up in a server's logs either.
+- **A content security policy limits what the site can load and connect to:** its own files, Firebase and
+  Google sign-in. It is in `firebase.json` with the other headers, so it only applies once deployed.
 - **A magic link goes straight to its trip,** and only asks first if another account is signed in.
 - **It can be opened again through check-out day,** so a guest who closes the page or has a delayed flight
   can get back in for as long as the trip is listed. It signs them in to their whole account, just like
@@ -218,6 +223,9 @@ gcloud iam service-accounts add-iam-policy-binding <project-number>-compute@deve
 
    To have the sign-in page name the reviewers' email domain, fill in `reviewerDomain` there too.
 
+4. In `firebase.json`, replace `reservation-arrivals-v2` in the `Content-Security-Policy` with your project
+   ID. Browsers would block sign-in otherwise.
+
 ### 4. Deploy
 
 ```bash
@@ -252,8 +260,8 @@ Use `null` as the resort to take the access away again.
 Signing in takes staff straight to that page, the only one in their menu.
 
 A resort's page shows every account's bookings there, notes included, so what one reviewer enters is
-visible to the others. The page says so. Every reviewer gets the same six trips, but under a made-up name
-and with reservation, leg and confirmation numbers of their own.
+visible to the others. Every reviewer gets the same six trips, but under a made-up name and with
+reservation, leg and confirmation numbers of their own.
 
 The script also adds 20 made-up guests, so that no resort's page is empty. They arrive over the next ten
 days, and get a new stay after that.

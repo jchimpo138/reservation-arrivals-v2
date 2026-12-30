@@ -108,16 +108,13 @@ describe('LoginPage', () => {
     }
   });
 
-  it('has a card for the dev team, and ends the sign-in card with the demo disclaimer', async () => {
+  it('has a card for the dev team', async () => {
     const { fixture } = setup(() => Promise.resolve());
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.dev-card h2')?.textContent).toBe('Dev team reviewing the app?');
     expect(el.querySelector('.dev-card p')?.textContent).toBe(
       'Use your company Google account for full admin access.',
-    );
-    expect(el.querySelector('.auth-card')?.lastElementChild?.textContent?.trim()).toBe(
-      '* This is a demo, not a real travel site.',
     );
   });
 

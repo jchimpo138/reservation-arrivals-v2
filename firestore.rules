@@ -62,8 +62,7 @@ rules_version = '2';
 // Fields:
 //   - uid: string (required, immutable) - target Firebase Auth UID
 //   - legID: string (required, immutable) - target trip leg identifier
-//   - createdBy: string (required, immutable) - UID of the admin or staff member who made it. Only
-//       a link that someone made for their own trip opens more than the guest pages
+//   - createdBy: string (required, immutable) - UID of the admin or staff member who made it
 //   - createdAt: timestamp (required, immutable) - creation timestamp
 // A link can be opened again through its trip's departureDate
 //

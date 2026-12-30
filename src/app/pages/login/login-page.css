@@ -140,13 +140,6 @@
   color: var(--ink-muted);
 }
 
-.demo-note {
-  margin: 1.15rem 0 0;
-  font-size: 0.8rem;
-  color: var(--ink-muted);
-  text-align: center;
-}
-
 @media (max-width: 56rem) {
   .login-hero {
     align-items: flex-start;

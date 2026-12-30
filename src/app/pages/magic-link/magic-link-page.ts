@@ -1,4 +1,5 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { isValidMagicLinkCode } from '../../../../shared/flight-info.schema';
 import { AuthService } from '../../core/auth-service';
@@ -23,8 +24,7 @@ interface PendingRedeemedSession {
   templateUrl: './magic-link-page.html',
   styleUrl: './magic-link-page.css',
 })
-export class MagicLinkPage implements OnInit {
-  private readonly route = inject(ActivatedRoute);
+export class MagicLinkPage {
   private readonly router = inject(Router);
   private readonly magicLinkService = inject(MagicLinkService);
   private readonly authService = inject(AuthService);
@@ -39,14 +39,26 @@ export class MagicLinkPage implements OnInit {
   // Retained if signInWithCustomToken succeeded but navigating to /trips/:legID failed
   private pendingNavigationLegId: string | null = null;
 
-  async ngOnInit(): Promise<void> {
+  constructor() {
+    // Another link pasted into the same tab only changes the part after #, so the page stays open
+    inject(ActivatedRoute)
+      .fragment.pipe(takeUntilDestroyed())
+      .subscribe((fragment) => void this.open(fragment ?? ''));
+  }
+
+  private async open(code: string): Promise<void> {
+    this.rawCode = code;
+    this.pendingSignIn = null;
+    this.pendingNavigationLegId = null;
+    this.viewState.set('initializing');
     await this.authService.waitUntilReady();
-    const codeParam = this.route.snapshot.queryParamMap.get('code') ?? '';
-    if (!isValidMagicLinkCode(codeParam)) {
+    if (this.rawCode !== code) {
+      return;
+    }
+    if (!isValidMagicLinkCode(code)) {
       this.viewState.set('invalid_or_expired');
       return;
     }
-    this.rawCode = codeParam;
     await this.redeem(false);
   }
 
@@ -63,7 +75,8 @@ export class MagicLinkPage implements OnInit {
   }
 
   protected async redeem(confirmSwitch: boolean): Promise<void> {
-    if (!this.rawCode || this.viewState() === 'redeeming') {
+    const code = this.rawCode;
+    if (!code || this.viewState() === 'redeeming') {
       return;
     }
     this.lastConfirmSwitch = confirmSwitch;
@@ -71,10 +84,10 @@ export class MagicLinkPage implements OnInit {
     this.viewState.set('redeeming');
 
     try {
-      const response = await this.magicLinkService.redeemMagicLink(
-        this.rawCode,
-        confirmSwitch
-      );
+      const response = await this.magicLinkService.redeemMagicLink(code, confirmSwitch);
+      if (this.rawCode !== code) {
+        return; // Another link was opened meanwhile
+      }
 
       switch (response.status) {
         case 'redeemed':
@@ -92,6 +105,9 @@ export class MagicLinkPage implements OnInit {
           break;
       }
     } catch {
+      if (this.rawCode !== code) {
+        return;
+      }
       this.errorMessage.set(
         'We encountered a temporary error verifying your link. Please try again.'
       );

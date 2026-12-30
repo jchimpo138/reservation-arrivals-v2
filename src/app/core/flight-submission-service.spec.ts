@@ -60,6 +60,12 @@ describe('FlightSubmissionService', () => {
     expect(JSON.parse(String(request?.body))).toEqual({ data: { legID: '904218', flightDetails } });
   });
 
+  it('passes on when a trip that reached the limit can send again', async () => {
+    const result = { outcome: 'too_many_sends', retryAtMs: Date.UTC(2026, 11, 30, 15, 40) };
+    reply(200, { result });
+    expect(await submit()).toEqual({ kind: 'outcome', ...result });
+  });
+
   it('passes on which fields the server rejected', async () => {
     const fieldErrors = {
       arrivalDate: 'Arrival date must be on or before your resort check-out date.',

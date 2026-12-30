@@ -44,6 +44,7 @@ import {
   formatIsoDateInTimeZone,
   formatUtcIsoDate,
   getUtcMinus12hToday,
+  MAX_SENDS_PER_HOUR,
   type CreateMagicLinkRequest,
   type CreateMagicLinkResponse,
   type EnsureReviewerTripsRequest,
@@ -962,6 +963,51 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       assert.equal(afterSuperseded.lastSubmissionId, 'newer-winning-submission-id');
       assert.equal(afterSuperseded.flightDetails?.flightNumber, 'WN777');
     });
+
+    it('sends a trip at most 10 times in an hour, and leaves the trip as it was after that', async () => {
+      const callTraveler = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
+        travelerClient.functions,
+        'submitFlightInfo'
+      );
+      const legID = 'limit_test_leg';
+      const [trip] = buildSeedTrips(todayIso);
+      const tripRef = adminDb.doc(`users/${TRAVELER_UID}/trips/${legID}`);
+      const readTrip = async () => (await tripRef.get()).data() as InternationalTripDoc;
+      const send = async (flightNumber: string) =>
+        (
+          await callTraveler({
+            legID,
+            flightDetails: {
+              airline: 'Delta Air Lines',
+              flightNumber,
+              arrivalDate: trip.arrivalDate,
+              arrivalTime: '14:35',
+              numOfGuests: 1,
+            },
+          })
+        ).data;
+
+      // Nine in the last hour, and one from before that. A failed send counts too
+      const minutesAgo = (minutes: number) => Date.now() - minutes * 60_000;
+      const lastHourMs = [50, 45, 40, 35, 30, 25, 20, 15, 10].map(minutesAgo);
+      await tripRef.set({ ...trip, legID, recentSendsMs: [minutesAgo(61), ...lastHourMs] });
+      assert.equal((await send('ZZ422')).outcome, 'upstream_error');
+
+      const full = await readTrip();
+      assert.equal(full.recentSendsMs?.length, MAX_SENDS_PER_HOUR);
+      assert.deepEqual(full.recentSendsMs.slice(0, -1), lastHourMs);
+
+      // Refused without sending or changing anything
+      assert.deepEqual(await send('DL1482'), {
+        outcome: 'too_many_sends',
+        retryAtMs: lastHourMs[0] + 3_600_000,
+      });
+      assert.deepEqual(await readTrip(), full);
+
+      // Works again once the oldest is over an hour old
+      await tripRef.update({ recentSendsMs: [minutesAgo(61), ...lastHourMs.slice(1), Date.now()] });
+      assert.equal((await send('DL1482')).outcome, 'submitted');
+    });
   });
 
   describe('3. createMagicLink & redeemMagicLink expiry, switch-guard & token-mint flow', () => {
@@ -1854,7 +1900,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       await expectGuestOnly(await signInByLink(TESTER_EMAIL), '904218');
     });
 
-    it("never opens a tester's pages to whoever makes a link for their trip", async () => {
+    it("never opens a tester's pages to whoever holds a link to their trip", async () => {
       const tester = createTestClient('owner-tester-client');
       const uid = await signInWithGoogle(tester, TESTER_EMAIL);
       const trip = buildSeedTrips(todayIso, undefined, 90).find((t) => t.resortName === RESORT.name)!;
@@ -1886,13 +1932,17 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       await expectGuestOnly(opened, trip.legID);
       await expectGuestOnly(await open(byStaff, opened), trip.legID);
 
-      // The tester keeps every page through a link of their own, and when they open the staff's
+      // Nor does the tester's own link, which could end up in anyone's hands
       const byTester = await createMagicLink(tester, trip.legID);
       const ownLink = await open(byTester, createTestClient('own-link-opened'));
-      await expectEveryPage(ownLink);
-      await ownLink.auth.currentUser!.getIdToken(true);
-      await expectEveryPage(ownLink);
+      await expectGuestOnly(ownLink, trip.legID);
+      await expectGuestOnly(await open(byTester, ownLink), trip.legID);
+
+      // Signed in already, the tester keeps every page whoever made the link, also after a renewal
       await expectEveryPage(await open(byStaff, tester));
+      await tester.auth.currentUser!.getIdToken(true);
+      await expectEveryPage(tester);
+      await expectEveryPage(await open(byTester, tester));
     });
   });
 

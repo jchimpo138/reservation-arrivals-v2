@@ -55,6 +55,32 @@ describe('NoTripsPage', () => {
     expect(text).not.toContain('Sorry, you have no upcoming trips.');
   });
 
+  it('is named by its heading, and by nothing while there is none', async () => {
+    for (const [status, label] of [
+      ['loading', null],
+      ['empty', 'no-trips-heading'],
+      ['error', 'no-trips-heading'],
+    ] as const) {
+      TestBed.resetTestingModule();
+      const { fixture } = setup(status);
+      await fixture.whenStable();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('section')!.getAttribute('aria-labelledby')).toBe(label);
+      expect(el.querySelector('#no-trips-heading') !== null).toBe(label !== null);
+    }
+  });
+
+  it('says that it is signing out, also when the trips could not be loaded', async () => {
+    const { fixture, signOut } = setup('error');
+    signOut.mockReturnValue(new Promise(() => {}));
+    await fixture.whenStable();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.btn-secondary')!;
+    expect(button.textContent?.trim()).toBe('Sign Out / Switch Account');
+    button.click();
+    await fixture.whenStable();
+    expect(button.textContent?.trim()).toBe('Signing out…');
+  });
+
   it('redirects to /trips when user has active trips (status ready)', async () => {
     const { fixture, navigateSpy } = setup('ready');
     await fixture.whenStable();

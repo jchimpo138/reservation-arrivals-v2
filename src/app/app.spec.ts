@@ -57,6 +57,18 @@ describe('App', () => {
     expect(compiled.querySelector('button')).toBeNull();
   });
 
+  it('says in the header that the site is a demo, signed in or not', async () => {
+    await configureWithRoutes();
+    const fixture = TestBed.createComponent(App);
+    const stamp = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('header .demo-stamp')?.textContent;
+    await fixture.whenStable();
+    expect(stamp()).toBe('For Demo Use Only');
+    userSignal.set({ email: 'traveler@example.com' } as User);
+    await fixture.whenStable();
+    expect(stamp()).toBe('For Demo Use Only');
+  });
+
   it('should display user email and Sign Out button when authenticated', async () => {
     await configureWithRoutes();
     userSignal.set({ email: 'traveler@example.com' } as User);
@@ -114,8 +126,8 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
 
-    // Start navigating to lazy /magic-link?code=... while router.url is still '/'
-    const navPromise = router.navigateByUrl('/magic-link?code=coldstart123');
+    // Start navigating to lazy /magic-link#... while router.url is still '/'
+    const navPromise = router.navigateByUrl('/magic-link#coldstart123');
     // Auth finishes resolving as signed-out mid-chunk-load (while router.url is still '/')
     authReadySignal.set(true);
     await fixture.whenStable();
@@ -123,7 +135,7 @@ describe('App', () => {
     await navPromise;
     await fixture.whenStable();
 
-    expect(router.url).toBe('/magic-link?code=coldstart123');
+    expect(router.url).toBe('/magic-link#coldstart123');
     expect((fixture.nativeElement as HTMLElement).querySelector('#magic-stub')).not.toBeNull();
   });
 
@@ -213,9 +225,9 @@ describe('App', () => {
     await fixture.whenStable();
     expect(navigateSpy).toHaveBeenCalledWith(['/login'], { replaceUrl: true });
 
-    // Confirm /magic-link?code=... is NOT redirected away on sign-out
+    // Confirm /magic-link#... is NOT redirected away on sign-out
     navigateSpy.mockClear();
-    vi.spyOn(router, 'url', 'get').mockReturnValue('/magic-link?code=abc');
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/magic-link#abc');
     userSignal.set({ uid: 'u-1' } as User);
     await fixture.whenStable();
     userSignal.set(null);
