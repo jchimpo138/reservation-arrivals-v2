@@ -58,7 +58,7 @@ section[aria-labelledby='awaiting-heading'] .arrival {
 }
 
 section[aria-labelledby='no-pickup-heading'] .arrival {
-  border-left-color: #9ba59d;
+  border-left-color: light-dark(#9ba59d, #6b786e);
 }
 
 .arrival p {

@@ -54,7 +54,7 @@ describe('App', () => {
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('h1')?.textContent?.trim()).toBe(APP_TITLE);
-    expect(compiled.querySelector('button')).toBeNull();
+    expect(compiled.querySelector('.sign-out-btn')).toBeNull();
   });
 
   it('says in the header that the site is a demo, signed in or not', async () => {
@@ -69,6 +69,20 @@ describe('App', () => {
     expect(stamp()).toBe('For Demo Use Only');
   });
 
+  it('offers dark mode in the header, signed in or not', async () => {
+    await configureWithRoutes();
+    const fixture = TestBed.createComponent(App);
+    const label = () =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('header app-theme-toggle button')
+        ?.getAttribute('aria-label');
+    await fixture.whenStable();
+    expect(label()).toBe('Switch to dark mode');
+    userSignal.set({ email: 'traveler@example.com' } as User);
+    await fixture.whenStable();
+    expect(label()).toBe('Switch to dark mode');
+  });
+
   it('should display user email and Sign Out button when authenticated', async () => {
     await configureWithRoutes();
     userSignal.set({ email: 'traveler@example.com' } as User);
@@ -77,7 +91,7 @@ describe('App', () => {
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('traveler@example.com');
-    expect(compiled.querySelector('button')?.textContent?.trim()).toBe('Sign Out');
+    expect(compiled.querySelector('.sign-out-btn')?.textContent?.trim()).toBe('Sign Out');
   });
 
   it('says when signing out failed, and keeps keyboard focus on the button', async () => {
@@ -89,7 +103,7 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
-    const button = el.querySelector('button') as HTMLButtonElement;
+    const button = el.querySelector('.sign-out-btn') as HTMLButtonElement;
     expect(el.querySelector('[role="alert"]')).toBeNull();
 
     button.focus();

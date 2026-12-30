@@ -23,7 +23,7 @@
 
 .tabs .current,
 .tabs .current:hover {
-  background: var(--brand-dark);
+  background: var(--action-bg);
   color: #ffffff;
 }
 

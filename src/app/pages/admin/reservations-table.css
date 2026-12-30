@@ -14,7 +14,7 @@ thead button {
 }
 
 thead button:hover {
-  background: #e5ece4;
+  background: light-dark(#e5ece4, #314036);
 }
 
 thead button:focus-visible {
@@ -73,5 +73,5 @@ thead .plain {
 .status-past {
   background: var(--surface-subtle);
   color: var(--ink-muted);
-  border-color: #c5cdc6;
+  border-color: var(--border-medium);
 }

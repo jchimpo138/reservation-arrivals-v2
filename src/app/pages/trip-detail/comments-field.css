@@ -7,7 +7,7 @@
 
 .chip {
   padding: 0.2rem 0.6rem;
-  border: 1px solid #cdd4ce;
+  border: 1px solid light-dark(#cdd4ce, #56645a);
   border-radius: var(--radius-pill);
   background: var(--surface-subtle);
   color: var(--ink-body);

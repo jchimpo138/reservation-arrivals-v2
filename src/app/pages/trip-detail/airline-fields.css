@@ -104,6 +104,6 @@
 
 .airline-option.active .option-code,
 .airline-option:hover .option-code {
-  background: #dcecd8;
+  background: light-dark(#dcecd8, #35503a);
   color: var(--brand-deep);
 }

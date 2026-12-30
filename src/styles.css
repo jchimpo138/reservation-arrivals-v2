@@ -6,50 +6,59 @@
  * Semantic Design Tokens
  * Defined once on :root so every Angular component (even with ViewEncapsulation.Emulated)
  * inherits a consistent brand palette, type scale, elevation, and WCAG contrast tokens.
+ *
+ * light-dark() holds the light color, then the dark one. The device's setting decides which one shows,
+ * until the visitor picks a mode. See theme-service.ts
  */
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
 
   /* Brand Green */
   --brand: #4c8341;
-  --brand-dark: #3b6a32;
-  --brand-deep: #2c5125;
-  --brand-nav: #417337;
-  --brand-soft: #edf4eb;
-  --brand-border: #c5dcc0;
+  --brand-dark: light-dark(#3b6a32, #9fd092);
+  --brand-deep: light-dark(#2c5125, #bfe3b4);
+  --brand-nav: light-dark(#417337, #1e3819);
+  --brand-soft: light-dark(#edf4eb, #26382a);
+  --brand-border: light-dark(#c5dcc0, #3f5e3a);
+
+  /* Green behind white text */
+  --header-bg: light-dark(#4c8341, #284a22);
+  --action-bg: light-dark(#3b6a32, #4a7f40);
+  --action-bg-hover: light-dark(#2c5125, #3b6a32);
 
   /* Neutral Surfaces & Ink */
-  --surface-page: #f5f6f4;
-  --surface-card: #ffffff;
-  --surface-subtle: #f3f5f2;
-  --ink-strong: #1c241d;
-  --ink-body: #323c34;
-  --ink-muted: #566158;
+  --surface-page: light-dark(#f5f6f4, #111612);
+  --surface-card: light-dark(#ffffff, #1b231d);
+  --surface-subtle: light-dark(#f3f5f2, #232d26);
+  --ink-strong: light-dark(#1c241d, #eff4ef);
+  --ink-body: light-dark(#323c34, #d5ddd6);
+  --ink-muted: light-dark(#566158, #a7b3a9);
 
   /* Dual Borders: soft structural outlines vs. >=3:1 form controls */
-  --border-subtle: #e2e6e1;
-  --border-control: #838d85;
+  --border-subtle: light-dark(#e2e6e1, #334037);
+  --border-medium: light-dark(#c5cdc6, #56645a);
+  --border-control: light-dark(#838d85, #7e8b81);
 
   /* Semantic Status Tokens */
-  --status-confirmed-bg: #edf6ec;
-  --status-confirmed-border: #9ec896;
-  --status-confirmed-ink: #244f1e;
+  --status-confirmed-bg: light-dark(#edf6ec, #1c301d);
+  --status-confirmed-border: light-dark(#9ec896, #4a7c42);
+  --status-confirmed-ink: light-dark(#244f1e, #b7e2ad);
 
-  --status-action-bg: #fef7e6;
-  --status-action-border: #e5a93c;
-  --status-action-ink: #8a4b08;
+  --status-action-bg: light-dark(#fef7e6, #33280f);
+  --status-action-border: light-dark(#e5a93c, #a37626);
+  --status-action-ink: light-dark(#8a4b08, #f6cf7e);
 
-  --status-pending-bg: #ecf4fb;
-  --status-pending-border: #7cb0df;
-  --status-pending-ink: #1b4d7e;
+  --status-pending-bg: light-dark(#ecf4fb, #15293c);
+  --status-pending-border: light-dark(#7cb0df, #41719e);
+  --status-pending-ink: light-dark(#1b4d7e, #abd4f8);
 
-  --status-danger-bg: #fdf1f1;
-  --status-danger-border: #d96b6b;
-  --status-danger-ink: #991b1b;
+  --status-danger-bg: light-dark(#fdf1f1, #3a1b1b);
+  --status-danger-border: light-dark(#d96b6b, #b25454);
+  --status-danger-ink: light-dark(#991b1b, #f8b8b8);
 
-  --status-urgency-bg: #fff2e8;
-  --status-urgency-border: #e07b39;
-  --status-urgency-ink: #9a3412;
+  --status-urgency-bg: light-dark(#fff2e8, #3a2213);
+  --status-urgency-border: light-dark(#e07b39, #b26632);
+  --status-urgency-ink: light-dark(#9a3412, #fbbf96);
 
   /* Typography */
   --font-display: 'Oswald Variable', 'Oswald', 'Arial Narrow', sans-serif;
@@ -61,14 +70,22 @@
   --radius-md: 10px;
   --radius-lg: 16px;
   --radius-pill: 999px;
-  --shadow-card: 0 6px 24px rgb(24 42 29 / 8%);
-  --shadow-elevated: 0 14px 38px rgb(20 38 25 / 14%);
+  --shadow-card: 0 6px 24px light-dark(rgb(24 42 29 / 8%), rgb(0 0 0 / 30%));
+  --shadow-elevated: 0 14px 38px light-dark(rgb(20 38 25 / 14%), rgb(0 0 0 / 50%));
   --focus-ring: 0 0 0 3px #ffffff, 0 0 0 6px var(--brand-deep);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
   --dur-fast: 140ms;
   --dur-base: 220ms;
   --dur-slow: 320ms;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 *,
@@ -117,6 +134,11 @@ select,
 textarea {
   font: inherit;
   color: inherit;
+}
+
+::placeholder {
+  color: light-dark(#757575, var(--ink-muted));
+  opacity: 1;
 }
 
 button {
@@ -194,19 +216,19 @@ button[aria-disabled='true'] {
 }
 
 .btn-primary {
-  background: var(--brand-dark);
-  border-color: var(--brand-dark);
+  background: var(--action-bg);
+  border-color: var(--action-bg);
   color: #ffffff;
 }
 
 .btn-primary:hover:not(:disabled, [aria-disabled='true']) {
-  background: var(--brand-deep);
-  border-color: var(--brand-deep);
+  background: var(--action-bg-hover);
+  border-color: var(--action-bg-hover);
   color: #ffffff;
 }
 
 .btn-secondary {
-  border-color: #c5cdc6;
+  border-color: var(--border-medium);
   background: var(--surface-card);
   color: var(--ink-strong);
 }
@@ -422,14 +444,14 @@ button[aria-disabled='true'] {
 
 .form-field input[aria-invalid='true'],
 .form-field textarea[aria-invalid='true'] {
-  border-color: #b82d2d;
-  box-shadow: inset 0 0 0 1px #b82d2d;
+  border-color: light-dark(#b82d2d, #e58080);
+  box-shadow: inset 0 0 0 1px light-dark(#b82d2d, #e58080);
   background: var(--status-danger-bg);
 }
 
 .form-field input.is-valid {
   border-color: var(--brand-dark);
-  background-color: #f8fcf7;
+  background-color: light-dark(#f8fcf7, #1d2a1f);
   box-shadow: inset 0 0 0 1px rgb(76 131 65 / 30%);
 }
 
@@ -583,6 +605,11 @@ button[aria-disabled='true'] {
 }
 
 @media print {
+  :root,
+  :root[data-theme] {
+    color-scheme: light;
+  }
+
   .app-header,
   .sky-backdrop,
   .back-nav,
