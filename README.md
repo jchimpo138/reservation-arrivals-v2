@@ -1,5 +1,8 @@
 # Reservation Arrivals V2
 
+[![Tests](https://github.com/jchimpo138/reservation-arrivals-v2/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/jchimpo138/reservation-arrivals-v2/actions/workflows/tests.yml)
+[![CodeQL](https://github.com/jchimpo138/reservation-arrivals-v2/actions/workflows/github-code-scanning/codeql/badge.svg?branch=main)](https://github.com/jchimpo138/reservation-arrivals-v2/actions/workflows/github-code-scanning/codeql)
+
 This is an upgraded version of the Reservation Arrivals project.
 
 Guests with an upcoming international resort stay send their arrival flight, so the resort can plan the
