@@ -13,30 +13,30 @@ flowchart TD
   accTitle: From opening the site to the right page
   accDescr: Magic links lead straight to their trip. Everyone else signs in with Google, and the server decides whether they see their own flights, one resort or everything.
 
-  open(["Someone opens the site"]) --> link{"Through a<br/>magic link?"}
+  open(["Someone opens<br/>the site"]) --> link{"Through a<br/>magic link?"}
 
   link -- "No" --> signedIn{"Signed in<br/>already?"}
-  signedIn -- "No" --> google("Sign in with Google")
+  signedIn -- "No" --> google("Sign in<br/>with Google")
   signedIn -- "Yes" --> role{"Which role does<br/>the server find?"}
   google --> role
-  role -- "Resort staff" --> ownResort("Resort Arrivals<br/>of their own resort")
+  role -- "Resort staff" --> ownResort("Resort Arrivals,<br/>own resort only")
   role -- "Guest or admin" --> hasTrips{"Any upcoming<br/>trips?"}
   hasTrips -- "Yes" --> flights("My Flights")
   hasTrips -- "No" --> canCreate{"Demo trips<br/>to create?"}
   canCreate -- "Six for an admin,<br/>one for a guest" --> flights
-  canCreate -- "None" --> noTrips("No Upcoming Trips")
+  canCreate -- "None" --> noTrips("No Upcoming<br/>Trips")
 
   link -- "Yes" --> valid{"Link known, and<br/>stay not over?"}
   valid -- "No" --> unavailable("Link unavailable")
-  valid -- "Yes" --> other{"Signed in with<br/>another account?"}
+  valid -- "Yes" --> other{"Signed in<br/>with another<br/>account?"}
   other -- "Yes" --> switch{"Switch<br/>accounts?"}
   other -- "No" --> trip
   switch -- "Yes" --> trip
   switch -- "No" --> stay("Stays on the<br/>current account")
 
-  flights --> trip("Trip page,<br/>in the next chart")
-  flights -- "Admins only" --> admin("Admin and every<br/>resort's arrivals")
-  admin --> create["Create magic links for<br/>guests with no flight yet"]
+  flights --> trip("Trip page<br/>(next chart)")
+  flights -- "Admins only" --> admin("Admin and all<br/>resort arrivals")
+  admin --> create["Create magic<br/>links for guests<br/>without a flight"]
   ownResort --> create
 ```
 
@@ -49,14 +49,14 @@ flowchart TD
   accTitle: What the trip page shows
   accDescr: A trip shows the form until its flight is confirmed, then the flight's details. Guests can decline the pickup from either one, and ask for it again.
 
-  trip(["Guest opens a trip"]) --> declinedYet{"Pickup<br/>declined?"}
+  trip(["Guest opens<br/>a trip"]) --> declinedYet{"Pickup<br/>declined?"}
   declinedYet -- "Yes" --> declined("No Airport<br/>Pickup Needed")
   declinedYet -- "No" --> settled{"Latest flight<br/>confirmed?"}
   declined -- "I need a pickup<br/>after all" --> settled
-  settled -- "Yes" --> details("Flight details and<br/>confirmation number,<br/>to read or print")
+  settled -- "Yes" --> details("Confirmed flight<br/>and its number,<br/>to read or print")
   settled -- "No, or none yet" --> form("Flight form")
   details -- "Edit Flight Details" --> form
-  form -- "Send" --> sending("Sending a flight,<br/>in the next chart")
+  form -- "Send" --> sending("Sending a flight<br/>(next chart)")
   sending -- "Confirmed" --> details
 ```
 
@@ -69,25 +69,25 @@ flowchart TD
   accTitle: What happens when a guest sends a flight
   accDescr: The form and then the server check the details. The server sends them to the reservation service, at most twice, and the guest is told whether they are confirmed.
 
-  sent(["Guest sends the form"]) --> ready{"Fields valid, and<br/>device online?"}
-  ready -- "Yes" --> fits{"Server: own trip,<br/>not over, and the<br/>details fit it?"}
-  ready -- "No" --> nothing("Nothing sent.<br/>The form says why")
+  sent(["Guest sends<br/>the form"]) --> ready{"Fields valid, and<br/>device online?"}
+  ready -- "Yes" --> fits{"Server: trip is<br/>theirs, not over,<br/>and details fit?"}
+  ready -- "No" --> nothing("Nothing sent.<br/>The form<br/>says why")
   fits -- "No" --> nothing
-  fits -- "Yes" --> busy{"Already sending, or<br/>10 sent in an hour?"}
+  fits -- "Yes" --> busy{"Already sending,<br/>or 10 sent<br/>in an hour?"}
   busy -- "Yes" --> nothing
   busy -- "No" --> lock["Lock the trip<br/>for 45 seconds"]
-  lock --> send["Send to the service, and<br/>wait up to 15 seconds"]
+  lock --> send["Send to service,<br/>and wait up to<br/>15 seconds"]
   send --> answer{"Answer?"}
 
   answer -- "Accepted" --> saved{"Result<br/>saved?"}
   saved -- "Yes" --> confirmed("Flight details<br/>confirmed")
-  saved -- "No" --> received("Received, but not<br/>confirmed yet")
+  saved -- "No" --> received("Received, but<br/>not confirmed<br/>yet")
 
   answer -- "None, or unclear" --> second{"Second<br/>try?"}
   second -- "No, send again" --> send
   second -- "Yes" --> arrived{"Could it have<br/>arrived?"}
-  arrived -- "Yes" --> unsure("Not confirmed yet")
-  arrived -- "No" --> failed("Submission failed")
+  arrived -- "Yes" --> unsure("Not confirmed<br/>yet")
+  arrived -- "No" --> failed("Submission<br/>failed")
   answer -- "Rejected" --> failed
 ```
 
