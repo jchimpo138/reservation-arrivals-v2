@@ -170,6 +170,25 @@ describe('functions/src/upstreamClient (real node:http contract)', () => {
     }
   });
 
+  it('sends nothing while the address of the service is not set', async () => {
+    let sent = 0;
+    const result = await postFlightInfoUpstream(basePayload, {
+      token: 'token-abc',
+      candidate: 'test candidate',
+      endpointUrl: ' ',
+      fetchImpl: async () => {
+        sent += 1;
+        return new Response('true');
+      },
+    });
+    assert.deepEqual(result, {
+      outcome: 'upstream_auth_error',
+      httpStatus: null,
+      lastError: 'Upstream address is not configured',
+    });
+    assert.equal(sent, 0);
+  });
+
   it('maps HTTP 401 and empty token to upstream_auth_error and 4xx (400/422/429) to upstream_error', async () => {
     const emptyTokenResult = await postFlightInfoUpstream(basePayload, {
       token: '   \n ',

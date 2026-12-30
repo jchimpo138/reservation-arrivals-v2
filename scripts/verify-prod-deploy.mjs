@@ -1,7 +1,7 @@
 /**
  * Predeploy guard, run by the hooks in firebase.json. A non-zero exit stops the deploy.
  *
- *   node scripts/verify-prod-deploy.mjs            CANDIDATE_NAME in functions/.env.<project-id>
+ *   node scripts/verify-prod-deploy.mjs            Settings in functions/.env.<project-id>
  *   node scripts/verify-prod-deploy.mjs --hosting  Firebase web config used by the production build
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -19,17 +19,33 @@ const PLACEHOLDER_NAMES = new Set([
 ]);
 const WEB_CONFIG_PATH = 'src/environments/environment.prod.local.ts';
 
-async function checkCandidateName(rootDir, projectId) {
+async function checkFunctionSettings(rootDir, projectId) {
   const envFile = `functions/.env.${projectId}`;
   const envPath = resolve(rootDir, envFile);
-  const howToFix = `Set CANDIDATE_NAME="<your real full name>" in ${envFile}.`;
-
   if (!existsSync(envPath)) {
-    throw new Error(`${envFile} does not exist. ${howToFix}`);
+    throw new Error(`${envFile} does not exist. Set CANDIDATE_NAME and FLIGHT_INFO_URL in it.`);
   }
 
   // Windows editors and PowerShell often save UTF-8 with a BOM, which would hide the first key.
   const env = parseEnv(readFileSync(envPath, 'utf8').replace(/^\uFEFF/, ''));
+  await checkCandidateName(env, envFile);
+  checkServiceUrl(env, envFile);
+}
+
+/** Never repeats the address, as it should not end up in deploy logs. */
+function checkServiceUrl(env, envFile) {
+  const url = (env.FLIGHT_INFO_URL ?? '').trim();
+  const howToFix = `Set it to the address of the reservation service in ${envFile}.`;
+  if (url.length === 0) {
+    throw new Error(`FLIGHT_INFO_URL is missing or empty. ${howToFix}`);
+  }
+  if (!URL.canParse(url) || new URL(url).protocol !== 'https:') {
+    throw new Error(`FLIGHT_INFO_URL has to start with https:// and be complete. ${howToFix}`);
+  }
+}
+
+async function checkCandidateName(env, envFile) {
+  const howToFix = `Set CANDIDATE_NAME="<your real full name>" in ${envFile}.`;
   const name = (env.CANDIDATE_NAME ?? '').trim();
 
   if (name.length === 0) {
@@ -118,8 +134,8 @@ try {
     await checkWebConfig(rootDir, projectId);
     console.log(`[verify-prod-deploy] Firebase web config is set for ${projectId}.`);
   } else {
-    await checkCandidateName(rootDir, projectId);
-    console.log(`[verify-prod-deploy] CANDIDATE_NAME is set for ${projectId}.`);
+    await checkFunctionSettings(rootDir, projectId);
+    console.log(`[verify-prod-deploy] The functions' settings are set for ${projectId}.`);
   }
 } catch (error) {
   console.error(`[verify-prod-deploy] Deploy blocked: ${error.message}`);

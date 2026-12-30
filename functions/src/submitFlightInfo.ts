@@ -30,6 +30,8 @@ import {
 
 export const flightInfoToken = defineSecret('FLIGHT_INFO_TOKEN');
 export const candidateName = defineString('CANDIDATE_NAME', { default: 'test candidate' });
+/** The address of the reservation service. Empty in the emulator, which never sends anything. */
+export const flightInfoUrl = defineString('FLIGHT_INFO_URL', { default: '' });
 
 type LockOutcome =
   | { readonly acquired: true }
@@ -144,7 +146,11 @@ export const submitFlightInfo = onCall(
     const upstreamResult = await sendWithRetry((attempt) =>
       isDryRun
         ? simulateDryRunUpstream(cleanPayload.flightNumber, attempt)
-        : postFlightInfoUpstream(cleanPayload, { token, candidate })
+        : postFlightInfoUpstream(cleanPayload, {
+            token,
+            candidate,
+            endpointUrl: flightInfoUrl.value(),
+          })
     );
 
     // 3. Fenced Final Write Transaction: abort mutation if a newer retry superseded `lastSubmissionId`

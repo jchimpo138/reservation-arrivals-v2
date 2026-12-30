@@ -56,6 +56,13 @@ describe('automated backend & repository security/privacy hygiene audit', () => 
     assert.match(upstreamSource, /redirect:\s*['"]manual['"]/);
   });
 
+  it('keeps the address of the reservation service out of the code', () => {
+    for (const file of ['submitFlightInfo.ts', 'upstreamClient.ts']) {
+      const source = readFileSync(resolve(rootDir, 'functions/src', file), 'utf8');
+      assert.doesNotMatch(source, /https?:\/\//, file);
+    }
+  });
+
   it('enforces .gitignore rules for HANDOVER.md, .secret.local, .env*, *.local.json, and *.local.ts', () => {
     const gitignore = readFileSync(resolve(rootDir, '.gitignore'), 'utf8');
     for (const requiredPattern of [

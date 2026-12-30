@@ -164,6 +164,6 @@ The live demo runs on Firebase Hosting, Cloud Functions and Firestore. These par
 repository:
 
 - **The reservation service token** is in Google Secret Manager, where only `submitFlightInfo` reads it.
-- **The deploy settings** are in files that Git ignores. A check before each deploy stops it if they are
-  missing, still placeholders or meant for another project.
+- **The deploy settings**, such as the address of the reservation service, are in files that Git ignores. A
+  check before each deploy stops it if they are missing, still placeholders or meant for another project.
 - **The list of reviewers and resort staff** is private too. Adding someone stores only a hash of their email.

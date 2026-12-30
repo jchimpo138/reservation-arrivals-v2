@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,8 +20,12 @@ if (!existsSync(targetSecretPath)) {
 }
 
 // Pre-populate gitignored functions/.env.local so interactive `firebase emulators:start`
-// never pauses to prompt for CANDIDATE_NAME on fresh clones.
+// never pauses to prompt for its settings on fresh clones.
 if (!existsSync(targetEnvLocalPath)) {
   writeFileSync(targetEnvLocalPath, 'CANDIDATE_NAME="test candidate"\n', 'utf8');
   console.log('Initialized functions/.env.local with default CANDIDATE_NAME="test candidate".');
+}
+if (!/^\s*FLIGHT_INFO_URL\s*=/m.test(readFileSync(targetEnvLocalPath, 'utf8'))) {
+  // The emulator only simulates sending, so it needs no address
+  appendFileSync(targetEnvLocalPath, '\nFLIGHT_INFO_URL=""\n', 'utf8');
 }

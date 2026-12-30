@@ -4,9 +4,6 @@ import {
   type FlightInfoPayload,
 } from '../../shared/flight-info.schema';
 
-export const DEFAULT_UPSTREAM_ENDPOINT_URL =
-  'https://reservation-service.example/flightInfo';
-
 /** For one try. Replies have taken up to 10.6 seconds after a cold start. */
 export const DEFAULT_UPSTREAM_TIMEOUT_MS = 15_000;
 
@@ -27,7 +24,7 @@ export interface UpstreamPostResult {
 export interface PostFlightInfoUpstreamOptions {
   readonly token: string;
   readonly candidate: string;
-  readonly endpointUrl?: string;
+  readonly endpointUrl: string;
   readonly fetchImpl?: typeof fetch;
   readonly timeoutMs?: number;
 }
@@ -205,9 +202,17 @@ export async function postFlightInfoUpstream(
 ): Promise<UpstreamPostResult> {
   const trimmedToken = options.token.trim();
   const trimmedCandidate = options.candidate.trim();
-  const endpointUrl = options.endpointUrl ?? DEFAULT_UPSTREAM_ENDPOINT_URL;
+  const endpointUrl = options.endpointUrl.trim();
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? DEFAULT_UPSTREAM_TIMEOUT_MS;
+
+  if (endpointUrl.length === 0) {
+    return {
+      outcome: 'upstream_auth_error', // Also a problem that only support can solve
+      httpStatus: null,
+      lastError: 'Upstream address is not configured',
+    };
+  }
 
   if (trimmedToken.length === 0) {
     return {
