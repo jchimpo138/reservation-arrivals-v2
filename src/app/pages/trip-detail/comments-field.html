@@ -25,6 +25,6 @@
     {{ length() }} / {{ maxLength }} characters. Leave blank if none.
   </p>
   @if (error(); as message) {
-    <p id="err-comments" class="field-error" role="alert">{{ message }}</p>
+    <p id="err-comments" class="field-error" [attr.role]="errorRole()">{{ message }}</p>
   }
 </div>

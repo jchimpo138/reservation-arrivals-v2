@@ -263,6 +263,43 @@ describe('TripDetailPage', () => {
     expect(JSON.stringify(calledPayload)).not.toContain(seedTrips[0].name);
   });
 
+  it('asks guests who land early in the morning to check the date, without blocking them', async () => {
+    const { fixture, submitFlightInfo } = setup({ legID: '904218', status: 'ready' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const note = () => el.querySelector('#warn-arrival-time')?.textContent;
+    const enter = async (date: string, time: string) => {
+      setInput(el, '#field-arrival-date', date);
+      setInput(el, '#field-arrival-time', time);
+      await fixture.whenStable();
+    };
+    expect(note()).toBeUndefined();
+
+    await enter('2027-01-03', '00:00');
+    expect(note()).toContain('early in the morning of Jan 3, 2027');
+    expect(note()).toContain('the day your flight lands, not the day it leaves');
+    expect(el.querySelector('#field-arrival-time')?.getAttribute('aria-describedby')).toBe(
+      'warn-arrival-time hint-arrival-time',
+    );
+    await enter('2027-01-04', '04:59');
+    expect(note()).toContain('Jan 4, 2027');
+    for (const [date, time] of [
+      ['2027-01-04', '05:00'],
+      ['2027-01-04', '16:59'],
+      ['', '01:15'], // Has an error of its own
+    ]) {
+      await enter(date, time);
+      expect(note()).toBeUndefined();
+    }
+
+    await enter('2027-01-03', '01:15');
+    setInput(el, '#field-airline', 'Delta Air Lines');
+    setInput(el, '#field-flight-number', 'DL1482');
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(submitFlightInfo.mock.calls[0][1]).toMatchObject({ arrivalTime: '01:15' });
+  });
+
   it('locks submit button with 30s copy while in flight and maps all 7 outcomes + server fieldErrors', async () => {
     let resolveRpc!: (value: FlightSubmissionCallResult) => void;
     // Another tab's submission is running, which is what "already in progress" is about
@@ -455,6 +492,8 @@ describe('TripDetailPage', () => {
     const messages = () => [...el.querySelectorAll('.field-error')].map((e) => e.id);
     const submitBtn = () => el.querySelector<HTMLButtonElement>('button[type="submit"]');
     const errorSummary = () => el.querySelector('[data-testid="form-error-summary"]');
+    /** What a screen reader reads out by itself. */
+    const announced = () => [...el.querySelectorAll('[role="alert"]')].map((e) => e.id || 'summary');
 
     expect(submitBtn()?.disabled).toBe(false);
     expect(errorSummary()).toBeNull();
@@ -462,12 +501,14 @@ describe('TripDetailPage', () => {
     el.querySelector('#field-airline')?.dispatchEvent(new Event('blur'));
     await fixture.whenStable();
     expect(messages()).toEqual(['err-airline']);
+    expect(announced()).toEqual(['err-airline']);
     expect(errorSummary()).toBeNull();
 
     (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await fixture.whenStable();
     expect(messages()).toEqual(['err-airline', 'err-flight-number', 'err-arrival-time']);
     expect(errorSummary()?.textContent).toContain('Airline, Flight Number and Arrival Time');
+    expect(announced()).toEqual(['summary']);
     expect(document.activeElement?.id).toBe('field-airline');
 
     // The number is enough with a listed airline: its code is added on leaving the field
@@ -555,6 +596,60 @@ describe('TripDetailPage', () => {
     el = await reopen();
     expect(shownFlight(el)).toContain('Changed Elsewhere');
     expect(el.querySelector('form')).toBeNull();
+  });
+
+  it('makes the browser ask before closing the site with unsent details, on any page', async () => {
+    const { fixture, trips, user } = setup({ legID: '904218', status: 'ready' });
+    const isAskedOnClosing = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const changeTrip = (change: Partial<InternationalTripDoc>) =>
+      trips.update((all) =>
+        all.map((trip) => (trip.legID === '904218' ? { ...trip, ...change } : trip)),
+      );
+    await fixture.whenStable();
+    expect(isAskedOnClosing()).toBe(false);
+
+    const el = fixture.nativeElement as HTMLElement;
+    setInput(el, '#field-airline', 'Delta Air Lines');
+    setInput(el, '#field-flight-number', 'DL1482');
+    setInput(el, '#field-arrival-time', '14:35');
+    await fixture.whenStable();
+    expect(isAskedOnClosing()).toBe(true);
+
+    user.set({ uid: 'account-b' } as User); // Someone else's details are not theirs to lose
+    expect(isAskedOnClosing()).toBe(false);
+    user.set({ uid: 'account-a' } as User);
+    changeTrip({ pickupDeclined: true });
+    expect(isAskedOnClosing()).toBe(false);
+    changeTrip({ pickupDeclined: false });
+    await fixture.whenStable();
+    expect(isAskedOnClosing()).toBe(true);
+
+    changeTrip({
+      arrivalConfirmed: true,
+      flightDetails: {
+        airline: 'Delta Air Lines',
+        flightNumber: 'DL1482',
+        arrivalDate: '2027-01-03',
+        arrivalTime: '14:35',
+        numOfGuests: 3,
+      },
+    });
+    await fixture.whenStable();
+    expect(isAskedOnClosing()).toBe(false);
+  });
+
+  it('still asks before closing the site after the guest moved on to another page', async () => {
+    const { fixture } = setup({ legID: '904218', status: 'ready' });
+    await fixture.whenStable();
+    setInput(fixture.nativeElement, '#field-comments', 'Two car seats');
+    fixture.destroy();
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
   });
 
   it('never keeps a form that the guest left untouched', async () => {
@@ -1129,7 +1224,7 @@ describe('TripDetailPage', () => {
     setInput(el, '#field-arrival-time', '14:35');
     setInput(el, '#field-airline', 'Delta Air Lines');
     await fixture.whenStable();
-    setInput(el, '#field-flight-number', 'DLAF3611');
+    setInput(el, '#field-flight-number', 'DLAF-3611');
     (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit')); // Enter
     await fixture.whenStable();
     expect(submitFlightInfo.mock.calls[0][1]).toMatchObject({ flightNumber: 'AF3611' });

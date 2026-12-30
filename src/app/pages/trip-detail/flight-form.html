@@ -48,6 +48,7 @@
       [airline]="flightForm.airline"
       [flightNumber]="flightForm.flightNumber"
       [errors]="errors()"
+      [errorRole]="fieldErrorRole()"
     />
 
     <div class="form-row">
@@ -69,7 +70,7 @@
           [attr.aria-describedby]="arrivalDateDescribedBy()"
         />
         @if (errors().arrivalDate; as error) {
-          <p id="err-arrival-date" class="field-error" role="alert">{{ error }}</p>
+          <p id="err-arrival-date" class="field-error" [attr.role]="fieldErrorRole()">{{ error }}</p>
         }
         @if (arrivalDateWarning(); as warning) {
           <p id="warn-arrival-date" class="field-warning" role="status">{{ warning }}</p>
@@ -89,15 +90,16 @@
           [formField]="flightForm.arrivalTime"
           [class.is-valid]="isFieldValid('arrivalTime')"
           [attr.aria-invalid]="errors().arrivalTime ? 'true' : null"
-          [attr.aria-describedby]="
-            errors().arrivalTime ? 'err-arrival-time hint-arrival-time' : 'hint-arrival-time'
-          "
+          [attr.aria-describedby]="arrivalTimeDescribedBy()"
         />
         <p id="hint-arrival-time" class="field-hint">
           Local airport time shown on your ticket.
         </p>
         @if (errors().arrivalTime; as error) {
-          <p id="err-arrival-time" class="field-error" role="alert">{{ error }}</p>
+          <p id="err-arrival-time" class="field-error" [attr.role]="fieldErrorRole()">{{ error }}</p>
+        }
+        @if (arrivalTimeWarning(); as warning) {
+          <p id="warn-arrival-time" class="field-warning" role="status">{{ warning }}</p>
         }
       </div>
     </div>
@@ -117,14 +119,18 @@
           <p id="hint-num-guests" class="field-hint">Your room sleeps up to {{ capacity }}.</p>
         }
         @if (errors().numOfGuests; as error) {
-          <p id="err-num-guests" class="field-error" role="alert">{{ error }}</p>
+          <p id="err-num-guests" class="field-error" [attr.role]="fieldErrorRole()">{{ error }}</p>
         }
         @if (numOfGuestsWarning(); as warning) {
           <p id="warn-num-guests" class="field-warning" role="status">{{ warning }}</p>
         }
       </div>
 
-      <app-comments-field [comments]="flightForm.comments" [error]="errors().comments" />
+      <app-comments-field
+        [comments]="flightForm.comments"
+        [error]="errors().comments"
+        [errorRole]="fieldErrorRole()"
+      />
     </div>
 
     <div class="form-actions">

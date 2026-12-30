@@ -33,6 +33,11 @@ export type FlightSubmissionCallResult =
       readonly message: string;
     }
   | {
+      /** Nothing was sent. */
+      readonly kind: 'offline';
+    }
+  | {
+      /** No usable answer, so the details may have arrived all the same. */
       readonly kind: 'transport_error';
     };
 
@@ -61,6 +66,10 @@ export class FlightSubmissionService {
     legID: string,
     flightDetails: FlightInfoPayload
   ): Promise<FlightSubmissionCallResult> {
+    if (!navigator.onLine) {
+      return { kind: 'offline' };
+    }
+
     const callable = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
       this.firebase.functions,
       'submitFlightInfo'

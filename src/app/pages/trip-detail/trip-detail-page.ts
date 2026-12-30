@@ -30,7 +30,7 @@ import {
 import { PickupChoice } from './pickup-choice';
 import { TripSummary } from './trip-summary';
 import { followTrip, openTrip, type TripView, type TripViewMode } from './trip-view';
-import { UnsentFlightsService } from './unsent-flights-service';
+import { toFormKey, UnsentFlightsService } from './unsent-flights-service';
 
 interface ViewSource {
   readonly key: string;
@@ -60,8 +60,8 @@ export class TripDetailPage {
   protected readonly trip = computed(() => this.tripsService.findTrip(this.legID()));
 
   /** The account and trip the form belongs to. */
-  protected readonly formKey = computed(
-    () => `${this.authService.user()?.uid ?? ''}/${this.legID()}`,
+  protected readonly formKey = computed(() =>
+    toFormKey(this.authService.user()?.uid, this.legID()),
   );
 
   /** The guest followed a link that says "Edit". */

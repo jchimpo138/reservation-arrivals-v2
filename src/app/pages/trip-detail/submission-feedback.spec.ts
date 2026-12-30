@@ -26,6 +26,7 @@ describe('describeSubmission', () => {
     ];
     const results: FlightSubmissionCallResult[] = [
       { kind: 'transport_error' },
+      { kind: 'offline' },
       ...outcomes.map((outcome) => ({ kind: 'outcome' as const, outcome })),
     ];
     const described = results.map((result) => describeSubmission(result, false));
@@ -36,7 +37,7 @@ describe('describeSubmission', () => {
       // The button is only called "Send Again" when the message says so, and the other way around
       expect(message.includes('Send Again')).toBe(offersSendAgain === true);
     }
-    expect(described.filter(({ offersSendAgain }) => offersSendAgain)).toHaveLength(6);
+    expect(described.filter(({ offersSendAgain }) => offersSendAgain)).toHaveLength(7);
   });
 
   it('says that the details arrived when only our own record of it is missing', () => {
@@ -48,6 +49,13 @@ describe('describeSubmission', () => {
     expect(message).toContain('The resort received your flight details');
     expect(message).toContain('wait a minute, then choose Send Again');
     expect(message).not.toMatch(/connection/i);
+  });
+
+  it('says that nothing was sent when the guest is offline', () => {
+    const { heading, message } = describeSubmission({ kind: 'offline' }, false);
+    expect(heading).toBe("You're offline");
+    expect(message).toContain('Nothing was sent to the resort');
+    expect(message).toContain('still filled in below');
   });
 
   it('says when a trip that reached the limit can send again, and never a minute too early', () => {

@@ -97,6 +97,13 @@ describe('FlightSubmissionService', () => {
     expect(await submit()).toEqual({ kind, message: expect.stringContaining(message) });
   });
 
+  it('sends nothing while the device is offline, and says so', async () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    expect(await submit()).toEqual({ kind: 'offline' });
+    expect(fetchMock).not.toHaveBeenCalled();
+    onLine.mockRestore();
+  });
+
   it('never claims to know the result when no usable reply came back', async () => {
     const unknown = { kind: 'transport_error' };
 

@@ -136,8 +136,9 @@ Choosing a listed airline fills in its flight number prefix. The guest can chang
 and connecting flights often use another airline's code. Typing a whole flight number behind the prefix also
 works: `DLAF3611` becomes `AF3611`.
 
-The form also warns, without blocking, when the arrival date differs from check-in or the guest count
-differs from the reservation.
+The form also warns, without blocking, when the arrival date differs from check-in, when the flight lands
+before 5 in the morning, as such flights often leave the day before, or when the guest count differs from the
+reservation.
 
 ## Test flight numbers
 

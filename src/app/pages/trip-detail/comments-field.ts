@@ -13,6 +13,7 @@ import { COMMON_COMMENTS, hasComment, toggleComment } from './common-comments';
 export class CommentsField {
   readonly comments = input.required<FieldTree<string>>();
   readonly error = input<string>();
+  readonly errorRole = input.required<'alert' | null>();
 
   protected readonly maxLength = COMMENTS_MAX_LENGTH;
   protected readonly length = computed(() => this.comments()().value().length);

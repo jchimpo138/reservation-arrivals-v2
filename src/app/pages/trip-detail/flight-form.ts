@@ -79,6 +79,9 @@ const INCOMPLETE_MESSAGES: FlightInfoFieldErrors = {
   arrivalTime: 'Arrival time is required.',
 };
 
+/** Flights that land before this often leave the evening before, so their date is easy to mix up. */
+const EARLY_MORNING_END = '05:00';
+
 interface AnsweredSubmission {
   readonly result: FlightSubmissionCallResult;
   readonly payload: FlightInfoPayload;
@@ -212,6 +215,12 @@ export class FlightForm implements OnInit {
     return messages;
   });
 
+  /**
+   * A screen reader reads out a problem as the guest leaves the field. After submitting, the summary
+   * says what to fix instead, because several alerts would talk over each other.
+   */
+  protected readonly fieldErrorRole = computed(() => (this.showErrors() ? null : 'alert'));
+
   /** Missing or invalid field labels shown in the submit error summary after an invalid submit. */
   protected readonly invalidFieldLabels = computed(() => {
     if (!this.showErrors()) {
@@ -294,6 +303,17 @@ export class FlightForm implements OnInit {
     }
     return `Note: This arrival date (${formatDisplayDate(entered)}) differs from your scheduled resort check-in date (${formatDisplayDate(checkIn)}).`;
   });
+  protected readonly arrivalTimeWarning = computed(() => {
+    const { arrivalDate, arrivalTime } = this.value();
+    if (
+      arrivalTime >= EARLY_MORNING_END ||
+      this.flightForm.arrivalTime().invalid() ||
+      this.flightForm.arrivalDate().invalid()
+    ) {
+      return null;
+    }
+    return `Note: That is early in the morning of ${formatDisplayDate(arrivalDate)}. Please check that this is the day your flight lands, not the day it leaves.`;
+  });
   protected readonly numOfGuestsWarning = computed(() => {
     const count = this.value().numOfGuests;
     const { numInParty } = this.trip();
@@ -306,6 +326,13 @@ export class FlightForm implements OnInit {
     joinIds(
       !!this.errors().arrivalDate && 'err-arrival-date',
       !!this.arrivalDateWarning() && 'warn-arrival-date',
+    ),
+  );
+  protected readonly arrivalTimeDescribedBy = computed(() =>
+    joinIds(
+      !!this.errors().arrivalTime && 'err-arrival-time',
+      !!this.arrivalTimeWarning() && 'warn-arrival-time',
+      'hint-arrival-time',
     ),
   );
   protected readonly numOfGuestsDescribedBy = computed(() =>

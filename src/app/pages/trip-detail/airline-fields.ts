@@ -24,6 +24,7 @@ export class AirlineFields {
   readonly airline = input.required<FieldTree<string>>();
   readonly flightNumber = input.required<FieldTree<string>>();
   readonly errors = input.required<FlightInfoFieldErrors>();
+  readonly errorRole = input.required<'alert' | null>();
 
   private readonly combobox = viewChild<ElementRef<HTMLElement>>('combobox');
   private readonly airlineInput = viewChild<ElementRef<HTMLInputElement>>('airlineInput');

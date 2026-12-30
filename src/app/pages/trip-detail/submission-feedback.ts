@@ -104,6 +104,14 @@ export function describeSubmission(
       return { tone: 'danger', heading: 'Sign-in required', message: result.message };
     case 'permission_denied':
       return { tone: 'danger', heading: 'Reservation unavailable', message: result.message };
+    case 'offline':
+      return {
+        tone: 'warning',
+        heading: "You're offline",
+        message:
+          'Nothing was sent to the resort. Please check your internet connection, then choose Send Again. Your details are still filled in below.',
+        offersSendAgain: true,
+      };
     case 'transport_error':
       return {
         tone: 'warning',

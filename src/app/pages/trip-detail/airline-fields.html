@@ -72,7 +72,7 @@
     Choose your airline, or type its name if it isn't listed.
   </p>
   @if (errors().airline; as error) {
-    <p id="err-airline" class="field-error" role="alert">{{ error }}</p>
+    <p id="err-airline" class="field-error" [attr.role]="errorRole()">{{ error }}</p>
   }
 </div>
 
@@ -101,6 +101,6 @@
     Landing flight number. Edit prefix for codeshares.
   </p>
   @if (errors().flightNumber; as error) {
-    <p id="err-flight-number" class="field-error" role="alert">{{ error }}</p>
+    <p id="err-flight-number" class="field-error" [attr.role]="errorRole()">{{ error }}</p>
   }
 </div>
