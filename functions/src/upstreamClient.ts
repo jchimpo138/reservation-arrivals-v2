@@ -42,7 +42,7 @@ const PRE_SEND_REFUSAL_ERROR_CODES = new Set([
  * Safe-by-default emulator dry-run determination:
  * Local emulators and automated integration tests NEVER hit the live challenge endpoint
  * unless `ALLOW_EMULATOR_LIVE_POST=true` is explicitly set outside `INTEGRATION_TEST=true`
- * and a non-`DRY_RUN` token is configured.
+ * and a non-`DRY_RUN` token is configured. A live request also needs `FLIGHT_INFO_URL`.
  */
 export function shouldUseDryRun(
   env: Record<string, string | undefined>,

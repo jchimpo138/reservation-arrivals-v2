@@ -64,7 +64,7 @@ guest's trips, magic links, the resort's arrivals and the Admin pages.
 - The service token stays in Secret Manager, and the browser never sees it
 - Guests, resort staff and admins each see only their part, checked on the server at every request
 - Firestore holds magic links and email addresses only as hashes
-- Each trip can send at most 10 times an hour, which protects the reservation service from being flooded
+- Each trip allows at most 10 submissions an hour, which protects the reservation service from being flooded
 - A restrictive Content Security Policy and other security headers protect the live site
 
 ## Accessibility
@@ -90,15 +90,16 @@ trips, notes included.
 
 ## Run it locally
 
-You need Java 25 or newer and Node.js 22.22.3+, 24.15+ or 26+ (not 23 or 25), but no Firebase account.
+You need Java 25 or newer and Node.js 24.15+ or 26+ (not 25), but no Firebase account. Node.js 22, from
+22.22.3, works too, but `npm install` then shows warnings.
 
 ```bash
 npm install
 npm run dev:emulator
 ```
 
-Once the terminal says the server is ready, open <http://localhost:4200>, choose **Sign in with Google** and
-pick an account:
+Wait until the terminal shows `Local: http://localhost:4200/`. Then open <http://localhost:4200>, choose
+**Sign in with Google** and pick an account:
 
 | Account | What it can open |
 | --- | --- |
@@ -112,7 +113,7 @@ Nothing you submit leaves your computer. Try flight number `DL1482` for a succes
 
 ## Tests
 
-About 300 automated tests cover the pages, the functions and the security rules. Eight more use the whole
+More than 300 automated tests cover the pages, the functions and the security rules. Eight more use the whole
 site in Chrome, and check every page with axe in light and dark mode.
 
 ```bash

@@ -44,7 +44,8 @@ rules_version = '2';
 //       { airline: string (2-100), arrivalDate: string (YYYY-MM-DD),
 //         arrivalTime: string (HH:mm), flightNumber: string,
 //         numOfGuests: int (1-20), comments?: string (1-500) }
-//   - lastAttemptedFlightDetails: map | null (required) - saved draft FlightInfoPayload
+//   - lastAttemptedFlightDetails: map | null (required) - FlightInfoPayload that was last sent, until
+//       it is confirmed
 //   - submissionStatus: string (required, enum: ['not_submitted', 'pending',
 //       'submitted', 'uncertain_timeout', 'failed'])
 //   - pendingStartedAt: string | null (required) - ISO-8601 lock start timestamp

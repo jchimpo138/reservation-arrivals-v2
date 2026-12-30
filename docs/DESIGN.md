@@ -126,7 +126,7 @@ Tests are next to the code they cover. The integration tests are in `scripts/`.
 | Field | Rule |
 | --- | --- |
 | Airline | 2 to 100 characters, with at least 2 letters and no hidden characters. Extra spaces are removed. The form suggests airlines, but any name is accepted |
-| Flight number | Airline code (2-character IATA or 3-letter ICAO), then 1 to 4 digits and an optional letter. Spaces, case and a dash after the code are ignored: `aa 100` and `AA-100` become `AA100` |
+| Flight number | Airline code (2-character IATA or 3-letter ICAO), then 1 to 4 digits, not all zeros, and an optional letter. Spaces, case and a dash after the code are ignored: `aa 100` and `AA-100` become `AA100` |
 | Arrival date | A real date, no earlier than today and no later than check-out |
 | Arrival time | Local time at the destination. Shown in the visitor's own 12- or 24-hour format; stored and sent as 24-hour `HH:mm` |
 | Guests | From 1 to the number the room sleeps, and never more than 20. If the room type doesn't say, up to 20 |

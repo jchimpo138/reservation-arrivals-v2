@@ -30,7 +30,7 @@ import {
 
 export const flightInfoToken = defineSecret('FLIGHT_INFO_TOKEN');
 export const candidateName = defineString('CANDIDATE_NAME', { default: 'test candidate' });
-/** The address of the reservation service. Empty in the emulator, which never sends anything. */
+/** The address of the reservation service. Empty in the emulator, which only simulates sending by default. */
 export const flightInfoUrl = defineString('FLIGHT_INFO_URL', { default: '' });
 
 type LockOutcome =
