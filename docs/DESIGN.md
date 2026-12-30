@@ -1,0 +1,168 @@
+# Design notes
+
+The details behind the [README](../README.md).
+
+## Functions
+
+| Function | Purpose |
+| --- | --- |
+| `submitFlightInfo` | Checks ownership, input and the hourly limit, locks the trip, sends the details and records the result |
+| `setPickupDeclined` | Records that a guest doesn't need a pickup, or changed their mind |
+| `createMagicLink`, `redeemMagicLink` | Create and open sign-in links that work through check-out day |
+| `ensureReviewerTrips` | Creates demo trips at sign-in: six for an authorized reviewer, none for resort staff, one for any other visitor |
+| `getResorts` | Says whether the signed-in account is a guest, resort staff or an admin, and which resorts it may open |
+| `getResortArrivals` | Returns one of those resorts' upcoming pickups, the guests still missing flight details and those who need no pickup |
+| `getReservations` | Returns every reservation at every resort for the Admin page, to admins only |
+| `getActivity` | Returns the Activity Log of the last 30 days for the Admin page, to admins only |
+| `refreshDemoGuests` | Runs every hour on the deployed site. Gives made-up guests a new stay once they have arrived |
+
+## Folders
+
+| Folder | What is in it |
+| --- | --- |
+| `src/app/pages/` | One folder for each page, such as the trips, trip details, resort arrivals and Admin |
+| `src/app/core/` | The services and helpers that the pages share |
+| `functions/src/` | The Cloud Functions |
+| `shared/` | The validation rules and trip data used by both the browser and the functions |
+| `scripts/` | Starting the emulators, adding demo data, and the check before each deploy |
+| `e2e/` | The Playwright tests that use the site in Chrome |
+
+Tests are next to the code they cover. The integration tests are in `scripts/`.
+
+## Design decisions
+
+### Sending flight details
+
+- **A submission without a clear answer is sent once more.** Each try has 15 seconds. The reservation service
+  can't be asked whether it received something, so it may get the same details twice.
+- **A lost reply is not treated as a failure.** If the second try gets no answer either, the app says that
+  the details are not confirmed yet and to send them again, so guests never have to guess.
+- **One submission at a time per trip.** A 45-second lock stops double submissions, and each attempt has
+  an ID, so a late reply can't overwrite a newer attempt.
+- **At most 10 submissions per trip in any hour,** so nobody can flood the reservation service. After that,
+  nothing is sent, the form keeps the details, and the guest is told when to try again.
+- **A failed edit keeps the confirmed flight.** The form still shows the new values, to send again.
+- **If only saving the answer fails, the guest is told so.** The resort has the details then, but the trip can't
+  show them. The guest is asked to wait a minute and send them again, because the lock has to run out first.
+  This is the only thing the functions log themselves, with the error's code and nothing about the guest.
+- **Nothing is sent while the device is offline.** The guest is told that, so they don't wonder whether it
+  arrived.
+
+### The guest's trip
+
+- **A confirmed flight is shown once.** The trip page then has the details and an **Edit Flight Details**
+  button instead of the form. The form opens by itself only while there is something to send.
+- **Every confirmed flight has a number,** such as `FLT-7K3M-9QXC`. A confirmed change gets a new one, so a
+  guest can tell that it arrived. The printer icon prints the details without the rest of the page. The
+  trip also stores when its flight was first confirmed and last updated, and the Admin pages show both.
+- **Guests can opt out of the pickup,** for example to rent a car or take a taxi, and change their mind
+  later. The trip then needs no flight details, and resort staff see it under "No Pickup Needed". The
+  reservation service has no field for this, so the choice is saved only in Firestore.
+- **What a guest types isn't lost.** Unsent flight details are still there after a look at another page,
+  marked as not sent. Closing or reloading the site clears them, so the browser asks first.
+
+### Who can see what
+
+- **Every account is a guest unless it is on a list.** Guests only have their own trips, resort staff only
+  their resort's arrivals, and admins everything. The menu shows just those pages, but it isn't what
+  protects them: every function looks the account up again before it answers.
+- **Resort staff see only what a pickup needs.** They get the guest's name, flight, guest count, notes,
+  check-in date and confirmation number for their own resort, through a function instead of database
+  access. They see the check-out date only for guests who still have to send their flight. Staff need
+  Google sign-in for it, so a guest's magic link can't open it.
+- **Reviewers are the admins of this demo,** so that they can try everything. A magic link only opens the
+  guest side, even for an admin's own trip, so nobody can use one to get into the other pages. An admin
+  who is already signed in keeps their menu when they open one.
+- **Anyone with a Google account can try the guest side.** Someone who is on no list gets a made-up trip
+  under their Google name, a week before check-in, and another one once that stay is over. They can't open
+  any resort's page or Admin. Admins do see their name there.
+
+### The resort and Admin pages
+
+- **A resort's page goes by the date at the resort,** not by that of whoever is looking at it. A flight
+  stays listed for six hours after landing, also past midnight, and a guest without flight details until
+  the day after check-in. Nobody is listed after check-out day, so a flight that lands late that day leaves
+  the page at midnight.
+- **Admin lists every trip at every resort,** to search by name or number, filter by resort and status,
+  and sort by any column except Magic Link. The browser does that itself, so it responds at once.
+- **The Activity Log in Admin shows what happened to each trip:** flights confirmed, changed, not confirmed
+  or failed, with the reason, the hourly limit reached, pickups turned down or wanted again, and magic links
+  created and opened. It shows the newest 200 entries. A change has the time of what it changed as well.
+- **The log never holds comments, email addresses or link codes.** An entry is saved in the same step as the
+  change it describes, so neither exists without the other. Only an opened link is logged separately, so that
+  the guest gets in even if that fails. Firestore deletes entries after 30 days.
+
+### Magic links
+
+- **Staff can ask a guest for their flight with a magic link,** as long as none is confirmed: admins for
+  every guest, and resort staff for those their resort is waiting for. The demo shows the link instead of
+  sending it. In production the button would email it to the address on file, and staff would never see
+  it, because it opens the guest's whole account.
+- **A magic link goes straight to its trip,** and only asks first if another account is signed in.
+- **A magic link can be opened again through check-out day,** so a guest who closes the page or has a
+  delayed flight can get back in for as long as the trip is listed. It signs them in to their whole account,
+  just like Google sign-in, so anyone they share it with gets the same access.
+
+### Security
+
+- **The browser never writes to Firestore.** Security rules let users read only their own trips. Every
+  write goes through a function that checks the input again.
+- **Firestore holds magic links and email addresses only as SHA-256 hashes.** Firebase Auth keeps the address
+  of everyone who has signed in, as it does for any app. A link's code comes after the `#`, which browsers
+  never send, so it can't end up in a server's logs either.
+- **A content security policy limits what the site can load and connect to:** its own files, Firebase and
+  Google sign-in. It is in `firebase.json` with the other headers, so it only applies once deployed.
+- **No function runs on more than 5 instances at once,** so a flood of requests can't run up the bill.
+
+### Light and dark mode
+
+- The shared colors in `src/styles.css` are `light-dark()` pairs, so both modes use the same styles.
+- The site follows the device's setting. Picking the other mode is remembered in that browser. Switching back
+  forgets it, so the site follows the device again.
+- Printed pages are always light.
+
+## Validation rules
+
+| Field | Rule |
+| --- | --- |
+| Airline | 2 to 100 characters, with at least 2 letters and no hidden characters. Extra spaces are removed. The form suggests airlines, but any name is accepted |
+| Flight number | Airline code (2-character IATA or 3-letter ICAO), then 1 to 4 digits and an optional letter. Spaces, case and a dash after the code are ignored: `aa 100` and `AA-100` become `AA100` |
+| Arrival date | A real date, no earlier than today and no later than check-out |
+| Arrival time | Local time at the destination. Shown in the visitor's own 12- or 24-hour format; stored and sent as 24-hour `HH:mm` |
+| Guests | From 1 to the number the room sleeps, and never more than 20. If the room type doesn't say, up to 20 |
+| Comments | Optional, up to 500 characters; left out of the request when blank |
+
+Choosing a listed airline fills in its flight number prefix. The guest can change it, because codeshare
+and connecting flights often use another airline's code. Typing a whole flight number behind the prefix also
+works: `DLAF3611` becomes `AF3611`.
+
+The form also warns, without blocking, when the arrival date differs from check-in or the guest count
+differs from the reservation.
+
+## Test flight numbers
+
+The emulator simulates the reservation service, so nothing you submit leaves your computer. These
+flight numbers trigger each result. They only work there, not on a deployed site:
+
+| Flight number | Simulates | Result in the app |
+| --- | --- | --- |
+| `ZZ503` | A server error, but only on the first try | Confirmed by the automatic second try |
+| `ZZ9999` | No reply in time, twice (after 0.5 s each, not 15 s) | Not confirmed yet, with a **Send Again** button |
+| `ZZ500` | A server error, twice | Not confirmed yet, with a **Send Again** button |
+| `ZZ401` | A rejected service token | Could not be authenticated |
+| `ZZ422` | A rejected submission | Submission failed, with a **Send Again** button |
+| `ZZ409` | A slow reply (3 s) | Confirmed. Submit from a second tab meanwhile to see "already in progress" |
+| Any other valid number, such as `DL1482` | Success | Confirmed |
+
+When details are not confirmed, the form keeps them, and the trip asks the guest to send them again until
+a later submission is confirmed.
+
+## Deployment
+
+The live demo runs on Firebase Hosting, Cloud Functions and Firestore. These parts are not in this
+repository:
+
+- **The reservation service token** is in Google Secret Manager, where only `submitFlightInfo` reads it.
+- **The deploy settings** are in files that Git ignores. A check before each deploy stops it if they are
+  missing, still placeholders or meant for another project.
+- **The list of reviewers and resort staff** is private too. Adding someone stores only a hash of their email.
