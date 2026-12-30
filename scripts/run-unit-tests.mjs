@@ -55,6 +55,13 @@ runNodeScript('Typecheck Angular unit specs (tsconfig.spec.json, strict)', [
   '--noEmit',
 ]);
 
+runNodeScript('Typecheck browser tests (e2e/tsconfig.json, strict)', [
+  rootTscBin,
+  '-p',
+  resolve(rootDir, 'e2e/tsconfig.json'),
+  '--noEmit',
+]);
+
 runNodeScript(
   'Typecheck Cloud Functions & shared schema (functions/tsconfig.json, strict)',
   [functionsTscBin, '-p', resolve(rootDir, 'functions/tsconfig.json'), '--noEmit'],
