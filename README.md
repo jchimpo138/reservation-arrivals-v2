@@ -1,5 +1,7 @@
 # Pre-Arrival International Flight Information
 
+This is an upgraded version of the Reservation Arrivals project.
+
 Guests with an upcoming international resort stay send their arrival flight, so the resort can plan the
 airport pickup. Resort staff see the pickups coming up, and admins see every reservation.
 
@@ -137,8 +139,8 @@ flowchart LR
   Fn -- "HTTPS POST" --> Service["Reservation service"]
 ```
 
-The [design notes](docs/DESIGN.md) explain every function, the reasons behind the design, the validation
-rules and all test flight numbers.
+The [design notes](docs/DESIGN.md) have detailed flow charts, and explain every function, the reasons behind
+the design, the validation rules and all test flight numbers.
 
 ## Known issues
 
