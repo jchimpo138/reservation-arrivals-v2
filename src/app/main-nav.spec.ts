@@ -5,6 +5,7 @@ import type { User } from 'firebase/auth';
 import type { GetResortsResponse } from '../../shared/flight-info.schema';
 import { AuthService } from './core/auth-service';
 import { ResortsService } from './core/resorts-service';
+import { WakeUpService } from './core/wake-up-service';
 import { MainNav } from './main-nav';
 
 @Component({ selector: 'app-stub-page', template: '' })
@@ -20,11 +21,13 @@ describe('MainNav', () => {
   function setup() {
     const user = signal<User | null>({ uid: 'tester' } as User);
     const load = vi.fn<ResortsService['load']>().mockResolvedValue(ADMIN);
+    const wakeFor = vi.fn<WakeUpService['wakeFor']>();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ path: '**', component: StubPage }]),
         { provide: AuthService, useValue: { user } },
         { provide: ResortsService, useValue: { load } },
+        { provide: WakeUpService, useValue: { wakeFor } },
       ],
     });
     const fixture = TestBed.createComponent(MainNav);
@@ -41,7 +44,7 @@ describe('MainNav', () => {
       await TestBed.inject(Router).navigateByUrl(url);
       await fixture.whenStable();
     };
-    return { fixture, el, user, load, items, marked, goTo };
+    return { fixture, el, user, load, wakeFor, items, marked, goTo };
   }
 
   it('gives admins their flights, the resorts and Admin, and marks where they are', async () => {
@@ -99,6 +102,20 @@ describe('MainNav', () => {
       const links = [...el.querySelectorAll('nav a')].map((a) => a.getAttribute('href'));
       expect(links).toEqual([address]);
     }
+  });
+
+  it('wakes what the account can use, on every page and once it is known', async () => {
+    const { fixture, load, wakeFor, goTo } = setup();
+    load.mockResolvedValue(null);
+    await goTo('/trips');
+    expect(wakeFor).not.toHaveBeenCalled();
+    load.mockResolvedValue(STAFF);
+    await goTo('/resorts/beach');
+    expect(wakeFor).toHaveBeenLastCalledWith('resort');
+    wakeFor.mockClear();
+    await goTo('/trips');
+    expect(wakeFor).toHaveBeenCalledWith('resort');
+    await fixture.whenStable();
   });
 
   it('is not there for visitors who are signed out', async () => {

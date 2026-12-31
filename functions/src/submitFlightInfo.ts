@@ -27,6 +27,7 @@ import {
   shouldUseDryRun,
   simulateDryRunUpstream,
 } from './upstreamClient';
+import { wakeable } from './wakeable';
 
 export const flightInfoToken = defineSecret('FLIGHT_INFO_TOKEN');
 export const candidateName = defineString('CANDIDATE_NAME', { default: 'test candidate' });
@@ -42,7 +43,7 @@ export const submitFlightInfo = onCall(
     secrets: [flightInfoToken],
     timeoutSeconds: 60,
   },
-  async (request): Promise<SubmitFlightInfoResponse> => {
+  wakeable(async (request): Promise<SubmitFlightInfoResponse> => {
     if (!request.auth) {
       throw new HttpsError('unauthenticated', 'Sign-in required.');
     }
@@ -246,5 +247,5 @@ export const submitFlightInfo = onCall(
       const { outcome } = upstreamResult;
       return { outcome: outcome === 'submitted' ? 'submitted_not_recorded' : outcome, mode };
     });
-  }
+  })
 );

@@ -7,6 +7,7 @@ import {
 import { buildSeedTrips } from '../../shared/trip-fixtures';
 import { hashEmail } from './emailHash';
 import { createVisitorTrip } from './visitorTrip';
+import { wakeable } from './wakeable';
 
 interface ReviewerClaimDoc {
   claimedUid: string | null;
@@ -20,7 +21,7 @@ interface ReviewerClaimDoc {
  * first sign-in, none for resort staff, and one for any other visitor.
  */
 export const ensureReviewerTrips = onCall(
-  async (request): Promise<EnsureReviewerTripsResponse> => {
+  wakeable(async (request): Promise<EnsureReviewerTripsResponse> => {
     if (!request.auth) {
       throw new HttpsError('unauthenticated', 'Sign-in required.');
     }
@@ -92,5 +93,5 @@ export const ensureReviewerTrips = onCall(
     });
 
     return { provisioned };
-  }
+  })
 );

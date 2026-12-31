@@ -6,6 +6,7 @@ import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/auth-service';
 import { ResortsService } from '../../core/resorts-service';
 import { TripsService } from '../../core/trips-service';
+import { WakeUpService } from '../../core/wake-up-service';
 
 @Component({
   selector: 'app-login-page',
@@ -25,6 +26,15 @@ export class LoginPage {
   protected readonly reviewerAccount = environment.reviewerDomain || 'company Google';
   protected readonly signingIn = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
+
+  constructor() {
+    // Signing in takes long enough for these to start, and is the first to need them
+    inject(WakeUpService).wake(
+      'getResorts',
+      'ensureReviewerTrips',
+      ...(this.forResort ? (['getResortArrivals'] as const) : []),
+    );
+  }
 
   protected async signInWithGoogle(): Promise<void> {
     if (this.signingIn()) {

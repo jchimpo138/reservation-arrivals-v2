@@ -2234,4 +2234,37 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       }
     });
   });
+
+  describe('10. waking up functions', () => {
+    it('starts a function for anyone, but answers nothing and changes nothing', async () => {
+      const tripRef = adminDb.doc(`users/${TRAVELER_UID}/trips/904218`);
+      const before = (await tripRef.get()).data();
+      const wake = async ({ functions }: TestClient, name: string, data = {}) =>
+        (await httpsCallable(functions, name)({ ...data, wakeUp: true })).data;
+
+      for (const client of [unauthClient, travelerClient]) {
+        for (const name of ['getResorts', 'ensureReviewerTrips', 'getReservations', 'getActivity']) {
+          assert.equal(await wake(client, name), null, name);
+        }
+      }
+      // Not even with details that could be sent
+      const flightDetails: FlightInfoPayload = {
+        airline: 'Delta Air Lines',
+        flightNumber: 'DL1482',
+        arrivalDate: addDaysToIsoDate(todayIso, 7),
+        arrivalTime: '14:35',
+        numOfGuests: 1,
+      };
+      const legID = '904218';
+      assert.equal(await wake(travelerClient, 'submitFlightInfo', { legID, flightDetails }), null);
+      const choice = { legID, pickupDeclined: true };
+      assert.equal(await wake(travelerClient, 'setPickupDeclined', choice), null);
+      assert.equal(await wake(travelerClient, 'createMagicLink', { legID }), null);
+      assert.deepEqual((await tripRef.get()).data(), before);
+
+      // Everything else is still refused
+      await expectPermissionDenied(() => getReservations(travelerClient));
+      await expectPermissionDenied(() => getActivity(travelerClient));
+    });
+  });
 });

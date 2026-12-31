@@ -9,6 +9,7 @@ import {
 } from '../../shared/flight-info.schema';
 import { RESORTS } from '../../shared/resorts';
 import { requireReviewer } from './accessibleResorts';
+import { wakeable } from './wakeable';
 
 function readStatus(trip: InternationalTripDoc, today: string): ReservationStatus {
   if (trip.departureDate < today) {
@@ -52,7 +53,7 @@ export function buildReservation(trip: InternationalTripDoc, today: string): Res
 }
 
 /** Every reservation at every resort, one entry per leg. */
-export const getReservations = onCall(async (request): Promise<GetReservationsResponse> => {
+export const getReservations = onCall(wakeable(async (request): Promise<GetReservationsResponse> => {
   await requireReviewer(request);
 
   const now = new Date();
@@ -71,4 +72,4 @@ export const getReservations = onCall(async (request): Promise<GetReservationsRe
       return buildReservation(trip, todayAt.get(trip.resortName)!);
     }),
   };
-});
+}));

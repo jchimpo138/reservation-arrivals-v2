@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/auth-service';
 import { ResortsService } from '../../core/resorts-service';
 import { type TripsLoadStatus, TripsService } from '../../core/trips-service';
+import { WakeUpService } from '../../core/wake-up-service';
 import { LoginPage } from './login-page';
 
 describe('LoginPage', () => {
@@ -12,6 +13,7 @@ describe('LoginPage', () => {
     const signInWithGoogle = vi.fn(signInImpl);
     const status = signal<TripsLoadStatus>('idle');
     const findStaffPage = vi.fn<ResortsService['findStaffPage']>().mockResolvedValue(null);
+    const wake = vi.fn<WakeUpService['wake']>();
     TestBed.configureTestingModule({
       imports: [LoginPage],
       providers: [
@@ -22,6 +24,7 @@ describe('LoginPage', () => {
         },
         { provide: TripsService, useValue: { status } },
         { provide: ResortsService, useValue: { findStaffPage } },
+        { provide: WakeUpService, useValue: { wake } },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { queryParamMap: convertToParamMap(queryParams) } },
@@ -32,8 +35,22 @@ describe('LoginPage', () => {
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(LoginPage);
-    return { fixture, signInWithGoogle, navigateSpy, status, findStaffPage };
+    return { fixture, signInWithGoogle, navigateSpy, status, findStaffPage, wake };
   }
+
+  it('wakes what signing in needs first, while the visitor picks an account', () => {
+    const { wake, signInWithGoogle } = setup(() => Promise.resolve({ uid: 'u-1' }));
+    expect(wake).toHaveBeenCalledExactlyOnceWith('getResorts', 'ensureReviewerTrips');
+    expect(signInWithGoogle).not.toHaveBeenCalled();
+
+    TestBed.resetTestingModule();
+    const staff = setup(() => Promise.resolve({ uid: 'staff-1' }), { for: 'resort' });
+    expect(staff.wake).toHaveBeenCalledExactlyOnceWith(
+      'getResorts',
+      'ensureReviewerTrips',
+      'getResortArrivals',
+    );
+  });
 
   it('waits for the trips after Google sign-in, then opens /trips', async () => {
     const { fixture, signInWithGoogle, navigateSpy, status } = setup(() =>

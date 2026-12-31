@@ -7,6 +7,7 @@ import {
   type ResortArrivals,
 } from '../../shared/flight-info.schema';
 import { readAccess } from './accessibleResorts';
+import { wakeable } from './wakeable';
 
 /** Keeps a late flight on the list past midnight, until its guests are picked up. */
 const LISTED_AFTER_LANDING_MS = 6 * 60 * 60 * 1000;
@@ -84,7 +85,7 @@ export function buildResortArrivals(
   return arrivals;
 }
 
-export const getResortArrivals = onCall(async (request): Promise<ResortArrivals> => {
+export const getResortArrivals = onCall(wakeable(async (request): Promise<ResortArrivals> => {
   const rawData = request.data as { resortId?: unknown } | null;
   const { resorts } = await readAccess(request);
   const resortId = rawData?.resortId ?? resorts[0]?.id;
@@ -105,4 +106,4 @@ export const getResortArrivals = onCall(async (request): Promise<ResortArrivals>
     tripsSnap.docs.map((doc) => doc.data() as InternationalTripDoc),
     now,
   );
-});
+}));

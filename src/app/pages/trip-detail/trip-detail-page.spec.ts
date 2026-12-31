@@ -28,6 +28,7 @@ import {
   type TripsLoadStatus,
   TripsService,
 } from '../../core/trips-service';
+import { WakeUpService } from '../../core/wake-up-service';
 import { TripDetailPage } from './trip-detail-page';
 
 describe('TripDetailPage', () => {
@@ -53,6 +54,7 @@ describe('TripDetailPage', () => {
     const nowMs = signal<number>(Date.parse('2026-12-27T18:00:00.000Z'));
     const user = signal<User | null>({ uid: 'account-a' } as User);
     const retry = vi.fn();
+    const wake = vi.fn<WakeUpService['wake']>();
     const submitFlightInfo = vi.fn(
       options.submitImpl ??
         (async (): Promise<FlightSubmissionCallResult> => ({
@@ -97,6 +99,7 @@ describe('TripDetailPage', () => {
           useValue: { submitFlightInfo },
         },
         { provide: PickupService, useValue: { setDeclined: async () => 'saved' } },
+        { provide: WakeUpService, useValue: { wake } },
       ],
     });
 
@@ -114,7 +117,18 @@ describe('TripDetailPage', () => {
       await reopened.whenStable();
       return reopened.nativeElement as HTMLElement;
     };
-    return { fixture, retry, navigateSpy, submitFlightInfo, trips, status, user, nowMs, reopen };
+    return {
+      fixture,
+      retry,
+      navigateSpy,
+      submitFlightInfo,
+      trips,
+      status,
+      user,
+      nowMs,
+      reopen,
+      wake,
+    };
   }
 
   function findButton(el: HTMLElement, label: string): HTMLButtonElement | undefined {
@@ -1294,6 +1308,14 @@ describe('TripDetailPage', () => {
     form.dispatchEvent(new Event('submit'));
     await fixture.whenStable();
     expect(submitFlightInfo.mock.calls[0][1].numOfGuests).toBe(4);
+  });
+
+  it('wakes the function that sends the flight as soon as the form opens', async () => {
+    const { fixture, wake } = setup({ legID: seedTrips[2].legID, status: 'ready' });
+    await fixture.whenStable();
+    expect(wake).not.toHaveBeenCalled(); // Shows the confirmed flight
+    await clickEdit(fixture);
+    expect(wake).toHaveBeenCalledExactlyOnceWith('submitFlightInfo');
   });
 
   it('adds and removes common comments, and stops at the length limit', async () => {

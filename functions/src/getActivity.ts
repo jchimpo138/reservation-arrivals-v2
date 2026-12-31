@@ -7,6 +7,7 @@ import type {
 } from '../../shared/flight-info.schema';
 import { requireReviewer } from './accessibleResorts';
 import { ACTIVITY_KEPT_MS, buildActivityEntry } from './activity';
+import { wakeable } from './wakeable';
 
 export const MAX_ACTIVITY_ENTRIES = 200;
 
@@ -64,7 +65,7 @@ export function mergeActivity(
 }
 
 /** What happened lately to every guest's trips, for the Admin page. */
-export const getActivity = onCall(async (request): Promise<GetActivityResponse> => {
+export const getActivity = onCall(wakeable(async (request): Promise<GetActivityResponse> => {
   await requireReviewer(request);
 
   const db = getFirestore();
@@ -84,4 +85,4 @@ export const getActivity = onCall(async (request): Promise<GetActivityResponse> 
   });
   const trips = tripsSnap.docs.map((doc) => doc.data() as InternationalTripDoc);
   return { entries: mergeActivity(logged, trips, sinceMs) };
-});
+}));

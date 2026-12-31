@@ -47,6 +47,7 @@ import {
 import { isFocusLost } from '../../core/focus';
 import { isSubmissionRunning } from '../../core/trip-status';
 import { TripsService } from '../../core/trips-service';
+import { WakeUpService } from '../../core/wake-up-service';
 import { applyAirlineCode, findAirlineCode } from './airline-codes';
 import { AirlineFields } from './airline-fields';
 import { CommentsField } from './comments-field';
@@ -126,6 +127,7 @@ export class FlightForm implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
+  private readonly wakeUpService = inject(WakeUpService);
 
   readonly trip = input.required<InternationalTripDoc>();
   readonly value = model.required<FlightFormValue>();
@@ -345,6 +347,7 @@ export class FlightForm implements OnInit {
 
   ngOnInit(): void {
     this.openedUnsent.set(!this.isSaved());
+    this.wakeUpService.wake('submitFlightInfo'); // Ready by the time the form is filled in
   }
 
   focus(): void {

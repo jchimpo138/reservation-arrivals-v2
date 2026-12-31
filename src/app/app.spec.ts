@@ -6,6 +6,7 @@ import { APP_TITLE } from '../../shared/flight-info.schema';
 import { App } from './app';
 import { AuthService } from './core/auth-service';
 import { ResortsService } from './core/resorts-service';
+import { WakeUpService } from './core/wake-up-service';
 
 @Component({
   selector: 'app-stub-magic',
@@ -44,6 +45,7 @@ describe('App', () => {
           },
         },
         { provide: ResortsService, useValue: { load: async () => null } },
+        { provide: WakeUpService, useValue: { wakeFor: () => undefined } },
       ],
     }).compileComponents();
   }

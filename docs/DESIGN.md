@@ -206,6 +206,18 @@ Tests are next to the code they cover. The integration tests are in `scripts/`.
   Google sign-in. It is in `firebase.json` with the other headers, so it only applies once deployed.
 - **No function runs on more than 5 instances at once,** so a flood of requests can't run up the bill.
 
+### Waking up the functions
+
+- **A function that nobody used for a while takes 2 to 3 seconds to start,** and the page waits for it. So the
+  site starts functions early: those for signing in when the sign-in page opens, then only those that the account
+  can use, and the one that sends a flight when the form opens. It repeats this after five minutes at the earliest.
+- **A wake-up runs none of the function's own code.** It gets an empty answer, even without signing in, so it
+  can't read, change or send anything.
+- **It doesn't help someone who opens a page directly,** because the wake-up and the page's own call then start
+  together. A real resort would pay to keep the functions running instead.
+- **The site skips it with the emulators,** which start a new process for every call that has to wait. Waking
+  several functions at once would hold up the real calls there.
+
 ### Light and dark mode
 
 - The shared colors in `src/styles.css` are `light-dark()` pairs, so both modes use the same styles.

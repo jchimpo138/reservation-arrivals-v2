@@ -9,6 +9,7 @@ import {
 import { readAccess } from './accessibleResorts';
 import { isStayOver } from './activeTrip';
 import { newActivity } from './activity';
+import { wakeable } from './wakeable';
 
 interface LinkableTrip {
   readonly ref: DocumentReference;
@@ -47,7 +48,7 @@ async function readLinkableTrip(
   return mayAsk ? { ref: docs[0].ref, trip, createdBy: role } : null;
 }
 
-export const createMagicLink = onCall(async (request): Promise<CreateMagicLinkResponse> => {
+export const createMagicLink = onCall(wakeable(async (request): Promise<CreateMagicLinkResponse> => {
   if (!request.auth) {
     throw new HttpsError('unauthenticated', 'Sign-in required.');
   }
@@ -88,4 +89,4 @@ export const createMagicLink = onCall(async (request): Promise<CreateMagicLinkRe
     .commit();
 
   return { code: rawCode };
-});
+}));
