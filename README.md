@@ -1,6 +1,7 @@
 # Reservation Arrivals V2
 
 [![Tests](https://github.com/jchimpo138/reservation-arrivals-v2/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/jchimpo138/reservation-arrivals-v2/actions/workflows/tests.yml)
+[![Accessibility (axe)](https://github.com/jchimpo138/reservation-arrivals-v2/actions/workflows/accessibility.yml/badge.svg?branch=main)](https://github.com/jchimpo138/reservation-arrivals-v2/actions/workflows/accessibility.yml)
 [![CodeQL](https://github.com/jchimpo138/reservation-arrivals-v2/actions/workflows/github-code-scanning/codeql/badge.svg?branch=main)](https://github.com/jchimpo138/reservation-arrivals-v2/actions/workflows/github-code-scanning/codeql)
 
 This is an upgraded version of the Reservation Arrivals project.

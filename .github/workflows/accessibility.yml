@@ -1,0 +1,31 @@
+# Checks every page with axe in Chrome on each push, in light and dark mode, at desktop and phone size.
+name: Accessibility (axe)
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  axe:
+    name: Every page
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SKIP_FUNCTIONS_POSTINSTALL: '1' # The step below installs the exact versions instead
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22 # As the deployed functions
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+      - uses: actions/setup-java@v6 # For the emulators
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: npm ci
+      - run: npm ci --prefix functions
+      - run: npm run test:e2e -- --grep axe

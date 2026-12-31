@@ -1,4 +1,5 @@
-# Checks the code, builds the site and runs every test on each push. It uses no secrets and never deploys.
+# Checks the code, builds the site and runs the tests on each push. It uses no secrets and never deploys.
+# The axe checks are in accessibility.yml, so that they have a badge of their own.
 name: Tests
 
 on: push
@@ -24,7 +25,7 @@ jobs:
           - name: Security rules and functions
             script: test:integration
           - name: The site in Chrome
-            script: test:e2e
+            script: test:e2e -- --grep-invert axe
     env:
       SKIP_FUNCTIONS_POSTINSTALL: '1' # The step below installs the exact versions instead
     steps:
