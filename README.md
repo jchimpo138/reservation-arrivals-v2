@@ -148,14 +148,15 @@ the design, the validation rules and all test flight numbers.
 
 ## Known issues
 
-- The reservation service can't be asked what it received, so it may get the same flight twice.
+- The reservation service can't be asked what it received, so after an unclear reply the app sends once more.
+  It may get the same flight twice, but a duplicate is better than a missed pickup.
 - A guest who lands late on check-out day leaves the resort's page at midnight, not six hours after landing.
 - The Admin pages load every trip at once. That is fine for a demo, but not for thousands of guests.
 
 ## Future plans
 
 - Email magic links to guests, so staff never see them. The demo shows the link on screen instead
-- Limit a magic link to one trip, and let admins cancel it. For now it opens the guest's whole account
+- Add a way for admins to cancel a magic link. They can't yet, and it opens the guest's whole account
 - Connect to a real reservation system, which could also confirm that a flight arrived there
 - Offer the guest pages in Spanish, starting in the browser's language
 - Load the Admin pages in smaller parts

@@ -126,7 +126,8 @@ Tests are next to the code they cover. The integration tests are in `scripts/`.
 ### Sending flight details
 
 - **A submission without a clear answer is sent once more.** Each try has 15 seconds. The reservation service
-  can't be asked whether it received something, so it may get the same details twice.
+  can't be asked whether it received something, so it may get the same details twice. That is on purpose: a
+  duplicate is better than a missed pickup.
 - **A lost reply is not treated as a failure.** If the second try gets no answer either, the app says that
   the details are not confirmed yet and to send them again, so guests never have to guess.
 - **One submission at a time per trip.** A 45-second lock stops double submissions, and each attempt has
@@ -191,9 +192,11 @@ Tests are next to the code they cover. The integration tests are in `scripts/`.
   sending it. In production the button would email it to the address on file, and staff would never see
   it, because it opens the guest's whole account.
 - **A magic link goes straight to its trip,** and only asks first if another account is signed in.
+- **A magic link opens the guest's whole account on purpose,** so that they can see all their upcoming trips,
+  just like with Google sign-in. The tradeoff is that anyone they share it with gets the same access, and a
+  link can't be cancelled yet.
 - **A magic link can be opened again through check-out day,** so a guest who closes the page or has a
-  delayed flight can get back in for as long as the trip is listed. It signs them in to their whole account,
-  just like Google sign-in, so anyone they share it with gets the same access.
+  delayed flight can get back in for as long as the trip is listed.
 
 ### Security
 
