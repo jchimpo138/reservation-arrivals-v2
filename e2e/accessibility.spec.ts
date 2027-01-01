@@ -37,6 +37,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await signIn(page, 'notrips@example.com');
       await check(page, 'No Upcoming Trips');
       await page.getByRole('button', { name: 'Sign Out', exact: true }).click();
+      await page.waitForURL((url) => url.pathname === '/login'); // Reloading sooner can undo it
 
       await signIn(page, 'admin@example.com');
       await check(page, 'Action Needed');
