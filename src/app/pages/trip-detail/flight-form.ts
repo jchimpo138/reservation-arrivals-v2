@@ -45,6 +45,7 @@ import {
   type FlightSubmissionCallResult,
 } from '../../core/flight-submission-service';
 import { isFocusLost } from '../../core/focus';
+import { getResortToday } from '../../core/resort-today';
 import { isSubmissionRunning } from '../../core/trip-status';
 import { TripsService } from '../../core/trips-service';
 import { WakeUpService } from '../../core/wake-up-service';
@@ -141,13 +142,18 @@ export class FlightForm implements OnInit {
   private readonly outcomeBanner = viewChild(OutcomeBanner);
   private readonly submitButton = viewChild.required<ElementRef<HTMLButtonElement>>('submitButton');
 
-  protected readonly localToday = this.tripsService.localToday;
+  protected readonly resortToday = computed(() =>
+    getResortToday(this.trip().resortName, this.tripsService.nowMs()),
+  );
   protected readonly roomCapacity = computed(() => getRoomCapacity(this.trip().roomType));
   protected readonly maxGuests = computed(() =>
     Math.min(this.roomCapacity() ?? MAX_GUESTS, MAX_GUESTS),
   );
 
-  /** The same rules the server applies, so both reject the same details with the same messages. */
+  /**
+   * The same rules the server applies, with the same messages. Only the earliest date can be a day
+   * later here, because the server accepts any date that isn't over everywhere yet.
+   */
   private readonly validation = computed(() => {
     const value = this.value();
     return validateFlightInfoInput(
@@ -161,7 +167,7 @@ export class FlightForm implements OnInit {
         ),
       },
       {
-        minDate: this.localToday(),
+        minDate: this.resortToday(),
         maxDate: this.trip().departureDate,
         maxGuests: this.roomCapacity(),
       },
@@ -274,7 +280,7 @@ export class FlightForm implements OnInit {
   /** Until the next submission, tells returning guests that what they see was never sent. */
   private readonly openedUnsent = signal(false);
   private readonly isSaved = computed(() =>
-    matchesTrip(this.value(), this.trip(), this.localToday()),
+    matchesTrip(this.value(), this.trip(), this.resortToday()),
   );
   /** Still true when the guest comes back later, until they change something. */
   private readonly holdsUnconfirmedDetails = computed(

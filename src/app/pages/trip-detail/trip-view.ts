@@ -25,10 +25,10 @@ export interface TripView {
 export function openTrip(
   trip: InternationalTripDoc,
   unsent: FlightFormValue | undefined,
-  localToday: string,
+  today: string,
   startsInForm: boolean,
 ): TripView {
-  const form = unsent ?? fromTrip(trip, localToday);
+  const form = unsent ?? fromTrip(trip, today);
   if (!hasSettledFlight(trip)) {
     return { mode: 'form', form };
   }
@@ -41,7 +41,7 @@ export function followTrip(
   before: InternationalTripDoc,
   trip: InternationalTripDoc,
   hasUnsent: boolean,
-  localToday: string,
+  today: string,
 ): TripView {
   const { mode, form } = view;
   const isFormOpen = mode === 'edit' || mode === 'form';
@@ -51,7 +51,7 @@ export function followTrip(
       return view;
     }
     // A change didn't get through, so it has to be sent again
-    return { mode: 'form', form: isFormOpen ? form : fromTrip(trip, localToday) };
+    return { mode: 'form', form: isFormOpen ? form : fromTrip(trip, today) };
   }
 
   if (isConfirmed(form, trip)) {
@@ -63,7 +63,7 @@ export function followTrip(
 
   // The flight was changed elsewhere, such as in another tab
   if (!isFormOpen || !hasUnsent) {
-    return { mode: 'details', form: fromTrip(trip, localToday) };
+    return { mode: 'details', form: fromTrip(trip, today) };
   }
   const isNews = !before.flightDetails || !isSameFlight(before.flightDetails, trip.flightDetails);
   return isNews ? { mode: 'form', form } : view;

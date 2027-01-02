@@ -22,14 +22,15 @@ export function fromPayload(payload: FlightInfoPayload): FlightFormValue {
 /**
  * The guest's last attempt if it isn't confirmed, else the confirmed flight. Without either, only
  * what the reservation already says: check-in day (or today, if that has passed) and party size.
+ * `today` is the date at the resort, here and below.
  */
-export function fromTrip(trip: InternationalTripDoc, localToday: string): FlightFormValue {
+export function fromTrip(trip: InternationalTripDoc, today: string): FlightFormValue {
   const saved = trip.lastAttemptedFlightDetails ?? trip.flightDetails;
   return saved
     ? fromPayload(saved)
     : {
         ...EMPTY_FLIGHT_FORM,
-        arrivalDate: trip.arrivalDate >= localToday ? trip.arrivalDate : localToday,
+        arrivalDate: trip.arrivalDate >= today ? trip.arrivalDate : today,
         numOfGuests: trip.numInParty,
       };
 }
@@ -50,9 +51,9 @@ export function isConfirmed(payload: FlightInfoPayload, trip: InternationalTripD
 export function matchesTrip(
   value: FlightFormValue,
   trip: InternationalTripDoc,
-  localToday: string,
+  today: string,
 ): boolean {
-  return isSameFlight(value, fromTrip(trip, localToday));
+  return isSameFlight(value, fromTrip(trip, today));
 }
 
 export function isSameFlight(a: FlightInfoPayload, b: FlightInfoPayload): boolean {

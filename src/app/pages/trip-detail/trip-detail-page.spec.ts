@@ -45,13 +45,16 @@ describe('TripDetailPage', () => {
     ) => Promise<FlightSubmissionCallResult>;
     /** Follows the "Edit Flight Info" link on My Flights. */
     fromEditLink?: boolean;
+    now?: string;
+    /** The date on the guest's device, which can differ from the one at the resort. */
+    deviceToday?: string;
   }) {
     const status = signal<TripsLoadStatus>(options.status);
     const trips = signal<InternationalTripDoc[]>(options.trips ?? seedTrips);
     const errorMessage = signal<string | null>(
       options.status === 'error' ? TRIPS_LOAD_ERROR_MESSAGE : null
     );
-    const nowMs = signal<number>(Date.parse('2026-12-27T18:00:00.000Z'));
+    const nowMs = signal<number>(Date.parse(options.now ?? '2026-12-27T18:00:00.000Z'));
     const user = signal<User | null>({ uid: 'account-a' } as User);
     const retry = vi.fn();
     const wake = vi.fn<WakeUpService['wake']>();
@@ -85,7 +88,7 @@ describe('TripDetailPage', () => {
             trips: trips.asReadonly(),
             errorMessage: errorMessage.asReadonly(),
             nowMs: nowMs.asReadonly(),
-            localToday: computed(() => localToday),
+            localToday: computed(() => options.deviceToday ?? localToday),
             findTrip: (id: string) => trips().find((t) => t.legID === id),
             retry,
           },
@@ -155,7 +158,7 @@ describe('TripDetailPage', () => {
     }
   }
 
-  it('pre-fills Create mode with scheduled arrivalDate (or localToday if delayed) and numInParty', async () => {
+  it('pre-fills Create mode with scheduled arrivalDate (or today if delayed) and numInParty', async () => {
     const { fixture } = setup({ legID: '904218', status: 'ready' });
     await fixture.whenStable();
 
@@ -164,7 +167,7 @@ describe('TripDetailPage', () => {
     expect(el.querySelector('#field-num-guests')?.textContent).toBe('3');
     expect(el.querySelector<HTMLInputElement>('#field-airline')?.value).toBe('');
 
-    // Delayed trip where scheduled arrivalDate < localToday clamps default to localToday
+    // Delayed trip where the scheduled arrivalDate has passed starts at today instead
     TestBed.resetTestingModule();
     const delayedTrip: InternationalTripDoc = {
       ...seedTrips[0],
@@ -178,6 +181,50 @@ describe('TripDetailPage', () => {
         '#field-arrival-date'
       )?.value
     ).toBe(localToday);
+  });
+
+  it('takes a flight that lands today at the resort from a device that is a day ahead', async () => {
+    const { fixture, submitFlightInfo } = setup({
+      legID: '904218',
+      status: 'ready',
+      now: '2027-01-03T16:00:00.000Z', // 9 in the morning in Cabo, and already January 4 in Tokyo
+      deviceToday: '2027-01-04',
+    });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const date = el.querySelector<HTMLInputElement>('#field-arrival-date')!;
+    expect(date.value).toBe('2027-01-03'); // Check-in day, not the day after
+    expect(date.min).toBe('2027-01-03');
+
+    setInput(el, '#field-airline', 'All Nippon Airways');
+    setInput(el, '#field-flight-number', 'NH180');
+    setInput(el, '#field-arrival-time', '21:30');
+    await fixture.whenStable();
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(submitFlightInfo).toHaveBeenCalledTimes(1);
+    expect(submitFlightInfo.mock.calls[0][1]).toMatchObject({ arrivalDate: '2027-01-03' });
+  });
+
+  it('refuses a day that is over at the resort from a device that is still on it', async () => {
+    const { fixture, submitFlightInfo } = setup({
+      legID: '904218',
+      status: 'ready',
+      now: '2027-01-04T08:00:00.000Z', // 1 in the morning in Cabo, and still January 3 in Honolulu
+      deviceToday: '2027-01-03',
+    });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const date = el.querySelector<HTMLInputElement>('#field-arrival-date')!;
+    expect([date.value, date.min]).toEqual(['2027-01-04', '2027-01-04']);
+
+    setInput(el, '#field-arrival-date', '2027-01-03');
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(el.querySelector('#err-arrival-date')?.textContent).toBe(
+      'Arrival date cannot be earlier than Jan 4, 2027.',
+    );
+    expect(submitFlightInfo).not.toHaveBeenCalled();
   });
 
   it('pre-fills Edit mode from lastAttemptedFlightDetails and resets cleanly to confirmed details', async () => {

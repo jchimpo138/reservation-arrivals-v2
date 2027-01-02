@@ -18,6 +18,7 @@ import type { InternationalTripDoc } from '../../../../shared/flight-info.schema
 import { AuthService } from '../../core/auth-service';
 import { isFocusLost } from '../../core/focus';
 import { OPEN_FLIGHT_FORM } from '../../core/open-flight-form';
+import { getResortToday } from '../../core/resort-today';
 import { TripsService } from '../../core/trips-service';
 import { FlightForm } from './flight-form';
 import {
@@ -58,6 +59,9 @@ export class TripDetailPage {
     { initialValue: '' },
   );
   protected readonly trip = computed(() => this.tripsService.findTrip(this.legID()));
+  private readonly resortToday = computed(() =>
+    getResortToday(this.trip()?.resortName, this.tripsService.nowMs()),
+  );
 
   /** The account and trip the form belongs to. */
   protected readonly formKey = computed(() =>
@@ -74,12 +78,12 @@ export class TripDetailPage {
       if (!trip) {
         return null;
       }
-      const localToday = untracked(this.tripsService.localToday);
+      const today = untracked(this.resortToday);
       const unsent = this.unsentFlights.get(key);
       const before = previous?.source.key === key ? previous.source.trip : undefined;
       return previous?.value && before
-        ? followTrip(previous.value, before, trip, unsent !== undefined, localToday)
-        : openTrip(trip, unsent, localToday, this.startsInForm);
+        ? followTrip(previous.value, before, trip, unsent !== undefined, today)
+        : openTrip(trip, unsent, today, this.startsInForm);
     },
   });
   private readonly mode = computed<TripViewMode>(() => this.view()?.mode ?? 'details');
@@ -123,7 +127,7 @@ export class TripDetailPage {
     });
     effect(() => {
       const trip = this.trip();
-      if (trip && matchesTrip(this.formValue(), trip, this.tripsService.localToday())) {
+      if (trip && matchesTrip(this.formValue(), trip, this.resortToday())) {
         this.unsentFlights.forget(this.formKey());
       }
     });
@@ -155,13 +159,13 @@ export class TripDetailPage {
   }
 
   protected edit(trip: InternationalTripDoc): void {
-    this.view.set({ mode: 'edit', form: fromTrip(trip, this.tripsService.localToday()) });
+    this.view.set({ mode: 'edit', form: fromTrip(trip, this.resortToday()) });
     this.afterRender(() => this.flightForm()?.focus());
   }
 
   protected cancelEdit(trip: InternationalTripDoc): void {
     this.unsentFlights.forget(this.formKey());
-    this.view.set({ mode: 'details', form: fromTrip(trip, this.tripsService.localToday()) });
+    this.view.set({ mode: 'details', form: fromTrip(trip, this.resortToday()) });
     this.afterRender(() => this.editButton()?.nativeElement.focus());
   }
 

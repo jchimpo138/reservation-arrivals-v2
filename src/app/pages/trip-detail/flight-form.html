@@ -62,7 +62,7 @@
         <input
           id="field-arrival-date"
           type="date"
-          [min]="localToday()"
+          [min]="resortToday()"
           [max]="trip().departureDate"
           [formField]="flightForm.arrivalDate"
           [class.is-valid]="isFieldValid('arrivalDate')"
