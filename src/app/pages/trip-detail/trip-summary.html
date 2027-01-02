@@ -40,24 +40,27 @@
     @if (wasJustSent()) {
       <div
         #confirmation
-        class="banner banner-success"
+        class="banner banner-success confirmation-banner"
         role="status"
         tabindex="-1"
         data-testid="flight-confirmation"
         animate.enter="motion-banner-in"
       >
-        <p class="confirmation-heading">
-          <strong><span aria-hidden="true">✓</span> Flight details confirmed</strong>
-        </p>
-        <p>
-          Your arrival flight information has been submitted so the resort can coordinate your
-          airport pickup.
-        </p>
-        @if (trip().lastMode === 'dry_run') {
-          <p class="dry-run-note">
-            (Local emulator dry-run mode — no live external request was sent.)
+        <app-confirmation-seal />
+        <div class="confirmation-copy">
+          <p class="confirmation-heading">
+            <strong>Flight details confirmed</strong>
           </p>
-        }
+          <p>
+            Your arrival flight information has been submitted so the resort can coordinate your
+            airport pickup.
+          </p>
+          @if (trip().lastMode === 'dry_run') {
+            <p class="dry-run-note">
+              (Local emulator dry-run mode — no live external request was sent.)
+            </p>
+          }
+        </div>
       </div>
     }
 

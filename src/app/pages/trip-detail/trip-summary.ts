@@ -21,12 +21,21 @@ import { TripBadges } from '../../core/trip-badges';
 import { getTripCardStatusView, PERSISTENT_UNCERTAINTY_MESSAGE } from '../../core/trip-status';
 import { TripsService } from '../../core/trips-service';
 import { Confetti } from './confetti';
+import { ConfirmationSeal } from './confirmation-seal';
 import { TransferRoute } from './transfer-route';
 
 /** The reservation, with the flight the resort has for it. The page puts in what can be done. */
 @Component({
   selector: 'app-trip-summary',
-  imports: [Confetti, DatePipe, LocalTimePipe, NgOptimizedImage, TransferRoute, TripBadges],
+  imports: [
+    Confetti,
+    ConfirmationSeal,
+    DatePipe,
+    LocalTimePipe,
+    NgOptimizedImage,
+    TransferRoute,
+    TripBadges,
+  ],
   templateUrl: './trip-summary.html',
   styleUrl: './trip-summary.css',
 })

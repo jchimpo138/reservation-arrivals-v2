@@ -11,8 +11,12 @@
 
 .trip-card:hover {
   transform: translateY(-2px);
-  border-color: light-dark(#cfd8ce, #4a584e);
+  border-color: var(--brand-border);
   box-shadow: var(--shadow-elevated);
+}
+
+.trip-card:hover .trip-photo-frame img {
+  transform: scale(1.03);
 }
 
 .trip-photo {
@@ -43,6 +47,7 @@
 
 .trip-photo-frame img {
   object-fit: cover;
+  transition: transform 420ms var(--ease-out);
 }
 
 .trip-photo::after {

@@ -1,0 +1,129 @@
+:host {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.confirm-seal {
+  color: var(--status-confirmed-ink);
+  overflow: visible;
+}
+
+.seal-halo {
+  fill: var(--brand);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: seal-halo-pop 700ms var(--ease-out) forwards;
+}
+
+.seal-orbit {
+  fill: none;
+  stroke: var(--status-confirmed-border);
+  stroke-width: 1.3;
+  stroke-dasharray: 3.5 3.5;
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: seal-orbit-settle 650ms var(--ease-out) 80ms forwards;
+}
+
+.seal-ring {
+  fill: var(--surface-card);
+  stroke: var(--brand);
+  stroke-width: 2.2;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: seal-draw 460ms var(--ease-out) forwards;
+}
+
+.seal-check {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: seal-draw 320ms var(--ease-out) 280ms forwards;
+}
+
+.seal-sparkles path {
+  stroke: var(--brand);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0;
+  transform-box: view-box;
+  transform-origin: 24px 24px;
+  animation: seal-burst 620ms var(--ease-out) 420ms forwards;
+}
+
+@keyframes seal-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes seal-halo-pop {
+  0% {
+    transform: scale(0.55);
+    opacity: 0;
+  }
+  45% {
+    transform: scale(1.12);
+    opacity: 0.22;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0.1;
+  }
+}
+
+@keyframes seal-orbit-settle {
+  from {
+    opacity: 0;
+    transform: rotate(-28deg) scale(0.86);
+  }
+  to {
+    opacity: 0.9;
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+@keyframes seal-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  35% {
+    opacity: 0.9;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.18);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seal-halo {
+    animation: none;
+    opacity: 0.1;
+  }
+
+  .seal-orbit {
+    animation: none;
+    opacity: 0.9;
+    transform: none;
+  }
+
+  .seal-ring,
+  .seal-check {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+
+  .seal-sparkles path {
+    animation: none;
+    opacity: 0;
+  }
+}
