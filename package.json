@@ -1,8 +1,8 @@
 {
-  "name": "flight-info-app",
-  "version": "0.0.0",
+  "name": "reservation-arrivals",
+  "version": "1.0.0",
   "private": true,
-  "packageManager": "npm@10.9.9",
+  "packageManager": "npm@11.21.3",
   "scripts": {
     "postinstall": "node scripts/postinstall-functions.mjs",
     "ng": "ng",

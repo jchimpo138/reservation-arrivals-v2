@@ -1,11 +1,11 @@
 {
-  "name": "flight-info-functions",
-  "version": "0.0.0",
+  "name": "reservation-arrivals-functions",
+  "version": "1.0.0",
   "private": true,
   "description": "Cloud Functions v2 backend for Pre-Arrival International Flight Info Web App",
   "main": "lib/index.js",
   "engines": {
-    "node": "22"
+    "node": "24"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -16,7 +16,7 @@
     "firebase-functions": "^7.4.1"
   },
   "devDependencies": {
-    "@types/node": "^22.15.0",
+    "@types/node": "^24.15.0",
     "esbuild": "^0.28.2",
     "typescript": "~6.0.2"
   }

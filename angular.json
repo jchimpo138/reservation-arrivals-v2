@@ -6,7 +6,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "flight-info-app": {
+    "reservation-arrivals": {
       "projectType": "application",
       "schematics": {},
       "root": "",
@@ -80,13 +80,13 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "flight-info-app:build:production"
+              "buildTarget": "reservation-arrivals:build:production"
             },
             "development": {
-              "buildTarget": "flight-info-app:build:development"
+              "buildTarget": "reservation-arrivals:build:development"
             },
             "emulator": {
-              "buildTarget": "flight-info-app:build:emulator"
+              "buildTarget": "reservation-arrivals:build:emulator"
             }
           },
           "defaultConfiguration": "emulator"

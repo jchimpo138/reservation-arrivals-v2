@@ -109,8 +109,8 @@ trips, notes included.
 
 ## Run it locally
 
-You need Java 25 or newer and Node.js 24.15+ or 26+ (not 25), but no Firebase account. Node.js 22, from
-22.22.3, works too, but `npm install` then shows warnings.
+You need Java 25 or newer and Node.js 24.15+ or 26+ (not 25), but no Firebase account. The deployed functions
+and the checks on GitHub use Node.js 24.
 
 ```bash
 npm install

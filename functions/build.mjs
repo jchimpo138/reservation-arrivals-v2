@@ -13,7 +13,7 @@ await build({
   outfile: resolve(outDir, 'index.js'),
   bundle: true,
   platform: 'node',
-  target: 'node22',
+  target: 'node24',
   format: 'cjs',
   sourcemap: true,
   logLevel: 'info',
