@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { signIn } from './sign-in';
+import { environment as emulator } from '../src/environments/environment.emulator';
 
 // The tests run at the same time, so each one changes a trip that no other test uses
 const TRIP_TO_CONFIRM = '/trips/904295';
@@ -129,6 +130,51 @@ test('shows only the trip of a magic link, and follows the guest to their next l
   await otherTab.reload();
   await expect(heading(otherTab, 'Submit Flight Arrival Details')).toBeVisible();
   await context.close();
+});
+
+test('signs in without Google, with a password that the guest chose through an emailed link', async ({
+  page,
+  request,
+}) => {
+  const auth = `http://${emulator.emulatorHost}:${emulator.emulatorPorts.auth}`;
+  const email = 'no.google@example.com';
+  const emailField = page.getByLabel('Email', { exact: true });
+  const signInWith = async (password: string) => {
+    await emailField.fill(email);
+    await page.getByLabel('Password', { exact: true }).fill(password);
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+  };
+
+  // Someone else registered the address first. They don't get in, as it was never confirmed
+  await request.post(`${auth}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=any`, {
+    data: { email, password: 'not the guest' },
+  });
+  await page.goto('/login');
+  await page.getByText('Sign in with email and password instead').click();
+  await page.getByRole('button', { name: 'Email Me a Link' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Please enter your email address.');
+  await expect(emailField).toBeFocused();
+  await signInWith('not the guest');
+  await expect(page.getByRole('alert')).toContainText("don't match");
+  await expect(page.getByRole('button', { name: 'Sign Out', exact: true })).toBeHidden();
+
+  await page.getByRole('button', { name: 'Email Me a Link' }).click();
+  await expect(page.getByRole('status')).toContainText(`We sent a link to ${email}.`);
+  const sent = await request.get(
+    `${auth}/emulator/v1/projects/${emulator.firebase.projectId}/oobCodes`,
+  );
+  const { oobCodes } = (await sent.json()) as { oobCodes: { email: string; oobLink: string }[] };
+  const { oobLink } = oobCodes.find((mail) => mail.email === email)!;
+  await page.goto(`${oobLink}&newPassword=chosen-by-the-guest`);
+
+  // Firebase brings them back to the open form
+  await expect(page).toHaveURL(/\/login\?with=password$/);
+  await signInWith('chosen-by-the-guest');
+  await expect(heading(page, 'Action Needed')).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(1);
+  await expect(menu(page)).toHaveText(['My Flights']);
+  await page.reload();
+  await expect(page.getByRole('article')).toHaveCount(1);
 });
 
 test('shuts out an account that an admin disabled, until it is enabled again', async ({

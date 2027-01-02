@@ -1,6 +1,8 @@
 import { Component, inject, signal } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
+import { email, form, FormField, FormRoot, required } from '@angular/forms/signals';
 import { ActivatedRoute, Router } from '@angular/router';
+import type { User } from 'firebase/auth';
 import { filter, firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/auth-service';
@@ -8,8 +10,41 @@ import { ResortsService } from '../../core/resorts-service';
 import { TripsService } from '../../core/trips-service';
 import { WakeUpService } from '../../core/wake-up-service';
 
+type Action = 'google' | 'password' | 'link';
+
+interface Problem {
+  readonly from: Action;
+  readonly text: string;
+  /** What to correct, if that is known. */
+  readonly field?: 'email' | 'password';
+}
+
+const CANCELLED = 'Sign-in was cancelled. Click "Sign in with Google" to try again.';
+const NO_MATCH =
+  "That email and password don't match. If you forgot your password, or have none yet, choose " +
+  '"Email Me a Link".';
+
+const ERROR_MESSAGES: Readonly<Partial<Record<string, string>>> = {
+  'auth/popup-closed-by-user': CANCELLED,
+  'auth/cancelled-popup-request': CANCELLED,
+  'auth/user-disabled': 'This account is disabled. Please contact your resort.',
+  'auth/too-many-requests': 'Too many attempts. Please wait a few minutes, then try again.',
+  // Firebase gives the first one unless the project lets it say whether an account exists
+  'auth/invalid-credential': NO_MATCH,
+  'auth/user-not-found': NO_MATCH,
+  'auth/wrong-password': NO_MATCH,
+  'auth/unverified-email': NO_MATCH,
+};
+
+const OTHER_ERRORS: Readonly<Record<Action, string>> = {
+  google: 'Unable to complete Google sign-in right now. Please try again.',
+  password: 'Unable to sign in right now. Please try again.',
+  link: 'Unable to send the link right now. Please try again.',
+};
+
 @Component({
   selector: 'app-login-page',
+  imports: [FormField, FormRoot],
   templateUrl: './login-page.html',
   styleUrl: './login-page.css',
 })
@@ -23,9 +58,27 @@ export class LoginPage {
 
   private readonly queryParams = inject(ActivatedRoute).snapshot.queryParamMap;
   protected readonly forResort = this.queryParams.get('for') === 'resort';
-  protected readonly reviewerAccount = environment.reviewerDomain || 'company Google';
-  protected readonly signingIn = signal(false);
-  protected readonly errorMessage = signal<string | null>(null);
+  protected readonly reviewerAccount = environment.reviewerDomain || 'company';
+  /** Firebase brings them back like this once they chose a password. */
+  protected readonly usesPassword = this.queryParams.get('with') === 'password';
+  protected readonly running = signal<Action | null>(null);
+  protected readonly problem = signal<Problem | null>(null);
+  protected readonly linkSentTo = signal<string | null>(null);
+
+  protected readonly passwordForm = form(
+    signal({ email: '', password: '' }),
+    (path) => {
+      required(path.email, { message: 'Please enter your email address.' });
+      email(path.email, { message: 'Please enter a full email address, like name@example.com.' });
+      required(path.password, { message: 'Please enter your password.' });
+    },
+    {
+      submission: {
+        action: () => this.signInWithPassword(),
+        onInvalid: () => this.askFor(this.passwordForm.email().invalid() ? 'email' : 'password'),
+      },
+    },
+  );
 
   constructor() {
     // Signing in takes long enough for these to start, and is the first to need them
@@ -36,31 +89,60 @@ export class LoginPage {
     );
   }
 
-  protected async signInWithGoogle(): Promise<void> {
-    if (this.signingIn()) {
+  protected signInWithGoogle(): Promise<void> {
+    return this.run('google', async () =>
+      this.openFirstPage(await this.authService.signInWithGoogle()),
+    );
+  }
+
+  private signInWithPassword(): Promise<void> {
+    const { email, password } = this.passwordForm().value();
+    return this.run('password', async () =>
+      this.openFirstPage(await this.authService.signInWithPassword(email, password)),
+    );
+  }
+
+  protected async emailPasswordLink(): Promise<void> {
+    const email = this.passwordForm.email();
+    if (email.invalid()) {
+      this.askFor('email');
       return;
     }
-    this.signingIn.set(true);
-    this.errorMessage.set(null);
+    await this.run('link', async () => {
+      await this.authService.emailPasswordLink(email.value());
+      this.linkSentTo.set(email.value());
+    });
+  }
 
-    try {
-      const { uid } = await this.authService.signInWithGoogle();
-      await this.router.navigate(
-        (await this.resortsService.findStaffPage(uid)) ??
-          (this.forResort ? this.findResortPage() : [await this.findStartPage()]),
-      );
-    } catch (error: unknown) {
-      const code = (error as { code?: string })?.code ?? '';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        this.errorMessage.set('Sign-in was cancelled. Click "Sign in with Google" to try again.');
-      } else if (code === 'auth/user-disabled') {
-        this.errorMessage.set('This account is disabled. Please contact your resort.');
-      } else {
-        this.errorMessage.set('Unable to complete Google sign-in right now. Please try again.');
-      }
-    } finally {
-      this.signingIn.set(false);
+  private askFor(field: 'email' | 'password'): void {
+    const state = this.passwordForm[field]();
+    this.linkSentTo.set(null);
+    this.problem.set({ from: 'password', text: state.errors()[0].message ?? '', field });
+    state.focusBoundControl();
+  }
+
+  private async run(action: Action, work: () => Promise<void>): Promise<void> {
+    if (this.running()) {
+      return;
     }
+    this.running.set(action);
+    this.problem.set(null);
+    this.linkSentTo.set(null);
+    try {
+      await work();
+    } catch (error: unknown) {
+      const code = (error as { code?: string } | null)?.code ?? '';
+      this.problem.set({ from: action, text: ERROR_MESSAGES[code] ?? OTHER_ERRORS[action] });
+    } finally {
+      this.running.set(null);
+    }
+  }
+
+  private async openFirstPage({ uid }: User): Promise<void> {
+    await this.router.navigate(
+      (await this.resortsService.findStaffPage(uid)) ??
+        (this.forResort ? this.findResortPage() : [await this.findStartPage()]),
+    );
   }
 
   private findResortPage(): string[] {

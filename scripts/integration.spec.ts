@@ -10,11 +10,15 @@ import { fileURLToPath } from 'node:url';
 
 import { deleteApp, initializeApp, type FirebaseApp } from 'firebase/app';
 import {
+  confirmPasswordReset,
   connectAuthEmulator,
+  createUserWithEmailAndPassword,
   getAuth,
   GoogleAuthProvider,
+  sendPasswordResetEmail,
   signInWithCredential,
   signInWithCustomToken,
+  signInWithEmailAndPassword,
   type Auth,
 } from 'firebase/auth';
 import {
@@ -2795,6 +2799,110 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
           .reverse()
           .slice(0, 200),
       );
+    });
+  });
+
+  describe('13. signing in with a password', () => {
+    const PASSWORD = 'correct horse battery';
+
+    /** Chooses a password through the emailed link, as the sign-in page has it. */
+    async function choosePassword({ auth }: TestClient, email: string): Promise<void> {
+      await createUserWithEmailAndPassword(auth, email, 'nobody knows this one').catch(
+        ({ code }: { code: string }) => assert.equal(code, 'auth/email-already-in-use'),
+      );
+      await sendPasswordResetEmail(auth, email);
+      const url = `http://127.0.0.1:9099/emulator/v1/projects/${PROJECT_ID}/oobCodes`;
+      const { oobCodes } = (await (await fetch(url)).json()) as {
+        oobCodes: { email: string; oobCode: string }[];
+      };
+      const sent = oobCodes.findLast((mail) => mail.email === email);
+      await confirmPasswordReset(auth, sent!.oobCode, PASSWORD);
+    }
+    const signIn = async ({ auth }: TestClient, email: string, password = PASSWORD) =>
+      (await signInWithEmailAndPassword(auth, email, password)).user.uid;
+    const countTrips = async ({ auth, db }: TestClient) =>
+      (await getDocs(collection(db, 'users', auth.currentUser!.uid, 'trips'))).size;
+
+    it('gives nothing to whoever registers an address that is not theirs', async () => {
+      const email = 'password.owner@example.com';
+      await adminDb.doc(`reviewerClaims/${sha256Hex(email)}`).set({ guestNumber: 96 });
+      const stranger = createTestClient('password-stranger-client');
+      await createUserWithEmailAndPassword(stranger.auth, email, 'known to a stranger');
+      assert.equal(await ensureTrips(stranger, todayIso), false);
+      assert.deepEqual(await getResortNames(stranger), []);
+
+      // The owner's own password replaces that one, and ends its logins
+      await new Promise((resolve) => setTimeout(resolve, 1_100)); // They count in whole seconds
+      const owner = createTestClient('password-owner-client');
+      await choosePassword(owner, email);
+      await assert.rejects(() => signIn(stranger, email, 'known to a stranger'));
+      await assert.rejects(
+        () => getResortNames(stranger),
+        (err: unknown) => (err as { code?: string }).code === 'functions/unauthenticated',
+      );
+      await signIn(owner, email);
+      assert.equal(await ensureTrips(owner, todayIso), true);
+      assert.equal(await countTrips(owner), 6);
+    });
+
+    it('keeps the account and trip of a guest who used Google before, and both ways in', async () => {
+      const email = 'password.and.google@example.com';
+      const uid = await signInWithGoogle(createTestClient('password-google-client'), email);
+      const client = createTestClient('password-too-client');
+      await choosePassword(client, email);
+      assert.equal(await signIn(client, email), uid);
+      assert.equal(await ensureTrips(client, todayIso), true);
+
+      const again = createTestClient('password-google-again-client');
+      assert.equal(await signInWithGoogle(again, email), uid);
+      assert.equal(await countTrips(again), 1);
+      assert.equal(await signIn(client, email), uid);
+      assert.equal(await countTrips(client), 1);
+    });
+
+    it('opens only guest pages to admins and staff, also after their own magic link', async () => {
+      const adminEmail = 'password.admin@example.com';
+      const staffEmail = 'password.staff@example.com';
+      await adminDb.doc(`reviewerClaims/${sha256Hex(adminEmail)}`).set({ guestNumber: 97 });
+      await adminDb
+        .doc(`resortStaff/${sha256Hex(staffEmail)}`)
+        .set({ resortName: RESORTS[0].name });
+      const staff = createTestClient('password-staff-client');
+      await choosePassword(staff, staffEmail);
+      await signIn(staff, staffEmail);
+      await expectGuestOnly(staff, '904218');
+
+      const admin = createTestClient('password-admin-client');
+      await choosePassword(admin, adminEmail);
+      const uid = await signIn(admin, adminEmail);
+      await ensureTrips(admin, todayIso);
+      const trip = buildSeedTrips(todayIso, undefined, 97).find((t) => !t.flightDetails)!;
+      await expectGuestOnly(admin, trip.legID);
+
+      const withGoogle = createTestClient('password-admin-google-client');
+      assert.equal(await signInWithGoogle(withGoogle, adminEmail), uid);
+      assert.equal((await getResortNames(withGoogle)).length, RESORTS.length);
+      const code = await createMagicLink(withGoogle, trip.legID);
+      const open = async (client: TestClient) => {
+        const redeem = httpsCallable<RedeemMagicLinkRequest, RedeemMagicLinkResponse>(
+          client.functions,
+          'redeemMagicLink',
+        );
+        const reply = (await redeem({ code })).data;
+        assert.ok(reply.status === 'redeemed');
+        await signInWithCustomToken(client.auth, reply.customToken);
+      };
+
+      // They were signed in already, so they keep their trips, also when opening it once more
+      await signIn(admin, adminEmail);
+      for (let times = 0; times < 2; times++) {
+        await open(admin);
+        assert.equal(await countTrips(admin), 6);
+        await expectGuestOnly(admin, trip.legID);
+      }
+      const holder = createTestClient('password-link-holder-client');
+      await open(holder);
+      await expectPermissionDenied(() => countTrips(holder));
     });
   });
 });

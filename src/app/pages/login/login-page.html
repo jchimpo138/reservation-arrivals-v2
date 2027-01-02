@@ -29,20 +29,21 @@
         } @else {
           <h2 id="login-heading">Submit your arrival flight details</h2>
           <p class="auth-copy">
-            Use the Google account associated with your upcoming international resort stay.
+            Sign in with the email address of your upcoming international resort stay.
           </p>
         }
 
-        @if (errorMessage(); as error) {
+        @let shownProblem = problem();
+        @if (shownProblem?.from === 'google') {
           <div class="banner banner-danger" role="alert">
-            {{ error }}
+            {{ shownProblem?.text }}
           </div>
         }
 
         <button
           type="button"
           class="btn btn-primary google-btn"
-          [disabled]="signingIn()"
+          [disabled]="running() !== null"
           (click)="signInWithGoogle()"
         >
           <span class="google-mark" aria-hidden="true">
@@ -65,8 +66,77 @@
               />
             </svg>
           </span>
-          <span>{{ signingIn() ? 'Signing in…' : 'Sign in with Google' }}</span>
+          <span>{{ running() === 'google' ? 'Signing in…' : 'Sign in with Google' }}</span>
         </button>
+
+        @if (!forResort) {
+          <details class="password-login" [open]="usesPassword">
+            <summary>Sign in with email and password instead</summary>
+            <form [formRoot]="passwordForm">
+              <p class="field-hint">For guests. Resort staff and admins have to use Google.</p>
+
+              @if (shownProblem && shownProblem.from !== 'google') {
+                <div id="password-problem" class="banner banner-danger" role="alert">
+                  {{ shownProblem.text }}
+                </div>
+              }
+              @if (linkSentTo(); as address) {
+                <div class="banner banner-success" role="status">
+                  We sent a link to {{ address }}. Open it to choose your password, then sign in
+                  here. If it doesn't arrive, check your spam folder.
+                </div>
+              }
+
+              <div class="form-field">
+                <label for="login-email">Email</label>
+                <input
+                  id="login-email"
+                  type="email"
+                  autocomplete="username"
+                  [formField]="passwordForm.email"
+                  [attr.aria-invalid]="shownProblem?.field === 'email' ? 'true' : null"
+                  [attr.aria-describedby]="
+                    shownProblem?.field === 'email' ? 'password-problem' : null
+                  "
+                />
+              </div>
+              <div class="form-field">
+                <label for="login-password">Password</label>
+                <input
+                  id="login-password"
+                  type="password"
+                  autocomplete="current-password"
+                  [formField]="passwordForm.password"
+                  [attr.aria-invalid]="shownProblem?.field === 'password' ? 'true' : null"
+                  [attr.aria-describedby]="
+                    shownProblem?.field === 'password' ? 'password-problem' : null
+                  "
+                />
+              </div>
+              <button
+                type="submit"
+                class="btn btn-primary"
+                [attr.aria-disabled]="running() !== null"
+              >
+                {{ running() === 'password' ? 'Signing in…' : 'Sign In' }}
+              </button>
+
+              <p id="password-link-hint" class="field-hint">
+                New here, or forgot your password? Enter your email above, and we'll send you a link
+                to choose one.
+              </p>
+              <button
+                type="button"
+                class="btn btn-secondary"
+                aria-describedby="password-link-hint"
+                [attr.aria-disabled]="running() !== null"
+                (click)="emailPasswordLink()"
+              >
+                {{ running() === 'link' ? 'Sending…' : 'Email Me a Link' }}
+              </button>
+            </form>
+          </details>
+        }
 
         <p class="auth-footnote">
           Have a direct link from your confirmation email? Open it to jump straight to your
@@ -78,7 +148,8 @@
         <section class="card dev-card" aria-labelledby="dev-heading">
           <h2 id="dev-heading">Dev team reviewing the app?</h2>
           <p>
-            Use your <strong>{{ reviewerAccount }}</strong> account for full admin access.
+            Use your <strong>{{ reviewerAccount }}</strong> account with Google sign-in for full
+            admin access.
           </p>
         </section>
       }

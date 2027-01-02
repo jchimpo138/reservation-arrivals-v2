@@ -1,5 +1,5 @@
 import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/auth-service';
@@ -11,6 +11,8 @@ import { LoginPage } from './login-page';
 describe('LoginPage', () => {
   function setup(signInImpl: () => Promise<unknown>, queryParams = {}) {
     const signInWithGoogle = vi.fn(signInImpl);
+    const signInWithPassword = vi.fn<(...login: string[]) => Promise<unknown>>(signInImpl);
+    const emailPasswordLink = vi.fn<AuthService['emailPasswordLink']>().mockResolvedValue();
     const status = signal<TripsLoadStatus>('idle');
     const findStaffPage = vi.fn<ResortsService['findStaffPage']>().mockResolvedValue(null);
     const wake = vi.fn<WakeUpService['wake']>();
@@ -20,7 +22,7 @@ describe('LoginPage', () => {
         provideRouter([]),
         {
           provide: AuthService,
-          useValue: { signInWithGoogle },
+          useValue: { signInWithGoogle, signInWithPassword, emailPasswordLink },
         },
         { provide: TripsService, useValue: { status } },
         { provide: ResortsService, useValue: { findStaffPage } },
@@ -35,7 +37,27 @@ describe('LoginPage', () => {
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(LoginPage);
-    return { fixture, signInWithGoogle, navigateSpy, status, findStaffPage, wake };
+    return {
+      fixture,
+      signInWithGoogle,
+      signInWithPassword,
+      emailPasswordLink,
+      navigateSpy,
+      status,
+      findStaffPage,
+      wake,
+    };
+  }
+
+  function findPasswordForm(fixture: ComponentFixture<LoginPage>) {
+    const details = (fixture.nativeElement as HTMLElement).querySelector('details')!;
+    const [email, password] = details.querySelectorAll('input');
+    const [signIn, sendLink] = details.querySelectorAll('button');
+    const enter = (input: HTMLInputElement, value: string) => {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    return { details, email, password, signIn, sendLink, enter };
   }
 
   it('wakes what signing in needs first, while the visitor picks an account', () => {
@@ -115,6 +137,7 @@ describe('LoginPage', () => {
       const el = fixture.nativeElement as HTMLElement;
       expect(el.querySelector('h2')?.textContent).toContain("your resort's arrivals");
       expect(el.querySelector('.dev-card')).toBeNull();
+      expect(el.querySelector('details')).toBeNull(); // A password doesn't open resort pages
 
       (el.querySelector('button') as HTMLButtonElement).click();
       await fixture.whenStable();
@@ -123,13 +146,84 @@ describe('LoginPage', () => {
     }
   });
 
+  it('signs in with email and password, and opens /trips', async () => {
+    const { fixture, signInWithPassword, navigateSpy, status } = setup(() =>
+      Promise.resolve({ uid: 'u-1' }),
+    );
+    status.set('ready');
+    await fixture.whenStable();
+    const { details, email, password, signIn, enter } = findPasswordForm(fixture);
+    expect(details.open).toBe(false);
+
+    for (const [field, problem] of [
+      [email, 'Please enter your email address.'],
+      [email, 'Please enter a full email address'],
+      [password, 'Please enter your password.'],
+    ] as const) {
+      signIn.click();
+      await fixture.whenStable();
+      expect(details.querySelector('[role="alert"]')?.textContent).toContain(problem);
+      expect(field.getAttribute('aria-invalid')).toBe('true');
+      expect(details.querySelectorAll('[aria-invalid]')).toHaveLength(1);
+      enter(email, email.value ? 'guest@example.com' : 'guest');
+    }
+    expect(signInWithPassword).not.toHaveBeenCalled();
+
+    enter(password, 'a good password');
+    signIn.click();
+    await fixture.whenStable();
+    expect(signInWithPassword).toHaveBeenCalledExactlyOnceWith(
+      'guest@example.com',
+      'a good password',
+    );
+    expect(details.querySelector('[role="alert"]')).toBeNull();
+    expect(navigateSpy).toHaveBeenCalledExactlyOnceWith(['/trips']);
+  });
+
+  it("never says which of email and password is wrong, or that the address isn't confirmed", async () => {
+    for (const code of ['invalid-credential', 'user-not-found', 'unverified-email']) {
+      const { fixture, navigateSpy } = setup(() => Promise.reject({ code: `auth/${code}` }));
+      await fixture.whenStable();
+      const { details, email, password, signIn, enter } = findPasswordForm(fixture);
+      enter(email, 'guest@example.com');
+      enter(password, 'a wrong password');
+      signIn.click();
+      await fixture.whenStable();
+      expect(details.querySelector('[role="alert"]')?.textContent).toContain("don't match");
+      expect(signIn.getAttribute('aria-disabled')).toBe('false');
+      expect(navigateSpy).not.toHaveBeenCalled();
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('emails a link to choose a password, for which the email is enough', async () => {
+    const { fixture, emailPasswordLink } = setup(() => Promise.resolve(), { with: 'password' });
+    await fixture.whenStable();
+    const { details, email, sendLink, enter } = findPasswordForm(fixture);
+    expect(details.open).toBe(true); // Where the link leads back to
+
+    enter(email, 'guest@example.com');
+    sendLink.click();
+    await fixture.whenStable();
+    expect(emailPasswordLink).toHaveBeenCalledExactlyOnceWith('guest@example.com');
+    expect(details.querySelector('[role="status"]')?.textContent).toContain(
+      'We sent a link to guest@example.com.',
+    );
+
+    emailPasswordLink.mockRejectedValueOnce({ code: 'auth/too-many-requests' });
+    sendLink.click();
+    await fixture.whenStable();
+    expect(details.querySelector('[role="status"]')).toBeNull();
+    expect(details.querySelector('[role="alert"]')?.textContent).toContain('Too many attempts.');
+  });
+
   it('has a card for the dev team', async () => {
     const { fixture } = setup(() => Promise.resolve());
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.dev-card h2')?.textContent).toBe('Dev team reviewing the app?');
     expect(el.querySelector('.dev-card p')?.textContent?.trim()).toBe(
-      'Use your company Google account for full admin access.',
+      'Use your company account with Google sign-in for full admin access.',
     );
   });
 
@@ -141,7 +235,7 @@ describe('LoginPage', () => {
       const { fixture } = setup(() => Promise.resolve());
       await fixture.whenStable();
       const text = (fixture.nativeElement as HTMLElement).querySelector('.dev-card p')?.textContent;
-      expect(text?.trim()).toBe('Use your reviewers.example account for full admin access.');
+      expect(text).toContain('Use your reviewers.example account');
     } finally {
       settings.reviewerDomain = original;
     }

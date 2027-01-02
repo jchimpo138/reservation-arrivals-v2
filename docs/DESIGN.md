@@ -11,14 +11,14 @@ Trips, arrivals and Admin only open after sign-in, and the functions check again
 ```mermaid
 flowchart TD
   accTitle: From opening the site to the right page
-  accDescr: Magic links lead straight to their trip. Everyone else signs in with Google, and the server decides whether they see their own flights, one resort or everything.
+  accDescr: Magic links lead straight to their trip. Everyone else signs in with Google or a password, and the server decides whether they see their own flights, one resort or everything.
 
   open(["Someone opens<br/>the site"]) --> link{"Through a<br/>magic link?"}
 
   link -- "No" --> signedIn{"Signed in<br/>already?"}
-  signedIn -- "No" --> google("Sign in<br/>with Google")
+  signedIn -- "No" --> signIn("Sign in with<br/>Google or a<br/>password")
   signedIn -- "Yes" --> role{"Which role does<br/>the server find?"}
-  google --> role
+  signIn --> role
   role -- "Resort staff" --> ownResort("Resort Arrivals,<br/>own resort only")
   role -- "Guest or admin" --> hasTrips{"Any upcoming<br/>trips?"}
   hasTrips -- "Yes" --> flights("My Flights")
@@ -168,13 +168,29 @@ Tests are next to the code they cover. The integration tests are in `scripts/`.
 - **Resort staff see only what a pickup needs.** They get the guest's name, flight, guest count, notes,
   check-in date and confirmation number for their own resort, through a function instead of database
   access. They see the check-out date only for guests who still have to send their flight. Staff need
-  Google sign-in for it, so a guest's magic link can't open it.
+  Google sign-in for it, so neither a guest's magic link nor a password can open it.
 - **Reviewers are the admins of this demo,** so that they can try everything. A magic link only opens the
   guest side, even for an admin's own trip, so nobody can use one to get into the other pages. An admin
   who is already signed in keeps their menu when they open one.
-- **Anyone with a Google account can try the guest side.** Someone who is on no list gets a made-up trip
-  under their Google name, a week before check-in, and another one once that stay is over. They can't open
-  any resort's page or Admin. Admins do see their name there.
+- **Anyone with an email address can try the guest side.** Someone who is on no list gets a made-up trip, a
+  week before check-in, and another one once that stay is over. It is under their Google name, or "Demo Guest"
+  if they use a password. They can't open any resort's page or Admin. Admins do see their name there.
+
+### Signing in
+
+- **Google is the main way in, and a password the fallback** for guests who have no Google account or can't use
+  it. The form stays closed until they ask for it.
+- **Guests choose their password through a link that Firebase emails them,** for a new account as well as after
+  forgetting it. Only the owner of an address gets that link, so nobody can set up an account in someone else's
+  name. The tradeoff is that new guests have to open an email before they can sign in.
+- **Both ways lead to the same account.** A guest who used Google before keeps their trips when they choose a
+  password, and can go on using Google.
+- **A password doesn't count until its address is confirmed.** Firebase's public API lets anyone register one for
+  any address, without our form. The site treats such a login as signed out, and the functions give it nothing.
+- **A password only opens guest pages,** also for resort staff and admins. Someone who registered their address
+  through that API would only need them to click a confirmation email once. With Google, there is no such email.
+- **The form never says whether an address has an account.** The answer is the same for a wrong password and an
+  unknown address, and for a new and an existing account.
 
 ### The resort and Admin pages
 
@@ -205,13 +221,13 @@ Tests are next to the code they cover. The integration tests are in `scripts/`.
 - **A magic link goes straight to its trip,** and only asks first if another account is signed in.
 - **A magic link only opens the trip it was made for.** Whoever made it or was sent it can't use it to see the
   guest's stays at other resorts. Its login names that trip, and the functions and the security rules refuse
-  every other one. The tradeoff is that a guest with several trips needs Google sign-in to see them together,
-  and **My Flights** says so. A guest who had signed in with Google already keeps all their trips.
+  every other one. The tradeoff is that a guest with several trips has to sign in to see them together, and
+  **My Flights** says so. A guest who had signed in with Google or a password already keeps all their trips.
 - **Opening another link switches to its trip,** also in the tabs that are open already.
 - **Logins from before links were tied to a trip count no more.** Opening the same link again gives a new one.
 - **Cancelling a link also ends the logins it gave.** Each of them names its link as well, and the functions and
   the security rules check that it still exists. Renewing the login doesn't help. A page that is open already
-  can show the trips until it is reloaded, but nothing can be sent from it. The guest's own Google sign-in goes
+  can show the trips until it is reloaded, but nothing can be sent from it. The guest's own sign-in goes
   on working, also in a browser where they opened the link while signed in.
 - **Cancelling covers all links of a trip,** because nobody can tell them apart: only their hashes are stored.
   Admins can still do it once the flight is confirmed, as links go on working then. They can make a new one
@@ -228,9 +244,9 @@ Tests are next to the code they cover. The integration tests are in `scripts/`.
   no answer, nobody gets in. Security rules can't ask that, so **Disable Account** in Admin also saves a record
   that they check. An account that was disabled in the Firebase console instead has no such record, and can
   still read its own trips until the hour is over.
-- **Disabling an account covers all its trips** and every way in: Google, magic links and logins that are open
-  already. The trips and their pickups stay as they are, and enabling the account lets the guest sign in again.
-  Only the links that were cancelled stay that way. A page that is open already can show the trips until it is
+- **Disabling an account covers all its trips** and every way in: Google, a password, magic links and logins
+  that are open already. The trips and their pickups stay as they are, and enabling the account lets the guest
+  sign in again. Only the links that were cancelled stay that way. A page that is open already can show the trips until it is
   reloaded.
 - **An admin's account can't be disabled on the site,** so admins can't lock out each other or themselves.
   Resort staff have no trips, so they aren't in the list either. That takes the Firebase console.
@@ -305,6 +321,7 @@ a later submission is confirmed.
 The live demo runs on Firebase Hosting, Cloud Functions and Firestore. These parts are not in this
 repository:
 
+- **The ways to sign in**, Google and Email/Password, are switched on in the Firebase console.
 - **The reservation service token** is in Google Secret Manager, where only `submitFlightInfo` reads it.
 - **The deploy settings**, such as the address of the reservation service, are in files that Git ignores. A
   check before each deploy stops it if they are missing, still placeholders or meant for another project.

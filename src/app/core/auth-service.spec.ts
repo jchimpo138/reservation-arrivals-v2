@@ -70,6 +70,16 @@ describe('AuthService', () => {
     expect(authService.user()).toBeNull();
     expect(authService.signOutFailed()).toBe(false);
 
+    // Anyone can register a password for someone else's address, so that alone signs nobody in
+    const withPassword = { uid: 'u-2', providerData: [{ providerId: 'password' }] };
+    const currentUser = vi.spyOn(services.auth, 'currentUser', 'get');
+    for (const emailVerified of [false, true]) {
+      currentUser.mockReturnValue({ ...withPassword, emailVerified } as User);
+      expect((await authService.waitUntilReady())?.uid).toBe(emailVerified ? 'u-2' : undefined);
+      expect(authService.isAuthenticated()).toBe(emailVerified);
+    }
+    vi.restoreAllMocks();
+
     beforeSignOutSpy.mockClear();
     unregister();
     await authService.signOut();

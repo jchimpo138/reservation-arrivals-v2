@@ -14,7 +14,7 @@
     @case ('invalid_or_expired') {
       <h2 id="magic-link-heading">Link unavailable</h2>
       <div class="banner banner-danger" role="alert">This link has expired or isn't valid.</div>
-      <a routerLink="/login" class="btn btn-primary">Sign in with Google</a>
+      <a routerLink="/login" class="btn btn-primary">Sign In</a>
     }
 
     @case ('error') {
@@ -24,7 +24,7 @@
       </div>
       <div class="actions">
         <button type="button" class="btn btn-primary" (click)="retryAfterError()">Try Again</button>
-        <a routerLink="/login" class="btn btn-secondary">Sign in with Google</a>
+        <a routerLink="/login" class="btn btn-secondary">Sign In</a>
       </div>
     }
 

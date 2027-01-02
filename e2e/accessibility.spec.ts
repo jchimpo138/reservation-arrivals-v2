@@ -32,6 +32,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.goto('/magic-link#unknown');
       await check(page, 'Link unavailable');
       await page.goto('/login');
+      await page.getByText('Sign in with email and password instead').click();
+      await page.getByRole('button', { name: 'Email Me a Link' }).click();
+      await expect(page.getByRole('alert')).toBeVisible();
       await check(page, 'Submit your arrival flight details');
 
       await signIn(page, 'notrips@example.com');

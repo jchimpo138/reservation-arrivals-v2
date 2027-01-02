@@ -132,6 +132,28 @@
   flex-shrink: 0;
 }
 
+.password-login {
+  margin-top: 1rem;
+}
+
+.password-login summary {
+  padding-block: 0.35rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--brand-dark);
+  cursor: pointer;
+}
+
+.password-login form {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 0.6rem;
+}
+
+.password-login .banner {
+  margin: 0;
+}
+
 .auth-footnote {
   margin: 1.35rem 0 0;
   padding-top: 1rem;

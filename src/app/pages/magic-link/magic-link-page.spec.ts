@@ -120,7 +120,7 @@ describe('MagicLinkPage', () => {
     expect(signInWithMagicCustomToken).not.toHaveBeenCalled();
   });
 
-  it('shows unavailable notice with Google sign-in button for malformed codes', async () => {
+  it('shows unavailable notice with sign-in button for malformed codes', async () => {
     const { fixture, redeemMagicLink } = setup({
       code: 'short-invalid',
       currentUser: null,
@@ -130,7 +130,7 @@ describe('MagicLinkPage', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(redeemMagicLink).not.toHaveBeenCalled();
     expect(el.textContent).toContain("This link has expired or isn't valid.");
-    expect(el.querySelector('a')?.textContent?.trim()).toBe('Sign in with Google');
+    expect(el.querySelector('a')?.textContent?.trim()).toBe('Sign In');
   });
 
   it('opens another link that is pasted into the same tab, and ignores the answer to the first', async () => {

@@ -66,7 +66,7 @@ export class AdminPage {
     heading: 'Cancel Magic Links for',
     question:
       'Every link that was made for this trip stops working, and whoever signed in with one is ' +
-      'signed out. The guest can still sign in with Google.',
+      'signed out. The guest can still sign in with Google or a password.',
     confirm: 'Cancel Links',
     busy: 'Cancelling…',
     keep: 'Keep Links',
@@ -80,7 +80,7 @@ export class AdminPage {
   private readonly disableAccount: Confirmation = {
     heading: 'Disable Account of',
     question:
-      "The guest is signed out and can't sign in again, with Google or a magic link, until an admin " +
+      "The guest is signed out and can't sign in again, not even with a magic link, until an admin " +
       'enables the account. This covers every trip of the account. The trips and their pickups stay ' +
       'as they are.',
     confirm: 'Disable Account',
@@ -95,8 +95,7 @@ export class AdminPage {
   };
   private readonly enableAccount: Confirmation = {
     heading: 'Enable Account of',
-    question:
-      "The guest can sign in again, with Google or with a magic link that wasn't cancelled.",
+    question: "The guest can sign in again, also with a magic link that wasn't cancelled.",
     confirm: 'Enable Account',
     busy: 'Enabling…',
     keep: 'Go Back',

@@ -13,18 +13,18 @@ export interface Access {
 }
 
 /**
- * Whether the account's owner signed in: with Google, or through a magic link that they opened while
- * signed in that way. Any other link may be in someone else's hands, so it only opens guest pages.
+ * Whether the account's owner signed in with Google, also if they then opened a magic link to their own
+ * trip. Everything else only opens guest pages: any other link may be in someone else's hands, and
+ * Firebase lets anyone register a password for an address that isn't theirs.
  */
-export function isOwnSignIn({ token }: NonNullable<CallableRequest['auth']>): boolean {
+export function isGoogleSignIn({ token }: NonNullable<CallableRequest['auth']>): boolean {
   return token.firebase.sign_in_provider === 'google.com' || token[OWN_LINK_CLAIM] === true;
 }
 
 /**
  * What the caller may see besides their own trips. Everyone is a guest unless their email is on the
- * list of reviewers, who are the admins of this demo, or of a resort's staff. Staff need Google
- * sign-in, because a guest's magic link must never open other guests' arrivals. A reviewer who opens
- * a link to their own trip while signed in keeps every page.
+ * list of reviewers, who are the admins of this demo, or of a resort's staff, and they signed in with
+ * Google. A reviewer who opens a link to their own trip after that keeps every page.
  */
 export async function readAccess(request: CallableRequest): Promise<Access> {
   const auth = await requireSession(request);
@@ -41,7 +41,7 @@ export async function readAccess(request: CallableRequest): Promise<Access> {
     db.collection('reviewerClaims').doc(id),
     db.collection('resortStaff').doc(id),
   );
-  if (reviewer.exists && isOwnSignIn(auth)) {
+  if (reviewer.exists && isGoogleSignIn(auth)) {
     return { uid, role: 'admin', resorts: RESORTS };
   }
   const resort = RESORTS.find(({ name }) => name === staff.data()?.['resortName']);

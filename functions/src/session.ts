@@ -5,7 +5,7 @@ import { LINK_CLAIM, type LinkClaim } from '../../shared/flight-info.schema';
 
 type Session = NonNullable<CallableRequest['auth']>;
 
-/** Marks the login token of a magic link that its owner opened while they were already signed in. */
+/** Marks the login token of a magic link that its owner opened while signed in with Google. */
 export const OWN_LINK_CLAIM = 'ownLink';
 
 function readLinkClaim({ token }: Session): LinkClaim | undefined {

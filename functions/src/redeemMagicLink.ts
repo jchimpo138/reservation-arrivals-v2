@@ -9,10 +9,10 @@ import {
   type LinkClaim,
   type RedeemMagicLinkResponse,
 } from '../../shared/flight-info.schema';
-import { isOwnSignIn } from './accessibleResorts';
+import { isGoogleSignIn } from './accessibleResorts';
 import { isStayOver } from './activeTrip';
 import { newActivity } from './activity';
-import { disabledAccountRef, isSessionActive, OWN_LINK_CLAIM } from './session';
+import { disabledAccountRef, isFromLink, isSessionActive, OWN_LINK_CLAIM } from './session';
 import { SITE_ORIGINS } from './siteOrigins';
 
 interface MagicLinkDoc {
@@ -62,13 +62,14 @@ export const redeemMagicLink = onCall(
     // Anyone can hold a link, even one that an admin made for their own trip, so it only opens that
     // trip. An owner who is already signed in keeps everything they have
     const { auth } = request;
-    const isOwnLink = auth?.uid === uid && isOwnSignIn(auth) && (await isSessionActive(auth));
+    const isOwner = auth?.uid === uid && !isFromLink(auth) && (await isSessionActive(auth));
+    const ownerClaims = isOwner && isGoogleSignIn(auth) ? { [OWN_LINK_CLAIM]: true } : {};
 
     // Cancelling the link also ends the logins it gave, but not one that the owner had already
     const claim: LinkClaim = { id: tokenHash, legID };
     const customToken = await getAuth().createCustomToken(
       uid,
-      isOwnLink ? { [OWN_LINK_CLAIM]: true } : { [LINK_CLAIM]: claim },
+      isOwner ? ownerClaims : { [LINK_CLAIM]: claim },
     );
 
     // The guest gets in even if this can't be logged

@@ -38,7 +38,8 @@ guest's trips, magic links, the resort's arrivals and the Admin pages.
 
 **Guests**
 
-- Sign in with Google, or open a magic link that goes straight to their trip and opens no other
+- Sign in with Google, or with an email address and a password
+- Open a magic link that goes straight to their trip and opens no other
 - See the trips that still need flight details first, and edit a confirmed flight until check-out
 - Pick an airline from suggestions, which fills in the start of the flight number. Typing the whole number
   works too
@@ -74,6 +75,7 @@ guest's trips, magic links, the resort's arrivals and the Admin pages.
 - A disabled account or a revoked login is refused at the next request, not when its login token runs out.
   An admin's account can't be disabled on the site, so no admin can lock out another
 - A magic link only opens the trip it was made for
+- A password only opens guest pages, and doesn't count until its email address is confirmed
 - Only our own site's pages can call the functions from a browser
 - Firestore holds magic links and email addresses only as hashes
 - Each trip allows at most 10 submissions an hour, which protects the reservation service from being flooded
@@ -91,7 +93,8 @@ guest's trips, magic links, the resort's arrivals and the Admin pages.
 ## Try the live demo
 
 Sign in with Google. If your email is on the reviewer list, you can open everything and have six trips of your
-own. An account that isn't on any list gets the guest side, with one trip.
+own. An account that isn't on any list gets the guest side, with one trip. So does an email address with a
+password, for which Firebase first sends you a link.
 
 1. Under **My Flights**, open a trip and submit a flight.
 2. Under **Resort Arrivals**, open that trip's resort to see the pickup.
@@ -123,9 +126,12 @@ Wait until the terminal shows `Local: http://localhost:4200/`. Then open <http:/
 Nothing you submit leaves your computer. Try flight number `DL1482` for a success, `ZZ422` for a rejection or
 `ZZ9999` for a lost reply.
 
+No emails are sent either. The link to choose a password appears in the terminal, where you replace
+`NEW_PASSWORD_HERE` with the password you want.
+
 ## Tests
 
-More than 300 automated tests cover the pages, the functions and the security rules. Eight more use the whole
+More than 300 automated tests cover the pages, the functions and the security rules. Nine more use the whole
 site in Chrome, and check every page with axe in light and dark mode.
 
 ```bash
@@ -142,7 +148,7 @@ GitHub Actions runs all of these on every push, and builds the site for producti
 
 ```mermaid
 flowchart LR
-  Browser["Angular app"] -- "Google sign-in or custom token" --> Auth["Firebase Auth"]
+  Browser["Angular app"] -- "Google, password or custom token" --> Auth["Firebase Auth"]
   Browser -- "live updates, read only" --> DB[("Firestore")]
   Browser -- "callable functions" --> Fn["Cloud Functions"]
   Fn -- "all writes" --> DB
