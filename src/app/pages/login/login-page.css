@@ -202,6 +202,41 @@
   margin: 0;
 }
 
+.password-login h3 {
+  margin-bottom: 0;
+  font-size: 1.2rem;
+  color: var(--brand-dark);
+}
+
+/* Closer to what it explains than the fields are to each other */
+.password-login h3 + .field-hint {
+  margin-top: -0.5rem;
+}
+
+.text-button {
+  justify-self: start;
+  min-height: 1.75rem;
+  padding: 0.2rem 0;
+  border: 0;
+  background: none;
+  color: var(--brand-dark);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.new-guest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border-subtle);
+  color: var(--ink-body);
+}
+
 .auth-footnote {
   margin: 1.35rem 0 0;
   padding-top: 1rem;

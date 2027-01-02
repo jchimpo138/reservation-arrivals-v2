@@ -9,9 +9,11 @@ import {
 } from '@angular/core';
 import { FirebaseError } from 'firebase/app';
 import {
+  type ActionCodeSettings,
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
   onAuthStateChanged,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithCustomToken,
   signInWithEmailAndPassword,
@@ -31,6 +33,10 @@ function keepConfirmed(user: User | null): User | null {
     user?.emailVerified === false &&
     user.providerData.some(({ providerId }) => providerId === 'password');
   return isUnconfirmed ? null : user;
+}
+
+function readCode(error: unknown): string | undefined {
+  return (error as { code?: string } | null)?.code;
 }
 
 @Service()
@@ -110,22 +116,56 @@ export class AuthService {
   }
 
   /**
-   * Emails a link to choose a password, which also confirms the address. It is for new guests as well
-   * as for those who signed in with Google before, who keep their account and its trips.
+   * Creates an account and emails a link to confirm the address, as the password doesn't count before.
+   * If the address has an account already, such as with Google, its owner gets a link to choose a
+   * password for that one instead. Whoever filled in the form doesn't learn of it.
    */
-  async emailPasswordLink(email: string): Promise<void> {
+  async createPasswordAccount(email: string, password: string): Promise<void> {
     const { auth } = this.firebase;
     try {
-      // Firebase only sends the link to an account that exists. Nobody knows this first password
-      await createUserWithEmailAndPassword(auth, email, crypto.randomUUID());
-      await firebaseSignOut(auth);
+      const { user } = await createUserWithEmailAndPassword(auth, email, password);
+      await this.emailConfirmationLink(user);
     } catch (error: unknown) {
-      if ((error as { code?: string } | null)?.code !== 'auth/email-already-in-use') {
+      if (readCode(error) !== 'auth/email-already-in-use') {
+        throw error;
+      }
+      await this.emailPasswordLink(email);
+    }
+  }
+
+  /** Firebase only sends the link for someone who knows the password. */
+  async resendConfirmationLink(email: string, password: string): Promise<void> {
+    const { auth } = this.firebase;
+    const { user } = await signInWithEmailAndPassword(auth, email, password);
+    await this.emailConfirmationLink(user);
+  }
+
+  private async emailConfirmationLink(user: User): Promise<void> {
+    try {
+      await sendEmailVerification(user, this.emailSettings());
+    } finally {
+      await firebaseSignOut(this.firebase.auth);
+    }
+  }
+
+  /**
+   * Emails a link to choose a password, which also confirms the address. A guest who signed in with
+   * Google before keeps that account and its trips. Nothing is sent to an address without an account.
+   */
+  async emailPasswordLink(email: string): Promise<void> {
+    try {
+      await sendPasswordResetEmail(this.firebase.auth, email, this.emailSettings());
+    } catch (error: unknown) {
+      // Firebase only says so if the project lets it, and the site never does
+      if (readCode(error) !== 'auth/user-not-found') {
         throw error;
       }
     }
-    const { origin } = this.document.location;
-    await sendPasswordResetEmail(auth, email, { url: `${origin}/login?with=password` });
+  }
+
+  /** Where the links in the emails lead back to. */
+  private emailSettings(): ActionCodeSettings {
+    return { url: `${this.document.location.origin}/login?with=password` };
   }
 
   async signInWithMagicCustomToken(customToken: string): Promise<User> {

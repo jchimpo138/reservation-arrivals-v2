@@ -94,8 +94,8 @@ guest's trips, magic links, the resort's arrivals and the Admin pages.
 ## Try the live demo
 
 Sign in with Google. If your email is on the reviewer list, you can open everything and have six trips of your
-own. An account that isn't on any list gets the guest side, with one trip. So does an email address with a
-password, for which Firebase first sends you a link.
+own. An account that isn't on any list gets the guest side, with one trip. So does an account with an email
+address and a password, once you open the link that Firebase sends to confirm the address.
 
 In production, guests would only come here because the CRM already has their reservation. The demo has no CRM, so
 it creates a trip at the first sign-in in place of that lookup.
@@ -130,12 +130,12 @@ Wait until the terminal shows `Local: http://localhost:4200/`. Then open <http:/
 Nothing you submit leaves your computer. Try flight number `DL1482` for a success, `ZZ422` for a rejection or
 `ZZ9999` for a lost reply.
 
-No emails are sent either. The link to choose a password appears in the terminal, where you replace
-`NEW_PASSWORD_HERE` with the password you want.
+No emails are sent either. The links to confirm an address or to choose a new password appear in the terminal.
+In the second one, replace `NEW_PASSWORD_HERE` with the password you want.
 
 ## Tests
 
-More than 300 automated tests cover the pages, the functions and the security rules. Nine more use the whole
+More than 300 automated tests cover the pages, the functions and the security rules. Ten more use the whole
 site in Chrome, and check every page with axe in light and dark mode.
 
 ```bash

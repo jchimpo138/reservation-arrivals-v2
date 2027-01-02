@@ -195,17 +195,18 @@ Tests are next to the code they cover. The integration tests are in `scripts/`.
 
 - **Google is the main way in, and a password the fallback** for guests who have no Google account or can't use
   it. The form stays closed until they ask for it.
-- **Guests choose their password through a link that Firebase emails them,** for a new account as well as after
-  forgetting it. Only the owner of an address gets that link, so nobody can set up an account in someone else's
-  name. The tradeoff is that new guests have to open an email before they can sign in.
+- **Creating an account and a forgotten password are separate steps,** so that a new guest doesn't get an email
+  about resetting a password they never had. They choose one in the form, and a link confirms their address.
+- **A password doesn't count until its address is confirmed.** Anyone can register one for an address that isn't
+  theirs, in the form or through Firebase's public API. The site treats such a login as signed out, and the
+  functions give it nothing. Who signs in too soon is told so, and can have the link sent again.
+- **A password only opens guest pages,** also for resort staff and admins. Someone who registered their address
+  would only need them to click the link to confirm it once. With Google, there is no such email.
 - **Both ways lead to the same account.** A guest who used Google before keeps their trips when they choose a
   password, and can go on using Google.
-- **A password doesn't count until its address is confirmed.** Firebase's public API lets anyone register one for
-  any address, without our form. The site treats such a login as signed out, and the functions give it nothing.
-- **A password only opens guest pages,** also for resort staff and admins. Someone who registered their address
-  through that API would only need them to click a confirmation email once. With Google, there is no such email.
 - **The form never says whether an address has an account.** The answer is the same for a wrong password and an
-  unknown address, and for a new and an existing account.
+  unknown address, and for a new and an existing account. Creating an account that exists already sends its
+  owner a link to choose a password for that one.
 
 ### The resort and Admin pages
 

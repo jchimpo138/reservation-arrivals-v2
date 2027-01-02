@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { type APIRequestContext, expect, type Locator, type Page, test } from '@playwright/test';
 import { signIn } from './sign-in';
 import { environment as emulator } from '../src/environments/environment.emulator';
 
@@ -185,25 +185,38 @@ test('shows only the trip of a magic link, and follows the guest to their next l
   await context.close();
 });
 
-test('signs in without Google, with a password that the guest chose through an emailed link', async ({
+const AUTH_EMULATOR = `http://${emulator.emulatorHost}:${emulator.emulatorPorts.auth}`;
+const openPasswordForm = (page: Page) =>
+  page.getByText('Sign in or create an account with email').click();
+
+async function enterLogin(page: Page, email: string, password: string): Promise<void> {
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+}
+
+async function signInWithPassword(page: Page, email: string, password: string): Promise<void> {
+  await enterLogin(page, email, password);
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+}
+
+/** The last email that Firebase would have sent to an address. */
+async function readEmail(request: APIRequestContext, address: string) {
+  const sent = await request.get(
+    `${AUTH_EMULATOR}/emulator/v1/projects/${emulator.firebase.projectId}/oobCodes`,
+  );
+  const { oobCodes } = (await sent.json()) as {
+    oobCodes: { email: string; requestType: string; oobLink: string }[];
+  };
+  return oobCodes.filter(({ email }) => email === address).at(-1);
+}
+
+test('creates an account without Google, which opens once its address is confirmed', async ({
   page,
   request,
 }) => {
-  const auth = `http://${emulator.emulatorHost}:${emulator.emulatorPorts.auth}`;
-  const email = 'no.google@example.com';
-  const emailField = page.getByLabel('Email', { exact: true });
-  const signInWith = async (password: string) => {
-    await emailField.fill(email);
-    await page.getByLabel('Password', { exact: true }).fill(password);
-    await page.getByRole('button', { name: 'Sign In', exact: true }).click();
-  };
-
-  // Someone else registered the address first. They don't get in, as it was never confirmed
-  await request.post(`${auth}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=any`, {
-    data: { email, password: 'not the guest' },
-  });
+  const login = ['no.google@example.com', 'chosen by the guest'] as const;
   await page.goto('/login');
-  const opener = page.getByText('Sign in with email and password instead');
+  const opener = page.getByText('Sign in or create an account with email');
   const animationsEnd = () =>
     page.evaluate(() =>
       Promise.allSettled(document.getAnimations().map((animation) => animation.finished)),
@@ -211,34 +224,86 @@ test('signs in without Google, with a password that the guest chose through an e
   await expect(opener).toBeVisible();
   await animationsEnd();
   const place = await opener.boundingBox();
-  await opener.click();
-  await expect(emailField).toBeVisible();
+  await openPasswordForm(page);
+  await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
   await animationsEnd();
   expect(await opener.boundingBox()).toEqual(place); // The form opens below it, and nothing jumps
-  await page.getByRole('button', { name: 'Email Me a Link' }).click();
-  await expect(page.getByRole('alert')).toHaveText('Please enter your email address.');
-  await expect(emailField).toBeFocused();
-  await signInWith('not the guest');
-  await expect(page.getByRole('alert')).toContainText("don't match");
-  await expect(page.getByRole('button', { name: 'Sign Out', exact: true })).toBeHidden();
 
-  await page.getByRole('button', { name: 'Email Me a Link' }).click();
-  await expect(page.getByRole('status')).toContainText(`We sent a link to ${email}.`);
-  const sent = await request.get(
-    `${auth}/emulator/v1/projects/${emulator.firebase.projectId}/oobCodes`,
-  );
-  const { oobCodes } = (await sent.json()) as { oobCodes: { email: string; oobLink: string }[] };
-  const { oobLink } = oobCodes.find((mail) => mail.email === email)!;
-  await page.goto(`${oobLink}&newPassword=chosen-by-the-guest`);
+  // The second click of a double-click lands on the next step, and does nothing there
+  await page.getByRole('button', { name: 'Create an Account' }).dblclick();
+  await expect(heading(page, 'Create your account')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to Sign In' }).dblclick();
+  await expect(heading(page, 'Create your account')).toBeHidden();
+  await expect(page.getByRole('alert')).toBeHidden();
+  await page.getByRole('button', { name: 'Create an Account' }).click();
+  await expect(page.getByLabel('Email', { exact: true })).toBeFocused();
+  await enterLogin(page, ...login);
+  await page.getByRole('button', { name: 'Create Account' }).click();
+  await expect(page.getByRole('status')).toContainText(`We sent a link to ${login[0]}.`);
+
+  // Too soon. The form still has the password, and sends the email again
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Please confirm your email address first.');
+  await expect(page.getByRole('button', { name: 'Sign Out', exact: true })).toBeHidden();
+  const firstEmail = await readEmail(request, login[0]);
+  await page.getByRole('button', { name: 'Send the Link Again' }).click();
+  await expect(page.getByRole('status')).toContainText(`We sent a link to ${login[0]}.`);
+  const secondEmail = await readEmail(request, login[0]);
+  expect(secondEmail?.requestType).toBe('VERIFY_EMAIL'); // Nothing about resetting a password
+  expect(secondEmail).not.toEqual(firstEmail);
 
   // Firebase brings them back to the open form
+  await page.goto(secondEmail!.oobLink);
   await expect(page).toHaveURL(/\/login\?with=password$/);
-  await signInWith('chosen-by-the-guest');
+  await signInWithPassword(page, ...login);
   await expect(heading(page, 'Action Needed')).toBeVisible();
   await expect(page.getByRole('article')).toHaveCount(1);
   await expect(menu(page)).toHaveText(['My Flights']);
   await page.reload();
   await expect(page.getByRole('article')).toHaveCount(1);
+});
+
+test('lets only the owner of an address choose its password, and never says who has an account', async ({
+  page,
+  request,
+}) => {
+  const email = 'forgetful@example.com';
+  const askForLink = async (address: string) => {
+    await page.getByRole('button', { name: 'Forgot password?' }).click();
+    await page.getByLabel('Email', { exact: true }).fill(address);
+    await page.getByRole('button', { name: 'Email Me a Link' }).click();
+    await expect(page.getByRole('status')).toContainText(`If there is an account for ${address}`);
+  };
+
+  // Someone else registered the address first. They don't get in, as it was never confirmed
+  await request.post(`${AUTH_EMULATOR}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=any`, {
+    data: { email, password: 'not the guest' },
+  });
+  await page.goto('/login');
+  await openPasswordForm(page);
+  await signInWithPassword(page, email, 'not the guest');
+  await expect(page.getByRole('alert')).toContainText('Please confirm your email address first.');
+
+  // The owner finds out by email only, both here and when creating the account
+  await askForLink('nobody@example.com');
+  expect(await readEmail(request, 'nobody@example.com')).toBeUndefined();
+  await askForLink(email);
+  const firstEmail = await readEmail(request, email);
+  expect(firstEmail?.requestType).toBe('PASSWORD_RESET');
+  await page.getByRole('button', { name: 'Create an Account' }).click();
+  await enterLogin(page, email, 'not their password yet');
+  await page.getByRole('button', { name: 'Create Account' }).click();
+  await expect(page.getByRole('status')).toContainText(`We sent a link to ${email}.`);
+  const secondEmail = await readEmail(request, email);
+  expect(secondEmail?.requestType).toBe('PASSWORD_RESET');
+  expect(secondEmail).not.toEqual(firstEmail);
+
+  await page.goto(`${secondEmail!.oobLink}&newPassword=chosen-by-the-owner`);
+  await expect(page).toHaveURL(/\/login\?with=password$/);
+  await signInWithPassword(page, email, 'not the guest');
+  await expect(page.getByRole('alert')).toContainText("don't match");
+  await signInWithPassword(page, email, 'chosen-by-the-owner');
+  await expect(heading(page, 'Action Needed')).toBeVisible();
 });
 
 test('shuts out an account that an admin disabled, until it is enabled again', async ({

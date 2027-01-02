@@ -72,9 +72,12 @@
 
         @if (!forResort) {
           <details class="password-login" [open]="usesPassword">
-            <summary>Sign in with email and password instead</summary>
+            <summary>Sign in or create an account with email</summary>
             <form [formRoot]="passwordForm">
-              <p class="field-hint">For guests. Resort staff and admins have to use Google.</p>
+              @if (stepTexts().heading; as heading) {
+                <h3>{{ heading }}</h3>
+              }
+              <p class="field-hint">{{ stepTexts().hint }}</p>
 
               <div class="form-field">
                 <label for="login-email">Email</label>
@@ -94,60 +97,90 @@
                   </p>
                 }
               </div>
-              <div class="form-field">
-                <label for="login-password">Password</label>
-                <input
-                  id="login-password"
-                  type="password"
-                  autocomplete="current-password"
-                  [formField]="passwordForm.password"
-                  [attr.aria-invalid]="shownProblem?.at === 'passwordField' ? 'true' : null"
-                  [attr.aria-describedby]="
-                    shownProblem?.at === 'passwordField' ? 'err-login-password' : null
-                  "
-                />
-                @if (shownProblem?.at === 'passwordField') {
-                  <p id="err-login-password" class="field-error" role="alert">
-                    {{ shownProblem?.text }}
-                  </p>
-                }
-              </div>
+              @if (step() !== 'forgot') {
+                <div class="form-field">
+                  <label for="login-password">Password</label>
+                  <input
+                    id="login-password"
+                    type="password"
+                    [attr.autocomplete]="step() === 'create' ? 'new-password' : 'current-password'"
+                    [formField]="passwordForm.password"
+                    [attr.aria-invalid]="shownProblem?.at === 'passwordField' ? 'true' : null"
+                    [attr.aria-describedby]="
+                      shownProblem?.at === 'passwordField'
+                        ? 'err-login-password'
+                        : step() === 'create'
+                          ? 'login-password-hint'
+                          : null
+                    "
+                  />
+                  @if (shownProblem?.at === 'passwordField') {
+                    <p id="err-login-password" class="field-error" role="alert">
+                      {{ shownProblem?.text }}
+                    </p>
+                  } @else if (step() === 'create') {
+                    <p id="login-password-hint" class="field-hint">
+                      At least {{ minPasswordLength }} characters.
+                    </p>
+                  }
+                </div>
+              }
               <button
                 type="submit"
                 class="btn btn-primary"
                 [attr.aria-disabled]="running() !== null"
+                (click)="skipSecondClick($event)"
               >
-                {{ running() === 'password' ? 'Signing in…' : 'Sign In' }}
+                {{ running() === 'form' ? stepTexts().busy : stepTexts().button }}
               </button>
-              @if (shownProblem?.at === 'password') {
+              @if (shownProblem?.at === 'form') {
                 <div class="banner banner-danger" role="alert" animate.enter="motion-banner-in">
                   {{ shownProblem?.text }}
                 </div>
+              }
+              @if (notice(); as text) {
+                <div class="banner banner-success" role="status" animate.enter="motion-banner-in">
+                  {{ text }}
+                </div>
+              }
+              @if (canResend()) {
+                <button
+                  type="button"
+                  class="btn btn-secondary"
+                  [attr.aria-disabled]="running() !== null"
+                  (click)="resendConfirmationLink()"
+                >
+                  {{ running() === 'resend' ? 'Sending…' : 'Send the Link Again' }}
+                </button>
               }
 
-              <p id="password-link-hint" class="field-hint">
-                New here, or forgot your password? Enter your email above, and we'll send you a link
-                to choose one.
-              </p>
-              <button
-                type="button"
-                class="btn btn-secondary"
-                aria-describedby="password-link-hint"
-                [attr.aria-disabled]="running() !== null"
-                (click)="emailPasswordLink()"
-              >
-                {{ running() === 'link' ? 'Sending…' : 'Email Me a Link' }}
-              </button>
-              @if (shownProblem?.at === 'link') {
-                <div class="banner banner-danger" role="alert" animate.enter="motion-banner-in">
-                  {{ shownProblem?.text }}
+              @if (step() === 'signIn') {
+                <button
+                  type="button"
+                  class="text-button"
+                  (click)="$event.detail < 2 && show('forgot')"
+                >
+                  Forgot password?
+                </button>
+                <div class="new-guest">
+                  <span id="new-guest-hint">New here?</span>
+                  <button
+                    type="button"
+                    class="btn btn-secondary"
+                    aria-describedby="new-guest-hint"
+                    (click)="$event.detail < 2 && show('create')"
+                  >
+                    Create an Account
+                  </button>
                 </div>
-              }
-              @if (linkSentTo(); as address) {
-                <div class="banner banner-success" role="status" animate.enter="motion-banner-in">
-                  We sent a link to {{ address }}. Open it to choose your password, then sign in
-                  here. If it doesn't arrive, check your spam folder.
-                </div>
+              } @else {
+                <button
+                  type="button"
+                  class="text-button"
+                  (click)="$event.detail < 2 && show('signIn')"
+                >
+                  Back to Sign In
+                </button>
               }
             </form>
           </details>

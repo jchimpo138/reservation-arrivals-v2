@@ -32,9 +32,20 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.goto('/magic-link#unknown');
       await check(page, 'Link unavailable');
       await page.goto('/login');
-      await page.getByText('Sign in with email and password instead').click();
-      await page.getByRole('button', { name: 'Email Me a Link' }).click();
-      await expect(page.getByRole('alert')).toBeVisible();
+      await page.getByText('Sign in or create an account with email').click();
+      for (const [step, button] of [
+        ['Create an Account', 'Create Account'],
+        ['Forgot password?', 'Email Me a Link'],
+      ]) {
+        await page.getByRole('button', { name: step }).click();
+        await page.getByRole('button', { name: button }).click();
+        await expect(page.getByRole('alert')).toBeVisible();
+        await check(
+          page,
+          step === 'Forgot password?' ? 'Forgot your password?' : 'Create your account',
+        );
+        await page.getByRole('button', { name: 'Back to Sign In' }).click();
+      }
       await check(page, 'Submit your arrival flight details');
 
       await signIn(page, 'notrips@example.com');

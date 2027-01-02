@@ -12,6 +12,10 @@ describe('LoginPage', () => {
   function setup(signInImpl: () => Promise<unknown>, queryParams = {}) {
     const signInWithGoogle = vi.fn(signInImpl);
     const signInWithPassword = vi.fn<(...login: string[]) => Promise<unknown>>(signInImpl);
+    const createPasswordAccount = vi.fn<AuthService['createPasswordAccount']>().mockResolvedValue();
+    const resendConfirmationLink = vi
+      .fn<AuthService['resendConfirmationLink']>()
+      .mockResolvedValue();
     const emailPasswordLink = vi.fn<AuthService['emailPasswordLink']>().mockResolvedValue();
     const status = signal<TripsLoadStatus>('idle');
     const findStaffPage = vi.fn<ResortsService['findStaffPage']>().mockResolvedValue(null);
@@ -22,7 +26,13 @@ describe('LoginPage', () => {
         provideRouter([]),
         {
           provide: AuthService,
-          useValue: { signInWithGoogle, signInWithPassword, emailPasswordLink },
+          useValue: {
+            signInWithGoogle,
+            signInWithPassword,
+            createPasswordAccount,
+            resendConfirmationLink,
+            emailPasswordLink,
+          },
         },
         { provide: TripsService, useValue: { status } },
         { provide: ResortsService, useValue: { findStaffPage } },
@@ -41,6 +51,8 @@ describe('LoginPage', () => {
       fixture,
       signInWithGoogle,
       signInWithPassword,
+      createPasswordAccount,
+      resendConfirmationLink,
       emailPasswordLink,
       navigateSpy,
       status,
@@ -52,12 +64,18 @@ describe('LoginPage', () => {
   function findPasswordForm(fixture: ComponentFixture<LoginPage>) {
     const details = (fixture.nativeElement as HTMLElement).querySelector('details')!;
     const [email, password] = details.querySelectorAll('input');
-    const [signIn, sendLink] = details.querySelectorAll('button');
+    const signIn = details.querySelector<HTMLButtonElement>('[type="submit"]')!;
     const enter = (input: HTMLInputElement, value: string) => {
       input.value = value;
       input.dispatchEvent(new Event('input'));
     };
-    return { details, email, password, signIn, sendLink, enter };
+    const press = async (label: string) => {
+      const buttons = Array.from(details.querySelectorAll('button'));
+      buttons.find((button) => button.textContent?.trim() === label)!.click();
+      await fixture.whenStable();
+    };
+    const read = (selector: string) => details.querySelector(selector)?.textContent?.trim();
+    return { details, email, password, signIn, enter, press, read };
   }
 
   it('wakes what signing in needs first, while the visitor picks an account', () => {
@@ -180,8 +198,8 @@ describe('LoginPage', () => {
     expect(navigateSpy).toHaveBeenCalledExactlyOnceWith(['/trips']);
   });
 
-  it("never says which of email and password is wrong, or that the address isn't confirmed", async () => {
-    for (const code of ['invalid-credential', 'user-not-found', 'unverified-email']) {
+  it('never says which of email and password is wrong', async () => {
+    for (const code of ['invalid-credential', 'user-not-found']) {
       const { fixture, navigateSpy } = setup(() => Promise.reject({ code: `auth/${code}` }));
       await fixture.whenStable();
       const { details, email, password, signIn, enter } = findPasswordForm(fixture);
@@ -196,25 +214,101 @@ describe('LoginPage', () => {
     }
   });
 
-  it('emails a link to choose a password, for which the email is enough', async () => {
-    const { fixture, emailPasswordLink } = setup(() => Promise.resolve(), { with: 'password' });
+  it('creates an account, then waits at the sign-in until the address is confirmed', async () => {
+    const { fixture, createPasswordAccount, signInWithPassword } = setup(() => Promise.resolve());
     await fixture.whenStable();
-    const { details, email, sendLink, enter } = findPasswordForm(fixture);
-    expect(details.open).toBe(true); // Where the link leads back to
+    const { details, email, password, enter, press, read } = findPasswordForm(fixture);
+    await press('Create an Account');
+    expect(read('h3')).toBe('Create your account');
+    expect(password.autocomplete).toBe('new-password'); // Has the browser suggest one
+    expect(read(`#${password.getAttribute('aria-describedby')}`)).toBe('At least 8 characters.');
 
     enter(email, 'guest@example.com');
-    sendLink.click();
-    await fixture.whenStable();
-    expect(emailPasswordLink).toHaveBeenCalledExactlyOnceWith('guest@example.com');
-    expect(details.querySelector('[role="status"]')?.textContent).toContain(
-      'We sent a link to guest@example.com.',
-    );
+    enter(password, '7 chars');
+    await press('Create Account');
+    expect(read('[role="alert"]')).toBe('Please choose at least 8 characters.');
+    expect(createPasswordAccount).not.toHaveBeenCalled();
 
-    emailPasswordLink.mockRejectedValueOnce({ code: 'auth/too-many-requests' });
-    sendLink.click();
+    enter(password, 'a good password');
+    createPasswordAccount.mockRejectedValueOnce(new Error('network'));
+    await press('Create Account');
+    expect(read('[role="alert"]')).toContain('Unable to create your account right now.');
+    expect(read('h3')).toBe('Create your account');
+
+    await press('Create Account');
+    expect(createPasswordAccount).toHaveBeenLastCalledWith('guest@example.com', 'a good password');
+    expect(read('[role="status"]')).toContain('We sent a link to guest@example.com.');
+    expect(read('[type="submit"]')).toBe('Sign In');
+    expect(details.querySelector('h3')).toBeNull();
+    expect(signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it('sends the link to confirm the address again to a guest who signs in too soon', async () => {
+    const { fixture, resendConfirmationLink, signInWithPassword, navigateSpy } = setup(() =>
+      Promise.reject({ code: 'auth/unverified-email' }),
+    );
     await fixture.whenStable();
-    expect(details.querySelector('[role="status"]')).toBeNull();
-    expect(details.querySelector('[role="alert"]')?.textContent).toContain('Too many attempts.');
+    const { email, password, enter, press, read } = findPasswordForm(fixture);
+    enter(email, 'guest@example.com');
+    enter(password, 'a good password');
+    await press('Sign In');
+    expect(read('[role="alert"]')).toContain('Please confirm your email address first.');
+    expect(navigateSpy).not.toHaveBeenCalled();
+
+    resendConfirmationLink.mockRejectedValueOnce({ code: 'auth/too-many-requests' });
+    await press('Send the Link Again');
+    expect(read('[role="alert"]')).toContain('Too many attempts.');
+
+    await press('Send the Link Again'); // Still there
+    expect(resendConfirmationLink).toHaveBeenLastCalledWith('guest@example.com', 'a good password');
+    expect(read('[role="alert"]')).toBeUndefined();
+    expect(read('[role="status"]')).toContain('We sent a link to guest@example.com.');
+
+    signInWithPassword.mockRejectedValue({ code: 'auth/wrong-password' });
+    await press('Sign In');
+    expect(read('[role="status"]')).toBeUndefined();
+    await expect(press('Send the Link Again')).rejects.toThrow(); // Not about that any more
+  });
+
+  it('emails a link to choose a new password, for which the email is enough', async () => {
+    const { fixture, emailPasswordLink } = setup(() => Promise.resolve(), { with: 'password' });
+    await fixture.whenStable();
+    const { details, email, password, enter, press, read } = findPasswordForm(fixture);
+    expect(details.open).toBe(true); // Where the link leads back to
+
+    enter(password, 'a wrong password');
+    await press('Forgot password?');
+    expect(details.querySelectorAll('input')).toHaveLength(1);
+    await press('Email Me a Link');
+    expect(read('[role="alert"]')).toBe('Please enter your email address.');
+    enter(email, 'guest@example.com');
+    emailPasswordLink.mockRejectedValueOnce({ code: 'auth/too-many-requests' });
+    await press('Email Me a Link');
+    expect(read('[role="alert"]')).toContain('Too many attempts.');
+
+    await press('Email Me a Link');
+    expect(emailPasswordLink).toHaveBeenLastCalledWith('guest@example.com');
+    expect(read('[role="status"]')).toContain('If there is an account for guest@example.com');
+    expect(findPasswordForm(fixture).password.value).toBe(''); // The old one is of no use
+  });
+
+  it('goes back to the sign-in with the email kept, and ignores a double-click', async () => {
+    const { fixture } = setup(() => Promise.resolve());
+    await fixture.whenStable();
+    const { details, email, enter, press, read } = findPasswordForm(fixture);
+    enter(email, 'guest@example.com');
+    await press('Create an Account');
+    for (const selector of ['.text-button', '[type="submit"]']) {
+      const secondClick = new MouseEvent('click', { detail: 2, bubbles: true, cancelable: true });
+      details.querySelector(selector)!.dispatchEvent(secondClick);
+      await fixture.whenStable();
+    }
+    expect(read('h3')).toBe('Create your account');
+    expect(details.querySelector('[role="alert"]')).toBeNull(); // Nor was the form sent
+
+    await press('Back to Sign In');
+    expect(details.querySelector('h3')).toBeNull();
+    expect(email.value).toBe('guest@example.com');
   });
 
   it('has a card for the dev team', async () => {
