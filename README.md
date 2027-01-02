@@ -44,6 +44,7 @@ guest's trips, magic links, the resort's arrivals and the Admin pages.
 - Pick an airline from suggestions, which fills in the start of the flight number. Typing the whole number
   works too
 - Add common notes with one tap, such as "Child car seat" or "Wheelchair assistance needed"
+- Check everything in a pop-up before it is sent, and go back to change it
 - Get a confirmation number for every flight, and print the details
 - Say that they don't need a pickup, and change their mind later
 

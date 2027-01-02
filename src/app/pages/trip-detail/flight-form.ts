@@ -23,6 +23,7 @@ import {
   MAX_LENGTH,
   metadata,
   REQUIRED,
+  submit,
   validateTree,
   type FieldTree,
   type TreeValidationResult,
@@ -54,6 +55,7 @@ import { applyAirlineCode, findAirlineCode } from './airline-codes';
 import { AirlineFields } from './airline-fields';
 import { CommentsField } from './comments-field';
 import { fromPayload, isConfirmed, matchesTrip, type FlightFormValue } from './flight-form-value';
+import { FlightReviewDialog } from './flight-review-dialog';
 import { GuestStepper } from './guest-stepper';
 import { OutcomeBanner } from './outcome-banner';
 import { describeSubmission } from './submission-feedback';
@@ -111,6 +113,7 @@ function joinIds(...ids: Array<string | false>): string | null {
   imports: [
     AirlineFields,
     CommentsField,
+    FlightReviewDialog,
     FormField,
     FormRoot,
     GuestStepper,
@@ -194,15 +197,14 @@ export class FlightForm implements OnInit {
     },
     {
       submission: {
-        action: () => this.sendToResort(),
-        onInvalid: () => {
-          this.clearMessages();
-          this.showErrors.set(true);
-          this.focusFirstError();
-        },
+        action: async () => this.openReview(),
+        onInvalid: () => this.showProblems(),
       },
     },
   );
+
+  /** What the guest is asked to check before it is sent, tidied up, such as "aa 100" to "AA100". */
+  protected readonly review = signal<FlightInfoPayload | null>(null);
 
   protected readonly isPressing = signal(false);
   /**
@@ -388,14 +390,25 @@ export class FlightForm implements OnInit {
     }
   }
 
-  private async sendToResort(): Promise<TreeValidationResult> {
+  private openReview(): void {
     const validation = this.validation();
-    if (!validation.valid) {
-      return this.toFormErrors(validation.fieldErrors);
+    if (validation.valid) {
+      this.review.set(validation.payload);
     }
-    const { payload } = validation;
+  }
+
+  /** Checks the form again, because its arrival date can be over by now. */
+  protected async sendReviewed(payload: FlightInfoPayload): Promise<void> {
+    this.review.set(null);
+    await submit(this.flightForm, {
+      action: () => this.sendToResort(payload),
+      onInvalid: () => this.showProblems(),
+    });
+  }
+
+  private async sendToResort(payload: FlightInfoPayload): Promise<TreeValidationResult> {
     this.clearMessages();
-    this.value.set(fromPayload(payload)); // Tidied up, such as "aa 100" to "AA100"
+    this.value.set(fromPayload(payload));
 
     const focusedAtSubmit = this.document.activeElement;
     const result = await this.submissionService.submitFlightInfo(this.trip().legID, payload);
@@ -427,6 +440,12 @@ export class FlightForm implements OnInit {
     return messages.legID
       ? [...errors, { kind: 'flightInfo', message: messages.legID, fieldTree: this.flightForm }]
       : errors;
+  }
+
+  private showProblems(): void {
+    this.clearMessages();
+    this.showErrors.set(true);
+    this.focusFirstError();
   }
 
   private clearMessages(): void {

@@ -1,0 +1,28 @@
+.entered {
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+
+.entered dd {
+  font-size: 1.02rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.comments {
+  grid-column: 1 / -1;
+}
+
+.comments dd {
+  font-weight: 400;
+  white-space: pre-line;
+}
+
+@media (max-width: 40rem) {
+  .actions .btn {
+    flex: 1 1 100%;
+  }
+}

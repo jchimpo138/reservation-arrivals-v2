@@ -17,6 +17,7 @@
     <div class="banner banner-danger pickup-error" role="alert">{{ message }}</div>
   }
 
+  <!-- The second click of a double-click that closed the review can land here, and doesn't count -->
   <button
     #button
     type="button"
@@ -30,7 +31,7 @@
           ? 'Cancel your airport pickup if you are renting a car or taking a taxi'
           : 'Skip flight details if you are renting a car or taking a taxi'
     "
-    (click)="change()"
+    (click)="$event.detail < 2 && change()"
   >
     @if (!trip().pickupDeclined) {
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">

@@ -43,6 +43,10 @@ describe('PickupChoice', () => {
     const { setDeclined, el, button, showTrip, reply, click } = await setup();
     expect(button.textContent).toContain("I don't need a pickup");
 
+    // The second click of a double-click that closed the review above it
+    button.dispatchEvent(new MouseEvent('click', { detail: 2 }));
+    expect(setDeclined).not.toHaveBeenCalled();
+
     await click();
     expect(button.textContent).toContain('Saving…');
     expect(button.getAttribute('aria-disabled')).toBe('true');

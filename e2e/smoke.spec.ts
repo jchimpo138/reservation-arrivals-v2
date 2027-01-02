@@ -12,7 +12,9 @@ const TWO_LEGS_OF_ONE_GUEST = ['904432', '906454']; // The admin's own, which ha
 const heading = (page: Page, name: string) => page.getByRole('heading', { name });
 const menu = (page: Page) => page.getByRole('navigation', { name: 'Main' }).locator('.nav-item');
 
-async function sendFlight(page: Page, flightNumber: string): Promise<void> {
+const review = (page: Page) => page.getByRole('dialog', { name: 'Review Your Flight Details' });
+
+async function enterFlight(page: Page, flightNumber: string): Promise<void> {
   await page.getByRole('combobox', { name: 'Airline' }).fill('Delta');
   await page.getByRole('option', { name: 'Delta Air Lines' }).click();
   const flightNumberField = page.getByRole('textbox', { name: 'Flight Number' });
@@ -21,6 +23,7 @@ async function sendFlight(page: Page, flightNumber: string): Promise<void> {
   await flightNumberField.pressSequentially(flightNumber); // Ends up behind that code
   await page.getByLabel('Arrival Time').fill('14:35');
   await page.getByRole('button', { name: 'Submit Flight Details' }).click();
+  await expect(review(page)).toBeVisible();
 }
 
 test('asks visitors to sign in, and remembers that they picked dark mode', async ({ page }) => {
@@ -43,7 +46,23 @@ test('confirms a flight, and shows it under My Flights', async ({ page }) => {
   await page.getByRole('button', { name: 'Submit Flight Details' }).click({ delay: 150 });
   await expect(page.getByTestId('form-error-summary')).toBeVisible();
 
-  await sendFlight(page, 'DL1482');
+  await enterFlight(page, 'DL1482');
+  await expect(review(page).getByRole('definition')).toHaveText([
+    'Delta Air Lines',
+    'DL1482',
+    /^\w{3} \d{1,2}, \d{4}$/,
+    /^2:35\sPM$/,
+    /^\d$/,
+  ]);
+  await page.keyboard.press('Enter'); // No button has focus yet, so this sends nothing
+  await review(page).getByRole('button', { name: 'Go Back and Edit' }).click();
+  const submitButton = page.getByRole('button', { name: 'Submit Flight Details' });
+  await expect(submitButton).toBeFocused();
+
+  // The second click of a double-click sends nothing either, wherever it lands
+  await submitButton.dblclick();
+  await expect(review(page)).toBeVisible();
+  await review(page).getByRole('button', { name: 'Confirm and Submit' }).click();
   await expect(page.getByTestId('flight-confirmation')).toContainText('Flight details confirmed');
   await expect(page.getByText(/^FLT-/)).toBeVisible();
 
@@ -55,7 +74,8 @@ test('confirms a flight, and shows it under My Flights', async ({ page }) => {
 test('never calls a lost reply confirmed, and keeps what the guest typed', async ({ page }) => {
   await signIn(page, 'traveler@example.com');
   await page.goto(TRIP_WITH_LOST_REPLY);
-  await sendFlight(page, 'ZZ9999');
+  await enterFlight(page, 'ZZ9999');
+  await review(page).getByRole('button', { name: 'Confirm and Submit' }).click();
   await expect(page.getByText("We tried twice, but couldn't confirm")).toBeVisible();
   await expect(page.getByRole('button', { name: 'Send Again' })).toBeEnabled();
   await expect(page.getByRole('textbox', { name: 'Flight Number' })).toHaveValue('ZZ9999');

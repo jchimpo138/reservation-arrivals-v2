@@ -1,0 +1,43 @@
+@let details = flight();
+<dialog #dialog aria-labelledby="flight-review-heading" (close)="closed.emit()">
+  <!-- Focus starts here, so holding Enter in the form can't press a button -->
+  <h2 id="flight-review-heading" tabindex="-1" autofocus>Review Your Flight Details</h2>
+  <p class="sub">Please check that everything is correct before you submit it.</p>
+  <dl class="trip-meta entered">
+    <div>
+      <dt>Airline</dt>
+      <dd>{{ details.airline }}</dd>
+    </div>
+    <div>
+      <dt>Flight Number</dt>
+      <dd>{{ details.flightNumber }}</dd>
+    </div>
+    <div>
+      <dt>Arrival Date</dt>
+      <dd>{{ details.arrivalDate | date: 'MMM d, y' }}</dd>
+    </div>
+    <div>
+      <dt>Arrival Time</dt>
+      <dd>{{ details.arrivalTime | localTime }}</dd>
+    </div>
+    <div>
+      <dt>Number of Guests</dt>
+      <dd>{{ details.numOfGuests }}</dd>
+    </div>
+    @if (details.comments; as comments) {
+      <div class="comments">
+        <dt>Comments</dt>
+        <dd>{{ comments }}</dd>
+      </div>
+    }
+  </dl>
+  <!-- The second click of a double-click on the form's button can land here, and doesn't count -->
+  <div class="actions">
+    <button type="button" class="btn btn-primary" (click)="$event.detail < 2 && confirm()">
+      Confirm and Submit
+    </button>
+    <button type="button" class="btn btn-secondary" (click)="$event.detail < 2 && close()">
+      Go Back and Edit
+    </button>
+  </div>
+</dialog>

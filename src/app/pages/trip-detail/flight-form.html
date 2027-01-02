@@ -188,4 +188,11 @@
       <ng-content select="app-pickup-choice" />
     </div>
   </form>
+  @if (review(); as entered) {
+    <app-flight-review-dialog
+      [flight]="entered"
+      (confirmed)="sendReviewed(entered)"
+      (closed)="review.set(null)"
+    />
+  }
 </section>

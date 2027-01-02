@@ -67,11 +67,15 @@ Guests can choose "I don't need a pickup" both in the form and next to their fli
 ```mermaid
 flowchart TD
   accTitle: What happens when a guest sends a flight
-  accDescr: The form and then the server check the details. The server sends them to the reservation service, at most twice, and the guest is told whether they are confirmed.
+  accDescr: The form checks the details, the guest confirms them, and then the server checks them too. It sends them to the reservation service, at most twice, and the guest is told whether they are confirmed.
 
-  sent(["Guest sends<br/>the form"]) --> ready{"Fields valid, and<br/>device online?"}
+  sent(["Guest submits<br/>the form"]) --> valid{"Fields<br/>valid?"}
+  valid -- "Yes" --> review{"Pop-up: guest<br/>confirms what<br/>they entered?"}
+  valid -- "No" --> nothing("Nothing sent.<br/>The form<br/>says why")
+  review -- "Yes" --> ready{"Device<br/>online?"}
+  review -- "No" --> back("Back to<br/>the form")
   ready -- "Yes" --> fits{"Server: trip is<br/>theirs, not over,<br/>and details fit?"}
-  ready -- "No" --> nothing("Nothing sent.<br/>The form<br/>says why")
+  ready -- "No" --> nothing
   fits -- "No" --> nothing
   fits -- "Yes" --> busy{"Already sending,<br/>or 10 sent<br/>in an hour?"}
   busy -- "Yes" --> nothing
@@ -151,6 +155,9 @@ Tests are next to the code they cover. The integration tests are in `scripts/`.
 
 - **A field shows its problem when the guest leaves it,** but never while the mouse button is down. Pressing
   **Submit** leaves the field too, and the new message would push the button away before the click counts.
+- **Guests check their details before anything is sent.** A pop-up shows what they entered and nothing else,
+  and only that is sent. **Go Back and Edit** returns to the form with everything still in it. The second click
+  of a double-click is ignored there, so nobody confirms details they haven't seen.
 - **A confirmed flight is shown once.** The trip page then has the details and an **Edit Flight Details**
   button instead of the form. The form opens by itself only while there is something to send.
 - **Every confirmed flight has a number,** such as `FLT-7K3M-9QXC`. A confirmed change gets a new one, so a

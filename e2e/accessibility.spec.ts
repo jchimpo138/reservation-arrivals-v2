@@ -51,6 +51,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: 'Submit Flight Details' }).click();
       await expect(page.getByTestId('form-error-summary')).toBeVisible();
       await check(page, 'Submit Flight Arrival Details');
+      await page.getByRole('combobox', { name: 'Airline' }).fill('Delta Air Lines');
+      await page.getByRole('textbox', { name: 'Flight Number' }).fill('DL1482');
+      await page.getByLabel('Arrival Time').fill('14:35');
+      await page.getByRole('button', { name: 'Submit Flight Details' }).click();
+      await check(page, 'Review Your Flight Details');
 
       await page.goto(confirmedPath);
       await check(page, 'Your Flight Details');

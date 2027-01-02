@@ -35,6 +35,17 @@ describe('TripDetailPage', () => {
   const localToday = '2026-12-27';
   const seedTrips = buildSeedTrips(localToday);
 
+  beforeEach(() => {
+    // Neither exists in the test browser
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+      this.dispatchEvent(new Event('close'));
+    };
+  });
+
   function setup(options: {
     legID: string;
     status: TripsLoadStatus;
@@ -146,6 +157,32 @@ describe('TripDetailPage', () => {
     await fixture.whenStable();
   }
 
+  /** As the button does, or Enter in a field. */
+  async function submitForm(fixture: ComponentFixture<TripDetailPage>): Promise<void> {
+    fixture.nativeElement.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+  }
+
+  /** Also confirms the review, which only opens when nothing is wrong with the form. */
+  async function submitFlight(fixture: ComponentFixture<TripDetailPage>): Promise<void> {
+    await submitForm(fixture);
+    findButton(fixture.nativeElement, 'Confirm and Submit')?.click();
+    await fixture.whenStable();
+  }
+
+  /** Each label and value in the review, or null while it is closed. */
+  function shownReview(el: HTMLElement): string[][] | null {
+    const dialog = el.querySelector('app-flight-review-dialog dialog[open]');
+    const text = (part: Element | null) => part?.textContent?.trim() ?? '';
+    return (
+      dialog &&
+      [...dialog.querySelectorAll('dl > div')].map((row) => [
+        text(row.querySelector('dt')),
+        text(row.querySelector('dd')),
+      ])
+    );
+  }
+
   function setInput(el: HTMLElement, selector: string, value: string): void {
     const input = el.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector);
     expect(input).not.toBeNull();
@@ -197,8 +234,7 @@ describe('TripDetailPage', () => {
     setInput(el, '#field-flight-number', 'NH180');
     setInput(el, '#field-arrival-time', '21:30');
     await fixture.whenStable();
-    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
     expect(submitFlightInfo).toHaveBeenCalledTimes(1);
     expect(submitFlightInfo.mock.calls[0][1]).toMatchObject({ arrivalDate: '2027-01-03' });
   });
@@ -216,8 +252,7 @@ describe('TripDetailPage', () => {
     expect([date.value, date.min]).toEqual(['2027-01-04', '2027-01-04']);
 
     setInput(el, '#field-arrival-date', '2027-01-03');
-    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
     expect(el.querySelector('#err-arrival-date')?.textContent?.trim()).toBe(
       'Arrival date cannot be earlier than Jan 4, 2027.',
     );
@@ -266,11 +301,9 @@ describe('TripDetailPage', () => {
     await fixture.whenStable();
 
     const el = fixture.nativeElement as HTMLElement;
-    const form = el.querySelector('form') as HTMLFormElement;
 
     // Submit empty required fields -> blocked client-side with aria-invalid
-    form.dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
     expect(submitFlightInfo).not.toHaveBeenCalled();
     expect(el.querySelector<HTMLInputElement>('#field-airline')?.getAttribute('aria-invalid')).toBe(
       'true',
@@ -290,8 +323,7 @@ describe('TripDetailPage', () => {
     );
     expect(el.querySelector('#warn-num-guests')?.textContent).toContain('3 guest(s)');
 
-    form.dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
 
     expect(submitFlightInfo).toHaveBeenCalledTimes(1);
     const [calledLeg, calledPayload] = submitFlightInfo.mock.calls[0];
@@ -319,6 +351,75 @@ describe('TripDetailPage', () => {
     );
     expect(el.querySelector('.summary-banner')?.textContent).toContain(seedTrips[0].name);
     expect(JSON.stringify(calledPayload)).not.toContain(seedTrips[0].name);
+  });
+
+  it('shows what the guest entered, and only that, before sending exactly the same', async () => {
+    const { fixture, submitFlightInfo } = setup({ legID: '904218', status: 'ready' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    await submitForm(fixture);
+    expect(shownReview(el)).toBeNull(); // Nothing to check while fields are missing
+
+    setInput(el, '#field-airline', 'Delta Air Lines');
+    setInput(el, '#field-flight-number', 'dl 1482');
+    setInput(el, '#field-arrival-time', '14:35');
+    await submitForm(fixture);
+    const entered = [
+      ['Airline', 'Delta Air Lines'],
+      ['Flight Number', 'DL1482'],
+      ['Arrival Date', 'Jan 3, 2027'],
+      ['Arrival Time', expect.stringMatching(/^2:35\sPM$/)],
+      ['Number of Guests', '3'],
+    ];
+    expect(shownReview(el)).toEqual(entered); // No comments, as there are none
+    expect(submitFlightInfo).not.toHaveBeenCalled();
+
+    findButton(el, 'Go Back and Edit')!.click();
+    await fixture.whenStable();
+    expect(shownReview(el)).toBeNull();
+    expect(submitFlightInfo).not.toHaveBeenCalled();
+    expect(el.querySelector<HTMLInputElement>('#field-airline')?.value).toBe('Delta Air Lines');
+
+    setInput(el, '#field-comments', 'Child car seat');
+    await submitForm(fixture);
+    expect(shownReview(el)).toEqual([...entered, ['Comments', 'Child car seat']]);
+
+    // The second click of a double-click on the form's button
+    const confirm = findButton(el, 'Confirm and Submit')!;
+    confirm.dispatchEvent(new MouseEvent('click', { detail: 2, bubbles: true }));
+    await fixture.whenStable();
+    expect(submitFlightInfo).not.toHaveBeenCalled();
+
+    confirm.click();
+    await fixture.whenStable();
+    expect(submitFlightInfo).toHaveBeenCalledExactlyOnceWith('904218', {
+      airline: 'Delta Air Lines',
+      flightNumber: 'DL1482',
+      arrivalDate: '2027-01-03',
+      arrivalTime: '14:35',
+      numOfGuests: 3,
+      comments: 'Child car seat',
+    });
+    expect(shownReview(el)).toBeNull();
+  });
+
+  it('sends nothing if the arrival date is over by the time the guest confirms it', async () => {
+    const { fixture, submitFlightInfo, nowMs } = setup({ legID: '904218', status: 'ready' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    setInput(el, '#field-airline', 'Delta Air Lines');
+    setInput(el, '#field-flight-number', 'DL1482');
+    setInput(el, '#field-arrival-time', '14:35');
+    await submitForm(fixture);
+    expect(shownReview(el)).not.toBeNull();
+
+    nowMs.set(Date.parse('2027-01-04T18:00:00.000Z'));
+    findButton(el, 'Confirm and Submit')!.click();
+    await fixture.whenStable();
+    expect(submitFlightInfo).not.toHaveBeenCalled();
+    expect(shownReview(el)).toBeNull();
+    expect(el.querySelector('#err-arrival-date')?.textContent).toContain('cannot be earlier');
+    expect(document.activeElement?.id).toBe('field-arrival-date');
   });
 
   it('asks guests who land early in the morning to check the date, without blocking them', async () => {
@@ -353,8 +454,7 @@ describe('TripDetailPage', () => {
     await enter('2027-01-03', '01:15');
     setInput(el, '#field-airline', 'Delta Air Lines');
     setInput(el, '#field-flight-number', 'DL1482');
-    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
     expect(submitFlightInfo.mock.calls[0][1]).toMatchObject({ arrivalTime: '01:15' });
   });
 
@@ -378,13 +478,11 @@ describe('TripDetailPage', () => {
     await fixture.whenStable();
 
     const el = fixture.nativeElement as HTMLElement;
-    const form = el.querySelector('form') as HTMLFormElement;
     setInput(el, '#field-airline', 'Delta Air Lines');
     setInput(el, '#field-flight-number', 'DL1482');
     setInput(el, '#field-arrival-time', '14:35');
 
-    form.dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
 
     const submitBtn = el.querySelector<HTMLButtonElement>('button[type="submit"]');
     expect(submitBtn?.disabled).toBe(true);
@@ -424,8 +522,7 @@ describe('TripDetailPage', () => {
 
     for (const [mockResult, expectedText] of cases) {
       submitFlightInfo.mockResolvedValueOnce(mockResult);
-      form.dispatchEvent(new Event('submit'));
-      await fixture.whenStable();
+      await submitFlight(fixture);
       expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
         expectedText,
       );
@@ -439,8 +536,7 @@ describe('TripDetailPage', () => {
       },
       message: 'Validation failed',
     });
-    form.dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
     expect(el.querySelector('#err-arrival-date')?.textContent).toContain('check-out date');
   });
 
@@ -461,8 +557,7 @@ describe('TripDetailPage', () => {
     setInput(el, '#field-flight-number', 'DL1482');
     setInput(el, '#field-arrival-time', '14:35');
     setInput(el, '#field-comments', 'Private note from account A');
-    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
 
     // Another tab switches account; TripsService reloads and finds the same trip number
     user.set({ uid: 'account-b' } as User);
@@ -512,8 +607,7 @@ describe('TripDetailPage', () => {
       valueSetter.mockRestore();
     }
 
-    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
     expect(submitFlightInfo).not.toHaveBeenCalled();
     const errorText = (id: string) => el.querySelector(id)?.textContent?.trim();
     expect(errorText('#err-arrival-date')).toBe('Arrival date is required.');
@@ -587,8 +681,7 @@ describe('TripDetailPage', () => {
     expect(announced()).toEqual(['err-airline']);
     expect(errorSummary()).toBeNull();
 
-    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
     expect(messages()).toEqual(['err-airline', 'err-flight-number', 'err-arrival-time']);
     expect(errorSummary()?.textContent).toContain('Airline, Flight Number and Arrival Time');
     expect(announced()).toEqual(['summary']);
@@ -823,8 +916,7 @@ describe('TripDetailPage', () => {
     airline.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     airline.blur();
 
-    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
     expect(document.activeElement).toBe(airline);
     expect(el.querySelector('#err-airline')).not.toBeNull();
     expect(isOpen()).toBe(false);
@@ -840,7 +932,6 @@ describe('TripDetailPage', () => {
     await fixture.whenStable();
     await clickEdit(fixture);
     const el = fixture.nativeElement as HTMLElement;
-    const form = el.querySelector('form') as HTMLFormElement;
     const airline = el.querySelector('#field-airline') as HTMLInputElement;
 
     airline.focus();
@@ -849,20 +940,19 @@ describe('TripDetailPage', () => {
       fieldErrors: { arrivalDate: 'Arrival date is not available.' },
       message: 'Validation failed',
     });
-    form.dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
     expect(document.activeElement?.id).toBe('field-arrival-date');
 
     // The rejected date has to change before the form can go out again
     setInput(el, '#field-arrival-date', addDaysToIsoDate(seedTrips[2].arrivalDate, 1));
     airline.focus();
-    form.dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
     expect(document.activeElement?.getAttribute('data-testid')).toBe('outcome-banner');
 
     // Focus stays put when the user moved to a link while waiting
     const backLink = el.querySelector('.back-nav a') as HTMLAnchorElement;
-    form.dispatchEvent(new Event('submit'));
+    await submitForm(fixture);
+    findButton(el, 'Confirm and Submit')!.click();
     backLink.focus();
     await fixture.whenStable();
     expect(document.activeElement).toBe(backLink);
@@ -873,7 +963,6 @@ describe('TripDetailPage', () => {
     await fixture.whenStable();
     await clickEdit(fixture);
     const el = fixture.nativeElement as HTMLElement;
-    const form = el.querySelector('form') as HTMLFormElement;
 
     // The second names a field this version of the page doesn't have
     const unknownField = Object.fromEntries([['terminal', 'Terminal is required.']]);
@@ -883,8 +972,7 @@ describe('TripDetailPage', () => {
         fieldErrors,
         message: 'Please check each field and try again.',
       });
-      form.dispatchEvent(new Event('submit'));
-      await fixture.whenStable();
+      await submitFlight(fixture);
       const banner = el.querySelector('[data-testid="outcome-banner"]');
       expect(banner?.textContent).toContain('Details not accepted');
       expect(banner?.textContent).toContain('Please check each field and try again.');
@@ -893,8 +981,7 @@ describe('TripDetailPage', () => {
     }
 
     // Nothing is marked as wrong, so the same details can be sent again
-    form.dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
     expect(submitFlightInfo).toHaveBeenCalledTimes(3);
     expect(el.querySelector('[data-testid="flight-confirmation"]')).not.toBeNull();
   });
@@ -914,8 +1001,7 @@ describe('TripDetailPage', () => {
     await clickEdit(fixture);
     const el = fixture.nativeElement as HTMLElement;
     setInput(el, '#field-comments', 'Typed in this tab');
-    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
 
     const banner = el.querySelector('[data-testid="outcome-banner"]');
     expect(banner?.textContent).toContain('already in progress—please wait');
@@ -952,8 +1038,7 @@ describe('TripDetailPage', () => {
     expect(label()).toBe('Update Flight Details');
 
     setInput(el, '#field-comments', 'Two car seats');
-    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
     expect(label()).toBe('Send Again');
 
     const sent = submitFlightInfo.mock.calls[0][1];
@@ -985,8 +1070,7 @@ describe('TripDetailPage', () => {
     const el = fixture.nativeElement as HTMLElement;
     const banner = () => el.querySelector('[data-testid="outcome-banner"]')?.textContent;
     setInput(el, '#field-comments', 'Two car seats');
-    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
     expect(banner()).toContain('Connection interrupted');
 
     const sent = submitFlightInfo.mock.calls[0][1];
@@ -1010,8 +1094,7 @@ describe('TripDetailPage', () => {
     await clickEdit(fixture);
     const el = fixture.nativeElement as HTMLElement;
     setInput(el, '#field-comments', 'Two car seats');
-    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
     expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
       'Received, but not confirmed yet',
     );
@@ -1031,8 +1114,7 @@ describe('TripDetailPage', () => {
     await clickEdit(fixture);
     const el = fixture.nativeElement as HTMLElement;
     setInput(el, '#field-comments', 'Two car seats');
-    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
 
     setInput(el, '#field-comments', 'Three car seats');
     trips.set([{ ...seedTrips[2], flightDetails: submitFlightInfo.mock.calls[0][1] }]);
@@ -1140,7 +1222,8 @@ describe('TripDetailPage', () => {
     await clickEdit(fixture);
     const el = fixture.nativeElement as HTMLElement;
     setInput(el, '#field-flight-number', 'DL99');
-    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await submitForm(fixture);
+    findButton(el, 'Confirm and Submit')!.click();
     trips.set([
       {
         ...seedTrips[2],
@@ -1166,8 +1249,7 @@ describe('TripDetailPage', () => {
       await clickEdit(fixture);
       expect(el.querySelector('app-confetti')).toBeNull();
       setInput(el, '#field-flight-number', flightNumber);
-      (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-      await fixture.whenStable();
+      await submitFlight(fixture);
       expect(shownFlight(el)).toContain(flightNumber);
       expect(el.querySelector('app-confetti')).not.toBeNull();
       expect(document.activeElement?.getAttribute('data-testid')).toBe('flight-confirmation');
@@ -1191,8 +1273,7 @@ describe('TripDetailPage', () => {
     const send = async (flightNumber: string) => {
       await clickEdit(fixture);
       setInput(el, '#field-flight-number', flightNumber);
-      (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-      await fixture.whenStable();
+      await submitFlight(fixture);
       expect(shownFlight(el)).toContain(flightNumber);
     };
     const update = async (changes: Partial<InternationalTripDoc>) => {
@@ -1299,8 +1380,7 @@ describe('TripDetailPage', () => {
     expect(await chooseAirline('My Charter Co')).toBe('AF1482');
 
     setInput(el, '#field-arrival-time', '14:35');
-    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
     expect(submitFlightInfo.mock.calls[0][1]).toMatchObject({
       airline: 'My Charter Co',
       flightNumber: 'AF1482',
@@ -1341,8 +1421,7 @@ describe('TripDetailPage', () => {
     expect(describedBy()).toBe('warn-flight-number hint-flight-number');
 
     setInput(el, '#field-arrival-time', '14:35');
-    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
     expect(submitFlightInfo.mock.calls[0][1]).toMatchObject({
       airline: 'Delta Air Lines',
       flightNumber: 'UA1234',
@@ -1357,8 +1436,7 @@ describe('TripDetailPage', () => {
     setInput(el, '#field-airline', 'Delta Air Lines');
     await fixture.whenStable();
     setInput(el, '#field-flight-number', 'DLAF-3611');
-    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit')); // Enter
-    await fixture.whenStable();
+    await submitFlight(fixture); // Enter
     expect(submitFlightInfo.mock.calls[0][1]).toMatchObject({ flightNumber: 'AF3611' });
   });
 
@@ -1390,8 +1468,7 @@ describe('TripDetailPage', () => {
     setInput(el, '#field-airline', 'Delta Air Lines');
     setInput(el, '#field-flight-number', 'DL1482');
     setInput(el, '#field-arrival-time', '14:35');
-    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
     expect(submitFlightInfo.mock.calls[0][1].numOfGuests).toBe(1);
   });
 
@@ -1407,11 +1484,9 @@ describe('TripDetailPage', () => {
     });
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
-    const form = el.querySelector('form') as HTMLFormElement;
     expect(el.querySelector('#field-num-guests')?.textContent).toBe('7');
 
-    form.dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
     expect(submitFlightInfo).not.toHaveBeenCalled();
     expect(el.querySelector('#err-num-guests')?.textContent).toContain('sleeps up to 4 guests');
     expect(document.activeElement?.id).toBe('guests-decrease');
@@ -1423,8 +1498,7 @@ describe('TripDetailPage', () => {
     (document.activeElement as HTMLButtonElement).click();
     await fixture.whenStable();
     expect(el.querySelector('#err-num-guests')).toBeNull();
-    form.dispatchEvent(new Event('submit'));
-    await fixture.whenStable();
+    await submitFlight(fixture);
     expect(submitFlightInfo.mock.calls[0][1].numOfGuests).toBe(4);
   });
 
