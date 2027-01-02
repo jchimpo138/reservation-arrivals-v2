@@ -60,7 +60,7 @@ flowchart TD
   sending -- "Confirmed" --> details
 ```
 
-Guests can choose "I don't need a pickup" both in the form and next to their flight details.
+Guests can choose "I don't need a pickup" both at the top of the form and next to their flight details.
 
 ### Sending a flight
 

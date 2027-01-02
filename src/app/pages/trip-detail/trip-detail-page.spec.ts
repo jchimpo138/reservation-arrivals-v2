@@ -856,6 +856,7 @@ describe('TripDetailPage', () => {
     };
     await clickEdit(fixture);
     setInput(el, '#field-comments', 'Half-written note');
+    expect(el.querySelector('.form-header-row')?.textContent).toContain("I don't need a pickup");
 
     await setDeclined(true);
     expect(el.querySelector('form')).toBeNull();

@@ -2,14 +2,14 @@
   display: contents;
 }
 
-/* At the end of a row of buttons */
+/* At the right end of a row, such as the form's heading */
 .pickup-inline {
-  display: inline-flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  display: grid;
+  grid-template-columns: 1fr auto;
   align-items: center;
-  margin-left: auto;
+  flex: 1 1 18rem;
   gap: 0.45rem 0.65rem;
+  text-align: right;
 }
 
 .pickup-inline-hint {
@@ -38,6 +38,23 @@
 }
 
 .pickup-error {
-  flex-basis: 100%;
   margin: 0.25rem 0 0;
+}
+
+/* Below the button, so that the message doesn't move it */
+.pickup-inline .pickup-error {
+  grid-column: 1 / -1;
+  order: 1;
+  text-align: left;
+}
+
+@media (max-width: 40rem) {
+  .pickup-inline {
+    grid-template-columns: 1fr;
+    justify-items: end;
+  }
+
+  .pickup-inline .pickup-error {
+    justify-self: stretch;
+  }
 }

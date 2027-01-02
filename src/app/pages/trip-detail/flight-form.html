@@ -13,6 +13,7 @@
         Reset to confirmed details
       </button>
     }
+    <ng-content select="app-pickup-choice" />
   </div>
 
   @if (showsKeptDetails()) {
@@ -185,7 +186,6 @@
       } @else {
         <a routerLink="/trips" class="btn btn-secondary">Back to My Flights</a>
       }
-      <ng-content select="app-pickup-choice" />
     </div>
   </form>
   @if (review(); as entered) {
