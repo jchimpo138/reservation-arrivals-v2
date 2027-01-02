@@ -189,7 +189,7 @@ describe('TripsDashboardPage', () => {
     expect(navigate.mock.lastCall?.[1]?.info).toBeUndefined();
   });
 
-  it('greets the person signed in, and never guesses between the guests on their trips', async () => {
+  it('greets the person signed in, and says so if the trips are under another name', async () => {
     const [trip1, trip2] = buildSeedTrips(localToday).map((trip) => ({
       ...trip,
       name: 'Ana Test',
@@ -198,13 +198,26 @@ describe('TripsDashboardPage', () => {
       TestBed.resetTestingModule();
       const { fixture } = setup('ready', trips, displayName);
       await fixture.whenStable();
-      const title = (fixture.nativeElement as HTMLElement).querySelector('.greeting-title');
-      return title?.textContent?.trim();
+      const el = fixture.nativeElement as HTMLElement;
+      return Array.from(el.querySelectorAll('.greeting-title, .booked-under'), (line) =>
+        line.textContent?.replace(/\s+/g, ' ').trim(),
+      );
     };
 
-    expect(await greet([trip1, trip2], ' Ben Test ')).toBe('Welcome, Ben Test');
-    expect(await greet([trip1, trip2], null)).toBe('Welcome, Ana Test');
-    expect(await greet([trip1, { ...trip2, name: 'Cy Test' }], null)).toBe('Welcome back');
+    const underAna = 'Reservations booked under Ana Test';
+    expect(await greet([trip1, trip2], ' Ben Test ')).toEqual(['Welcome, Ben Test', underAna]);
+    expect(await greet([trip1], 'Ben Test')).toEqual([
+      'Welcome, Ben Test',
+      'Reservation booked under Ana Test',
+    ]);
+    for (const ownName of ['Ana Test', 'ana test', null]) {
+      expect(await greet([trip1, trip2], ownName)).toEqual([`Welcome, ${ownName ?? 'Ana Test'}`]);
+    }
+    // Never guesses between the guests on the trips
+    expect(await greet([trip1, { ...trip2, name: 'Cy Test' }], null)).toEqual([
+      'Welcome back',
+      'Reservations booked under Ana Test and Cy Test',
+    ]);
   });
 
   it('keeps trips that need no pickup in a group of their own', async () => {

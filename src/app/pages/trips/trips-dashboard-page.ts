@@ -4,6 +4,8 @@ import { AuthService } from '../../core/auth-service';
 import { TripsService } from '../../core/trips-service';
 import { TripCard } from './trip-card';
 
+const NAME_LIST = new Intl.ListFormat('en-US');
+
 @Component({
   selector: 'app-trips-dashboard-page',
   imports: [TripCard],
@@ -15,14 +17,25 @@ export class TripsDashboardPage {
   private readonly authService = inject(AuthService);
   protected readonly tripsService = inject(TripsService);
 
+  private readonly tripNames = computed(() => [
+    ...new Set(this.tripsService.trips().map(({ name }) => name.trim())),
+  ]);
+
   /** The person signed in. An account without a name gets its trips' name, if they all agree. */
   protected readonly customerName = computed(() => {
     const accountName = this.authService.user()?.displayName?.trim();
     if (accountName) {
       return accountName;
     }
-    const [tripName, ...others] = new Set(this.tripsService.trips().map(({ name }) => name.trim()));
+    const [tripName, ...others] = this.tripNames();
     return others.length === 0 && tripName ? tripName : null;
+  });
+
+  /** The names on the trips, unless they are only the one that the page greets. */
+  protected readonly bookedUnder = computed(() => {
+    const greeted = this.customerName()?.toLowerCase();
+    const names = this.tripNames();
+    return names.some((name) => name.toLowerCase() !== greeted) ? NAME_LIST.format(names) : null;
   });
 
   /** Set if a magic link gave this login, which then has no other trip. */

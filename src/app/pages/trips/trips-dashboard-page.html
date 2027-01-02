@@ -17,13 +17,21 @@
   @case ('ready') {
     <div class="dashboard">
       <header class="greeting-banner motion-card-in" data-testid="trips-greeting">
-        <p class="greeting-title">
-          @if (customerName(); as name) {
-            Welcome, {{ name }}
-          } @else {
-            Welcome back
+        <div>
+          <p class="greeting-title">
+            @if (customerName(); as name) {
+              Welcome, {{ name }}
+            } @else {
+              Welcome back
+            }
+          </p>
+          @if (bookedUnder(); as names) {
+            <p class="booked-under">
+              {{ totalTrips() === 1 ? 'Reservation' : 'Reservations' }} booked under
+              <strong>{{ names }}</strong>
+            </p>
           }
-        </p>
+        </div>
         <div class="greeting-stats" role="group" aria-label="Trip summary">
           <div class="stat-item">
             <span class="stat-number tabular">{{ totalTrips() }}</span>

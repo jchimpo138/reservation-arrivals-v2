@@ -29,6 +29,11 @@
   color: var(--ink-strong);
 }
 
+.booked-under {
+  margin: 0.3rem 0 0;
+  color: var(--ink-body);
+}
+
 .greeting-stats {
   display: flex;
   flex-wrap: wrap;

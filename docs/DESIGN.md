@@ -166,6 +166,8 @@ Tests are next to the code they cover. The integration tests are in `scripts/`.
 - **Guests can opt out of the pickup,** for example to rent a car or take a taxi, and change their mind
   later. The trip then needs no flight details, and resort staff see it under "No Pickup Needed". The
   reservation service has no field for this, so the choice is saved only in Firestore.
+- **My Flights says whose reservations they are** if they aren't under the name of the person signed in. Besides
+  someone else's booking, that covers reviewers, whose trips are under a made-up name.
 - **What a guest types isn't lost.** Unsent flight details are still there after a look at another page,
   marked as not sent. Closing or reloading the site clears them, so the browser asks first.
 
