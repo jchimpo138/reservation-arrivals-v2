@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -20,6 +20,9 @@ function collectProductionTsFiles(dir: string): string[] {
   return results;
 }
 
+/** Each has a test of its own, which checks that it logs nothing about a guest or their flight. */
+const FILES_THAT_LOG = new Set(['logFailedSave.ts', 'logSend.ts']);
+
 describe('automated backend & repository security/privacy hygiene audit', () => {
   it('enforces zero console/logger statements across shared/ and functions/src/ production code (preventing PII/comment/token leaks)', () => {
     const prodFiles = [
@@ -29,25 +32,26 @@ describe('automated backend & repository security/privacy hygiene audit', () => 
     assert.ok(prodFiles.length >= 7, 'Expected all shared and functions production TS files');
 
     for (const filePath of prodFiles) {
-      if (filePath.endsWith('logFailedSave.ts')) {
-        continue; // The one exception. Its own test checks that it logs nothing but an error code
+      if (FILES_THAT_LOG.has(basename(filePath))) {
+        continue;
       }
       const source = readFileSync(filePath, 'utf8');
       assert.equal(
-        /\b(?:console|logger)\s*\./.test(source),
+        /\b(?:console|logger)\s*[.[]/.test(source),
         false,
         `Disallowed console/logger call found in ${filePath}`
       );
     }
   });
 
-  it('enforces explicit secrets binding on submitFlightInfo and manual redirect mode on upstreamClient', () => {
+  it('enforces explicit secrets binding and logged tries on submitFlightInfo, and manual redirect mode on upstreamClient', () => {
     const submitSource = readFileSync(
       resolve(rootDir, 'functions/src/submitFlightInfo.ts'),
       'utf8'
     );
     assert.match(submitSource, /secrets:\s*\[\s*flightInfoToken\s*\]/);
     assert.match(submitSource, /timeoutSeconds:\s*60\b/);
+    assert.match(submitSource, /sendWithRetry\(\(attempt\) =>\s*logSend\(attempt,/);
 
     const upstreamSource = readFileSync(
       resolve(rootDir, 'functions/src/upstreamClient.ts'),

@@ -20,6 +20,7 @@ import {
 import { isSubmissionRunning, readActiveTrip } from './activeTrip';
 import { newActivity } from './activity';
 import { logFailedSave } from './logFailedSave';
+import { logSend } from './logSend';
 import { checkSendLimit } from './sendLimit';
 import { sendWithRetry } from './sendWithRetry';
 import {
@@ -145,13 +146,15 @@ export const submitFlightInfo = onCall(
 
     // 2. Upstream HTTP POST (or deterministic emulator dry-run simulation), at most twice
     const upstreamResult = await sendWithRetry((attempt) =>
-      isDryRun
-        ? simulateDryRunUpstream(cleanPayload.flightNumber, attempt)
-        : postFlightInfoUpstream(cleanPayload, {
-            token,
-            candidate,
-            endpointUrl: flightInfoUrl.value(),
-          })
+      logSend(attempt, () =>
+        isDryRun
+          ? simulateDryRunUpstream(cleanPayload.flightNumber, attempt)
+          : postFlightInfoUpstream(cleanPayload, {
+              token,
+              candidate,
+              endpointUrl: flightInfoUrl.value(),
+            })
+      )
     );
 
     // 3. Fenced Final Write Transaction: abort mutation if a newer retry superseded `lastSubmissionId`

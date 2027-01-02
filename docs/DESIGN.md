@@ -137,7 +137,11 @@ Tests are next to the code they cover. The integration tests are in `scripts/`.
 - **A failed edit keeps the confirmed flight.** The form still shows the new values, to send again.
 - **If only saving the answer fails, the guest is told so.** The resort has the details then, but the trip can't
   show them. The guest is asked to wait a minute and send them again, because the lock has to run out first.
-  This is the only thing the functions log themselves, with the error's code and nothing about the guest.
+  The functions log the error's code then, and nothing about the guest.
+- **Every try is logged, without the details.** Cloud Logging gets the result, the HTTP status, whether it was
+  the first or second try and how long it took, so an outage is noticed. A missing or rejected service token is
+  logged as an error, because no flight gets through until someone fixes it. That and a failed save are all the
+  functions log themselves.
 - **Nothing is sent while the device is offline.** The guest is told that, so they don't wonder whether it
   arrived.
 
