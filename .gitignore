@@ -1,11 +1,8 @@
-# Private engineering handover & local secrets (NEVER COMMIT)
-HANDOVER.md
-/HANDOVER.md
+# Secrets and local settings (never commit)
 functions/.secret.local
 functions/.env*
 scripts/*.local.json
 src/environments/*.local.ts
-/*-catalog.json
 
 # Compiled output
 /dist
