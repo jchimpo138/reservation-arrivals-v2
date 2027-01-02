@@ -83,7 +83,7 @@ describe('verify-prod-deploy.mjs predeploy guard', { concurrency: 4 }, () => {
     ['angle brackets', envFile('CANDIDATE_NAME="<Your Real Full Name>"\n'), /placeholder/],
     ['a curly apostrophe', envFile('CANDIDATE_NAME="Sam O\u2019Neil"\n'), /HTTP header/],
   ];
-  const withUrl = (url: string) => envFile(`CANDIDATE_NAME="Alex Rivera"\n${url}\n`);
+  const withUrl = (url: string) => envFile(`CANDIDATE_NAME="Maren Holloway"\n${url}\n`);
   const blockedUrls: Array<[string, Record<string, string>, RegExp]> = [
     ['a missing FLIGHT_INFO_URL', withUrl(''), /FLIGHT_INFO_URL is missing or empty/],
     ['an empty FLIGHT_INFO_URL', withUrl('FLIGHT_INFO_URL=" "'), /missing or empty/],
@@ -105,7 +105,7 @@ describe('verify-prod-deploy.mjs predeploy guard', { concurrency: 4 }, () => {
 
   it('accepts a real name, quoted or not, with a BOM, comment or CRLF line endings', async () => {
     for (const content of [
-      'CANDIDATE_NAME="Alex Rivera"\n',
+      'CANDIDATE_NAME="Maren Holloway"\n',
       'CANDIDATE_NAME=Zoë Rivera # sent upstream\r\nOTHER=1\r\n',
       '\uFEFFCANDIDATE_NAME="Sam O\'Neil"\r\n',
     ]) {
@@ -118,7 +118,7 @@ describe('verify-prod-deploy.mjs predeploy guard', { concurrency: 4 }, () => {
   it('uses the .firebaserc default project only when GCLOUD_PROJECT is not set', async () => {
     const files = {
       '.firebaserc': JSON.stringify({ projects: { default: 'from-rc' } }),
-      'functions/.env.from-rc': `CANDIDATE_NAME="Alex Rivera"\n${SERVICE_URL}`,
+      'functions/.env.from-rc': `CANDIDATE_NAME="Maren Holloway"\n${SERVICE_URL}`,
     };
     assert.equal((await runGuard(files, { projectId: null })).code, 0);
     const other = await runGuard(files);
