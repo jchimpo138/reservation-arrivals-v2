@@ -175,6 +175,10 @@ Tests are next to the code they cover. The integration tests are in `scripts/`.
 - **Anyone with an email address can try the guest side.** Someone who is on no list gets a made-up trip, a
   week before check-in, and another one once that stay is over. It is under their Google name, or "Demo Guest"
   if they use a password. They can't open any resort's page or Admin. Admins do see their name there.
+- **That trip stands in for a lookup in the CRM.** In production, guests would only come here because the CRM
+  already has their reservation, so an account that starts empty would show what hardly ever happens. The site
+  would then find the reservations under the guest's confirmed email instead of creating one. **No Upcoming
+  Trips** is for those who booked under another address, or whose stay is over or cancelled.
 
 ### Signing in
 

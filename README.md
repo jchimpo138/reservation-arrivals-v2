@@ -96,6 +96,9 @@ Sign in with Google. If your email is on the reviewer list, you can open everyth
 own. An account that isn't on any list gets the guest side, with one trip. So does an email address with a
 password, for which Firebase first sends you a link.
 
+In production, guests would only come here because the CRM already has their reservation. The demo has no CRM, so
+it creates a trip at the first sign-in in place of that lookup.
+
 1. Under **My Flights**, open a trip and submit a flight.
 2. Under **Resort Arrivals**, open that trip's resort to see the pickup.
 3. Under **Admin**, find it in the **Activity Log**, or create a magic link for a guest who "Needs Info".
