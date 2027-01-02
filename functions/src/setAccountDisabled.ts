@@ -7,6 +7,7 @@ import { newActivity } from './activity';
 import { hashEmail } from './emailHash';
 import { findTrip } from './findTrip';
 import { disabledAccountRef } from './session';
+import { SITE_ORIGINS } from './siteOrigins';
 import { wakeable } from './wakeable';
 
 /** `null` for a guest who never signed in, such as most of the made-up ones. */
@@ -36,6 +37,7 @@ async function isReviewer(uid: string, email: string | undefined): Promise<boole
  * Only for admins, and never for the account of one, as they could lock out each other or themselves.
  */
 export const setAccountDisabled = onCall(
+  { cors: SITE_ORIGINS },
   wakeable(async (request): Promise<SetAccountDisabledResponse> => {
     const { uid: disabledBy } = await requireReviewer(request);
     const data = request.data as { legID?: unknown; disabled?: unknown } | null;

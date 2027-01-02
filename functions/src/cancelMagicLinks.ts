@@ -7,6 +7,7 @@ import {
 } from '../../shared/flight-info.schema';
 import { requireReviewer } from './accessibleResorts';
 import { newActivity } from './activity';
+import { SITE_ORIGINS } from './siteOrigins';
 import { wakeable } from './wakeable';
 
 /**
@@ -14,6 +15,7 @@ import { wakeable } from './wakeable';
  * making one, the flight can be confirmed already or the stay be over, as those logins last longer.
  */
 export const cancelMagicLinks = onCall(
+  { cors: SITE_ORIGINS },
   wakeable(async (request): Promise<CancelMagicLinksResponse> => {
     await requireReviewer(request);
     const legCheck = validateLegId((request.data as { legID?: unknown } | null)?.legID);

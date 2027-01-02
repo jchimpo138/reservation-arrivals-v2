@@ -7,6 +7,7 @@ import {
 import { buildSeedTrips } from '../../shared/trip-fixtures';
 import { hashEmail } from './emailHash';
 import { requireSession } from './session';
+import { SITE_ORIGINS } from './siteOrigins';
 import { createVisitorTrip } from './visitorTrip';
 import { wakeable } from './wakeable';
 
@@ -22,6 +23,7 @@ interface ReviewerClaimDoc {
  * first sign-in, none for resort staff, and one for any other visitor.
  */
 export const ensureReviewerTrips = onCall(
+  { cors: SITE_ORIGINS },
   wakeable(async (request): Promise<EnsureReviewerTripsResponse> => {
     const { uid, token } = await requireSession(request);
     const rawEmail = token.email;

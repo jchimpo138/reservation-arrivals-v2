@@ -24,6 +24,7 @@ import { logSend } from './logSend';
 import { checkSendLimit } from './sendLimit';
 import { sendWithRetry } from './sendWithRetry';
 import { requireSession } from './session';
+import { SITE_ORIGINS } from './siteOrigins';
 import { postFlightInfoUpstream, shouldUseDryRun, simulateDryRunUpstream } from './upstreamClient';
 import { wakeable } from './wakeable';
 
@@ -38,6 +39,7 @@ type LockOutcome =
 
 export const submitFlightInfo = onCall(
   {
+    cors: SITE_ORIGINS,
     secrets: [flightInfoToken],
     timeoutSeconds: 60,
   },

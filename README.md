@@ -73,6 +73,7 @@ guest's trips, magic links, the resort's arrivals and the Admin pages.
 - Guests, resort staff and admins each see only their part, checked on the server at every request
 - A disabled account or a revoked login is refused at the next request, not when its login token runs out.
   An admin's account can't be disabled on the site, so no admin can lock out another
+- Only our own site's pages can call the functions from a browser
 - Firestore holds magic links and email addresses only as hashes
 - Each trip allows at most 10 submissions an hour, which protects the reservation service from being flooded
 - A restrictive Content Security Policy and other security headers protect the live site

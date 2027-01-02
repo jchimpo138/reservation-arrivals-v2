@@ -4,6 +4,7 @@ import { validateLegId, type SetPickupDeclinedResponse } from '../../shared/flig
 import { isSubmissionRunning, readActiveTrip } from './activeTrip';
 import { newActivity } from './activity';
 import { requireSession } from './session';
+import { SITE_ORIGINS } from './siteOrigins';
 import { wakeable } from './wakeable';
 
 /**
@@ -11,6 +12,7 @@ import { wakeable } from './wakeable';
  * field for this and only accepts complete flight details, so the choice is saved here alone.
  */
 export const setPickupDeclined = onCall(
+  { cors: SITE_ORIGINS },
   wakeable(async (request): Promise<SetPickupDeclinedResponse> => {
     const { uid } = await requireSession(request);
 

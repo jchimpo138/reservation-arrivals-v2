@@ -237,6 +237,9 @@ Tests are next to the code they cover. The integration tests are in `scripts/`.
   never send, so it can't end up in a server's logs either.
 - **A content security policy limits what the site can load and connect to:** its own files, Firebase and
   Google sign-in. It is in `firebase.json` with the other headers, so it only applies once deployed.
+- **Only our own site's pages can call the functions.** Browsers refuse it for every other website, except with
+  the emulators. Calls from outside a browser aren't held up by that, so every function still checks who is
+  signed in. A custom domain or a preview site would have to be added in `functions/src/siteOrigins.ts`.
 - **No function runs on more than 5 instances at once,** so a flood of requests can't run up the bill.
 
 ### Waking up the functions

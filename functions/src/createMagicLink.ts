@@ -11,6 +11,7 @@ import { isStayOver } from './activeTrip';
 import { newActivity } from './activity';
 import { findTrip } from './findTrip';
 import { disabledAccountRef } from './session';
+import { SITE_ORIGINS } from './siteOrigins';
 import { wakeable } from './wakeable';
 
 interface LinkableTrip {
@@ -45,6 +46,7 @@ async function readLinkableTrip(
 }
 
 export const createMagicLink = onCall(
+  { cors: SITE_ORIGINS },
   wakeable(async (request): Promise<CreateMagicLinkResponse> => {
     const access = await readAccess(request);
 

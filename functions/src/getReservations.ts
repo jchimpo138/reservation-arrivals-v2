@@ -26,6 +26,7 @@ import {
 } from '../../shared/flight-info.schema';
 import { RESORTS } from '../../shared/resorts';
 import { requireReviewer } from './accessibleResorts';
+import { SITE_ORIGINS } from './siteOrigins';
 import { wakeable } from './wakeable';
 
 /** How many trips are read at a time. A page has at least as many, unless there are no more. */
@@ -207,6 +208,7 @@ async function readPage(
 
 /** The reservations at every resort, in parts. */
 export const getReservations = onCall(
+  { cors: SITE_ORIGINS },
   wakeable(async (request): Promise<GetReservationsResponse> => {
     await requireReviewer(request);
     const data = request.data as { filters?: unknown; after?: unknown } | null;

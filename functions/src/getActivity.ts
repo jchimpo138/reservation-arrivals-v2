@@ -7,6 +7,7 @@ import type {
 } from '../../shared/flight-info.schema';
 import { requireReviewer } from './accessibleResorts';
 import { ACTIVITY_KEPT_MS, buildActivityEntry } from './activity';
+import { SITE_ORIGINS } from './siteOrigins';
 import { wakeable } from './wakeable';
 
 export const MAX_ACTIVITY_ENTRIES = 200;
@@ -68,6 +69,7 @@ export function mergeActivity(
 
 /** What happened lately to every guest's trips, for the Admin page. */
 export const getActivity = onCall(
+  { cors: SITE_ORIGINS },
   wakeable(async (request): Promise<GetActivityResponse> => {
     await requireReviewer(request);
 

@@ -7,6 +7,7 @@ import {
   type ResortArrivals,
 } from '../../shared/flight-info.schema';
 import { readAccess } from './accessibleResorts';
+import { SITE_ORIGINS } from './siteOrigins';
 import { wakeable } from './wakeable';
 
 /** Keeps a late flight on the list past midnight, until its guests are picked up. */
@@ -86,6 +87,7 @@ export function buildResortArrivals(
 }
 
 export const getResortArrivals = onCall(
+  { cors: SITE_ORIGINS },
   wakeable(async (request): Promise<ResortArrivals> => {
     const rawData = request.data as { resortId?: unknown } | null;
     const { resorts } = await readAccess(request);
