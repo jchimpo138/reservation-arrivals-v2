@@ -35,8 +35,9 @@
             <app-pickup-choice [trip]="currentTrip" (chosen)="rememberPickupChoice()" />
           }
         </app-trip-summary>
-        <!-- Tracked by key, so another account or trip always gets a new form -->
-        @for (key of [formKey()]; track key) {
+        <!-- Tracked by key, so another account or trip always gets a new form. The key is in an object
+             because Angular warns about new elements when a list is tracked by the items themselves. -->
+        @for (form of [{ key: formKey() }]; track form.key) {
           @if (currentTrip.pickupDeclined) {
             <app-pickup-choice [trip]="currentTrip" (chosen)="rememberPickupChoice()" />
           } @else if (isFormOpen()) {
