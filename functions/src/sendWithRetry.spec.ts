@@ -39,7 +39,7 @@ describe('sendWithRetry', () => {
       },
       async (ms) => {
         steps.push(`wait ${ms}`);
-      }
+      },
     );
     return { result, steps };
   }

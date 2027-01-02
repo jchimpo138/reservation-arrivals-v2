@@ -94,12 +94,9 @@ function isUnsettled(result: FlightSubmissionCallResult): boolean {
   return (
     result.kind === 'transport_error' ||
     (result.kind === 'outcome' &&
-      [
-        'submitted_not_recorded',
-        'uncertain_timeout',
-        'already_in_progress',
-        'superseded',
-      ].includes(result.outcome))
+      ['submitted_not_recorded', 'uncertain_timeout', 'already_in_progress', 'superseded'].includes(
+        result.outcome,
+      ))
   );
 }
 
@@ -389,8 +386,7 @@ export class FlightForm implements OnInit {
     }
 
     this.restoreFocus(focusedAtSubmit);
-    const errors =
-      result.kind === 'validation_error' ? this.toFormErrors(result.fieldErrors) : [];
+    const errors = result.kind === 'validation_error' ? this.toFormErrors(result.fieldErrors) : [];
     if (errors.length > 0) {
       this.showErrors.set(true);
     } else {
@@ -400,9 +396,7 @@ export class FlightForm implements OnInit {
   }
 
   /** Attaches each message to its field, and one about the trip itself to the form as a whole. */
-  private toFormErrors(
-    messages: FlightInfoFieldErrors,
-  ): ValidationError.WithOptionalFieldTree[] {
+  private toFormErrors(messages: FlightInfoFieldErrors): ValidationError.WithOptionalFieldTree[] {
     const errors = FIELD_NAMES.filter((name) => messages[name]).map((name) => ({
       kind: 'flightInfo',
       message: messages[name],

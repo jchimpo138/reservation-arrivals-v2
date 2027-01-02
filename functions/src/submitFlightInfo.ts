@@ -23,11 +23,7 @@ import { logFailedSave } from './logFailedSave';
 import { logSend } from './logSend';
 import { checkSendLimit } from './sendLimit';
 import { sendWithRetry } from './sendWithRetry';
-import {
-  postFlightInfoUpstream,
-  shouldUseDryRun,
-  simulateDryRunUpstream,
-} from './upstreamClient';
+import { postFlightInfoUpstream, shouldUseDryRun, simulateDryRunUpstream } from './upstreamClient';
 import { wakeable } from './wakeable';
 
 export const flightInfoToken = defineSecret('FLIGHT_INFO_TOKEN');
@@ -153,8 +149,8 @@ export const submitFlightInfo = onCall(
               token,
               candidate,
               endpointUrl: flightInfoUrl.value(),
-            })
-      )
+            }),
+      ),
     );
 
     // 3. Fenced Final Write Transaction: abort mutation if a newer retry superseded `lastSubmissionId`
@@ -196,7 +192,7 @@ export const submitFlightInfo = onCall(
               atMs: confirmedAtMs,
               flightNumber,
               flightConfirmationNumber,
-            })
+            }),
           );
           return { outcome: 'submitted', mode, flightConfirmationNumber };
         }
@@ -216,7 +212,7 @@ export const submitFlightInfo = onCall(
               atMs: Date.now(),
               flightNumber,
               reason,
-            })
+            }),
           );
           return { outcome: upstreamResult.outcome, mode };
         }
@@ -236,7 +232,7 @@ export const submitFlightInfo = onCall(
               atMs: Date.now(),
               flightNumber,
               reason,
-            })
+            }),
           );
           return { outcome: 'uncertain_timeout', mode };
         }
@@ -250,5 +246,5 @@ export const submitFlightInfo = onCall(
       const { outcome } = upstreamResult;
       return { outcome: outcome === 'submitted' ? 'submitted_not_recorded' : outcome, mode };
     });
-  })
+  }),
 );

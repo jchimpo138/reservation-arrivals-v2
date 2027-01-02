@@ -39,10 +39,7 @@ describe('TripDetailPage', () => {
     legID: string;
     status: TripsLoadStatus;
     trips?: InternationalTripDoc[];
-    submitImpl?: (
-      legID: string,
-      payload: FlightInfoPayload
-    ) => Promise<FlightSubmissionCallResult>;
+    submitImpl?: (legID: string, payload: FlightInfoPayload) => Promise<FlightSubmissionCallResult>;
     /** Follows the "Edit Flight Info" link on My Flights. */
     fromEditLink?: boolean;
     now?: string;
@@ -52,7 +49,7 @@ describe('TripDetailPage', () => {
     const status = signal<TripsLoadStatus>(options.status);
     const trips = signal<InternationalTripDoc[]>(options.trips ?? seedTrips);
     const errorMessage = signal<string | null>(
-      options.status === 'error' ? TRIPS_LOAD_ERROR_MESSAGE : null
+      options.status === 'error' ? TRIPS_LOAD_ERROR_MESSAGE : null,
     );
     const nowMs = signal<number>(Date.parse(options.now ?? '2026-12-27T18:00:00.000Z'));
     const user = signal<User | null>({ uid: 'account-a' } as User);
@@ -65,7 +62,7 @@ describe('TripDetailPage', () => {
           outcome: 'submitted',
           mode: 'dry_run',
           flightConfirmationNumber: 'FLT-7K3M-9QXC',
-        }))
+        })),
     );
 
     TestBed.configureTestingModule({
@@ -178,8 +175,8 @@ describe('TripDetailPage', () => {
     await delayed.fixture.whenStable();
     expect(
       (delayed.fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
-        '#field-arrival-date'
-      )?.value
+        '#field-arrival-date',
+      )?.value,
     ).toBe(localToday);
   });
 
@@ -221,7 +218,7 @@ describe('TripDetailPage', () => {
     setInput(el, '#field-arrival-date', '2027-01-03');
     (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await fixture.whenStable();
-    expect(el.querySelector('#err-arrival-date')?.textContent).toBe(
+    expect(el.querySelector('#err-arrival-date')?.textContent?.trim()).toBe(
       'Arrival date cannot be earlier than Jan 4, 2027.',
     );
     expect(submitFlightInfo).not.toHaveBeenCalled();
@@ -253,7 +250,7 @@ describe('TripDetailPage', () => {
     expect(el.querySelector<HTMLInputElement>('#field-flight-number')?.value).toBe('ZZ422');
 
     const resetBtn = Array.from(el.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Reset to confirmed details')
+      b.textContent?.includes('Reset to confirmed details'),
     );
     expect(resetBtn).toBeTruthy();
     resetBtn?.click();
@@ -275,9 +272,9 @@ describe('TripDetailPage', () => {
     form.dispatchEvent(new Event('submit'));
     await fixture.whenStable();
     expect(submitFlightInfo).not.toHaveBeenCalled();
-    expect(
-      el.querySelector<HTMLInputElement>('#field-airline')?.getAttribute('aria-invalid')
-    ).toBe('true');
+    expect(el.querySelector<HTMLInputElement>('#field-airline')?.getAttribute('aria-invalid')).toBe(
+      'true',
+    );
 
     // Fill valid values that differ from scheduled arrivalDate and numInParty -> soft warnings shown, submit allowed!
     setInput(el, '#field-airline', '  Aeroméxico  ');
@@ -289,7 +286,7 @@ describe('TripDetailPage', () => {
     await fixture.whenStable();
 
     expect(el.querySelector('#warn-arrival-date')?.textContent).toContain(
-      '(Jan 4, 2027) differs from your scheduled resort check-in date (Jan 3, 2027)'
+      '(Jan 4, 2027) differs from your scheduled resort check-in date (Jan 3, 2027)',
     );
     expect(el.querySelector('#warn-num-guests')?.textContent).toContain('3 guest(s)');
 
@@ -309,16 +306,16 @@ describe('TripDetailPage', () => {
     expect(Object.prototype.hasOwnProperty.call(calledPayload, 'comments')).toBe(false);
     expect(el.querySelector('form')).toBeNull();
     expect(el.querySelector('[data-testid="flight-confirmation"]')?.textContent).toContain(
-      'Flight details confirmed'
+      'Flight details confirmed',
     );
     expect(shownFlight(el)).toContain('Your Flight Details');
     expect(shownFlight(el)).toContain('Jan 4, 2027 at');
     expect(shownFlight(el)).toContain(
-      `Los Cabos International Airport (SJD) to ${seedTrips[0].resortName}`
+      `Los Cabos International Airport (SJD) to ${seedTrips[0].resortName}`,
     );
     expect(el.querySelector('.stay-dates')?.textContent).toContain('Jan 3, 2027 – Jan 7, 2027');
     expect(el.querySelector('.trip-meta')?.textContent).toContain(
-      'Los Cabos International Airport (SJD)'
+      'Los Cabos International Airport (SJD)',
     );
     expect(el.querySelector('.summary-banner')?.textContent).toContain(seedTrips[0].name);
     expect(JSON.stringify(calledPayload)).not.toContain(seedTrips[0].name);
@@ -398,7 +395,7 @@ describe('TripDetailPage', () => {
     await fixture.whenStable();
     expect(submitBtn?.disabled).toBe(false);
     expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
-      "We tried twice, but couldn't confirm that the resort received your flight details."
+      "We tried twice, but couldn't confirm that the resort received your flight details.",
     );
 
     // Remaining outcomes + server fieldErrors
@@ -430,7 +427,7 @@ describe('TripDetailPage', () => {
       form.dispatchEvent(new Event('submit'));
       await fixture.whenStable();
       expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
-        expectedText
+        expectedText,
       );
     }
 
@@ -480,9 +477,9 @@ describe('TripDetailPage', () => {
       expect(el.querySelector<HTMLInputElement>('#field-arrival-date')?.value).toBe('2027-01-03');
       expect(el.querySelector<HTMLInputElement>('#field-arrival-time')?.value).toBe('');
       expect(el.querySelector<HTMLTextAreaElement>('#field-comments')?.value).toBe('');
-      expect(el.querySelector<HTMLButtonElement>('button[type="submit"]')?.textContent?.trim()).toBe(
-        'Submit Flight Details'
-      );
+      expect(
+        el.querySelector<HTMLButtonElement>('button[type="submit"]')?.textContent?.trim(),
+      ).toBe('Submit Flight Details');
       expect(el.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
       expect(el.querySelector('[data-testid="outcome-banner"]')).toBeNull();
     };
@@ -518,8 +515,9 @@ describe('TripDetailPage', () => {
     (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     await fixture.whenStable();
     expect(submitFlightInfo).not.toHaveBeenCalled();
-    expect(el.querySelector('#err-arrival-date')?.textContent).toBe('Arrival date is required.');
-    expect(el.querySelector('#err-arrival-time')?.textContent).toBe('Arrival time is required.');
+    const errorText = (id: string) => el.querySelector(id)?.textContent?.trim();
+    expect(errorText('#err-arrival-date')).toBe('Arrival date is required.');
+    expect(errorText('#err-arrival-time')).toBe('Arrival time is required.');
     expect(document.activeElement?.id).toBe('field-arrival-date');
   });
 
@@ -531,9 +529,7 @@ describe('TripDetailPage', () => {
     const time = el.querySelector('#field-arrival-time') as HTMLInputElement;
 
     // Browsers send this as the field appears, and Angular then counts the field as edited
-    time.dispatchEvent(
-      Object.assign(new Event('animationstart'), { animationName: 'ng-invalid' })
-    );
+    time.dispatchEvent(Object.assign(new Event('animationstart'), { animationName: 'ng-invalid' }));
     setInput(el, '#field-flight-number', 'A');
     await fixture.whenStable();
     expect(messages()).toEqual([]);
@@ -554,7 +550,8 @@ describe('TripDetailPage', () => {
     const submitBtn = () => el.querySelector<HTMLButtonElement>('button[type="submit"]');
     const errorSummary = () => el.querySelector('[data-testid="form-error-summary"]');
     /** What a screen reader reads out by itself. */
-    const announced = () => [...el.querySelectorAll('[role="alert"]')].map((e) => e.id || 'summary');
+    const announced = () =>
+      [...el.querySelectorAll('[role="alert"]')].map((e) => e.id || 'summary');
 
     expect(submitBtn()?.disabled).toBe(false);
     expect(errorSummary()).toBeNull();
@@ -749,7 +746,7 @@ describe('TripDetailPage', () => {
 
     await setDeclined(false);
     expect(el.querySelector<HTMLTextAreaElement>('#field-comments')?.value).toBe(
-      'Half-written note'
+      'Half-written note',
     );
 
     findButton(el, 'Cancel')!.click();
@@ -760,30 +757,33 @@ describe('TripDetailPage', () => {
     expect(el.querySelector('form')).toBeNull();
   });
 
-  it.each(['904218', '905104'])('moves keyboard focus along when the pickup choice puts its button elsewhere (%s)', async (legID) => {
-    const { fixture, trips } = setup({ legID, status: 'ready' });
-    await fixture.whenStable();
-    const el = fixture.nativeElement as HTMLElement;
-    const pickupButton = () => el.querySelector('app-pickup-choice button') as HTMLButtonElement;
-    const setDeclined = async (pickupDeclined: boolean) => {
-      trips.update((all) => all.map((trip) => ({ ...trip, pickupDeclined })));
+  it.each(['904218', '905104'])(
+    'moves keyboard focus along when the pickup choice puts its button elsewhere (%s)',
+    async (legID) => {
+      const { fixture, trips } = setup({ legID, status: 'ready' });
       await fixture.whenStable();
-    };
+      const el = fixture.nativeElement as HTMLElement;
+      const pickupButton = () => el.querySelector('app-pickup-choice button') as HTMLButtonElement;
+      const setDeclined = async (pickupDeclined: boolean) => {
+        trips.update((all) => all.map((trip) => ({ ...trip, pickupDeclined })));
+        await fixture.whenStable();
+      };
 
-    for (const pickupDeclined of [true, false]) {
-      const used = pickupButton();
-      used.focus();
-      used.click();
-      await setDeclined(pickupDeclined);
-      expect(pickupButton()).not.toBe(used);
-      expect(document.activeElement).toBe(pickupButton());
-    }
+      for (const pickupDeclined of [true, false]) {
+        const used = pickupButton();
+        used.focus();
+        used.click();
+        await setDeclined(pickupDeclined);
+        expect(pickupButton()).not.toBe(used);
+        expect(document.activeElement).toBe(pickupButton());
+      }
 
-    // A change made elsewhere, such as in another tab, doesn't take the focus
-    (document.activeElement as HTMLElement).blur();
-    await setDeclined(true);
-    expect(document.activeElement).toBe(document.body);
-  });
+      // A change made elsewhere, such as in another tab, doesn't take the focus
+      (document.activeElement as HTMLElement).blur();
+      await setDeclined(true);
+      expect(document.activeElement).toBe(document.body);
+    },
+  );
 
   it('opens the airline list on focus, but not over the error message', async () => {
     const { fixture } = setup({ legID: '904218', status: 'ready' });
@@ -902,7 +902,7 @@ describe('TripDetailPage', () => {
     expect(banner?.textContent).toContain('choose Send Again to send the details below');
     expect(document.activeElement).toBe(banner);
     expect(el.querySelector<HTMLTextAreaElement>('#field-comments')?.value).toBe(
-      'Typed in this tab'
+      'Typed in this tab',
     );
 
     // Without any answer, the server lets a new submission through after 45 seconds
@@ -915,7 +915,10 @@ describe('TripDetailPage', () => {
   });
 
   it('offers to send unconfirmed details again, now or later, until something else is entered', async () => {
-    const { fixture, submitFlightInfo, trips, reopen } = setup({ legID: '905104', status: 'ready' });
+    const { fixture, submitFlightInfo, trips, reopen } = setup({
+      legID: '905104',
+      status: 'ready',
+    });
     submitFlightInfo.mockResolvedValue({ kind: 'outcome', outcome: 'uncertain_timeout' });
     await fixture.whenStable();
     await clickEdit(fixture);
@@ -1011,7 +1014,7 @@ describe('TripDetailPage', () => {
     await fixture.whenStable();
     expect(el.querySelector<HTMLTextAreaElement>('#field-comments')?.value).toBe('Three car seats');
     expect(el.querySelector('[data-testid="outcome-banner"]')?.textContent).toContain(
-      "What you've changed since then hasn't been sent yet."
+      "What you've changed since then hasn't been sent yet.",
     );
     expect(shownFlight(el)).toContain('Two car seats');
   });
@@ -1031,7 +1034,7 @@ describe('TripDetailPage', () => {
     expect(shownFlight(el)).toBeNull();
     expect(findButton(el, 'Edit Flight Details')).toBeUndefined();
     expect(el.querySelector<HTMLInputElement>('#field-flight-number')?.value).toBe(
-      flight.flightNumber
+      flight.flightNumber,
     );
     expect(document.activeElement?.id).toBe('flight-form-heading');
   });
@@ -1055,7 +1058,7 @@ describe('TripDetailPage', () => {
     // Without a flight on the card, the airport is only in the details
     await clickEdit(fixture);
     expect(el.querySelector('#reservation-details')?.textContent).toContain(
-      seedTrips[2].arrivalAirport
+      seedTrips[2].arrivalAirport,
     );
   });
 
@@ -1233,7 +1236,9 @@ describe('TripDetailPage', () => {
     expect(options.map((o) => o.querySelector('.option-name')?.textContent?.trim())).toContain(
       'Delta Air Lines',
     );
-    expect(el.querySelector('#field-airline')?.getAttribute('aria-controls')).toBe('airline-options');
+    expect(el.querySelector('#field-airline')?.getAttribute('aria-controls')).toBe(
+      'airline-options',
+    );
 
     // Typing an unambiguous prefix or IATA code and pressing Tab autocompletes it and its code
     const airlineInput = el.querySelector('#field-airline') as HTMLInputElement;

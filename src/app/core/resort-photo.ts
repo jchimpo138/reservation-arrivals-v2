@@ -4,7 +4,9 @@ export type ResortPhotoSize = 'hero' | 'card' | 'thumb';
 
 const DEFAULT_ID = 'wyndham-grand-cancun';
 
-const ID_BY_ID: ReadonlyMap<string, string> = new Map(RESORTS.map((resort) => [resort.id, resort.id]));
+const ID_BY_ID: ReadonlyMap<string, string> = new Map(
+  RESORTS.map((resort) => [resort.id, resort.id]),
+);
 
 const ID_BY_NAME: ReadonlyMap<string, string> = new Map(
   RESORTS.map((resort) => [resort.name.toLowerCase(), resort.id]),

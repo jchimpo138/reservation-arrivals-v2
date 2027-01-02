@@ -42,7 +42,7 @@ export function isSubmissionRunning(trip: InternationalTripDoc, nowMs: number): 
 export function getTripCardStatusView(
   trip: InternationalTripDoc,
   nowMs: number,
-  localToday: string
+  localToday: string,
 ): TripCardStatusView {
   const stalePending = isPendingLockStale(trip, nowMs);
   const urgencyCutoff = addDaysToIsoDate(localToday, 7);

@@ -75,10 +75,10 @@ const functionsRequire = createRequire(resolve(__dirname, '../functions/package.
 // Load firebase-admin from functions/node_modules so root package.json stays lean
 const adminApp = functionsRequire('firebase-admin/app') as typeof import('firebase-admin/app');
 const adminAuthModule = functionsRequire(
-  'firebase-admin/auth'
+  'firebase-admin/auth',
 ) as typeof import('firebase-admin/auth');
 const adminFirestoreModule = functionsRequire(
-  'firebase-admin/firestore'
+  'firebase-admin/firestore',
 ) as typeof import('firebase-admin/firestore');
 
 const FLIGHT_CONFIRMATION_NUMBER = /^FLT-[A-Z2-9]{4}-[A-Z2-9]{4}$/;
@@ -103,7 +103,7 @@ function createTestClient(name: string): TestClient {
       apiKey: 'demo-emulator-api-key',
       appId: '1:000000000000:web:integrationtest',
     },
-    name
+    name,
   );
   const auth = getAuth(app);
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
@@ -159,7 +159,7 @@ async function expectGuestOnly(client: TestClient, ownLegID: string): Promise<vo
 async function getResortArrivals(client: TestClient, resortId?: string): Promise<ResortArrivals> {
   const callable = httpsCallable<GetResortArrivalsRequest, ResortArrivals>(
     client.functions,
-    'getResortArrivals'
+    'getResortArrivals',
   );
   return (await callable({ resortId })).data;
 }
@@ -167,7 +167,7 @@ async function getResortArrivals(client: TestClient, resortId?: string): Promise
 async function createMagicLink(client: TestClient, legID: string): Promise<string> {
   const callable = httpsCallable<CreateMagicLinkRequest, CreateMagicLinkResponse>(
     client.functions,
-    'createMagicLink'
+    'createMagicLink',
   );
   return (await callable({ legID })).data.code;
 }
@@ -175,7 +175,7 @@ async function createMagicLink(client: TestClient, legID: string): Promise<strin
 async function ensureTrips(client: TestClient, clientLocalDate?: string): Promise<boolean> {
   const callable = httpsCallable<EnsureReviewerTripsRequest, EnsureReviewerTripsResponse>(
     client.functions,
-    'ensureReviewerTrips'
+    'ensureReviewerTrips',
   );
   return (await callable({ clientLocalDate })).data.provisioned;
 }
@@ -183,7 +183,7 @@ async function ensureTrips(client: TestClient, clientLocalDate?: string): Promis
 async function getReservations(client: TestClient): Promise<GetReservationsResponse> {
   const callable = httpsCallable<void, GetReservationsResponse>(
     client.functions,
-    'getReservations'
+    'getReservations',
   );
   return (await callable()).data;
 }
@@ -302,33 +302,24 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
     await adminDb.collection('users').doc(NO_TRIPS_UID).set({ seededAt: nowIso });
 
     // Seed server-only reviewerClaims hashes
-    await adminDb
-      .collection('reviewerClaims')
-      .doc(sha256Hex(REVIEWER_EMAIL))
-      .set({
-        claimedUid: null,
-        claimedAt: null,
-        guestNumber: 3,
-        seededAt: adminFirestoreModule.FieldValue.serverTimestamp(),
-      });
+    await adminDb.collection('reviewerClaims').doc(sha256Hex(REVIEWER_EMAIL)).set({
+      claimedUid: null,
+      claimedAt: null,
+      guestNumber: 3,
+      seededAt: adminFirestoreModule.FieldValue.serverTimestamp(),
+    });
 
-    await adminDb
-      .collection('reviewerClaims')
-      .doc(sha256Hex(UNVERIFIED_EMAIL))
-      .set({
-        claimedUid: null,
-        claimedAt: null,
-        seededAt: adminFirestoreModule.FieldValue.serverTimestamp(),
-      });
+    await adminDb.collection('reviewerClaims').doc(sha256Hex(UNVERIFIED_EMAIL)).set({
+      claimedUid: null,
+      claimedAt: null,
+      seededAt: adminFirestoreModule.FieldValue.serverTimestamp(),
+    });
 
-    await adminDb
-      .collection('reviewerClaims')
-      .doc(sha256Hex(ALREADY_CLAIMED_EMAIL))
-      .set({
-        claimedUid: 'uid-some-earlier-reviewer',
-        claimedAt: adminFirestoreModule.FieldValue.serverTimestamp(),
-        seededAt: adminFirestoreModule.FieldValue.serverTimestamp(),
-      });
+    await adminDb.collection('reviewerClaims').doc(sha256Hex(ALREADY_CLAIMED_EMAIL)).set({
+      claimedUid: 'uid-some-earlier-reviewer',
+      claimedAt: adminFirestoreModule.FieldValue.serverTimestamp(),
+      seededAt: adminFirestoreModule.FieldValue.serverTimestamp(),
+    });
 
     unauthClient = createTestClient('unauth-client');
     travelerClient = createTestClient('traveler-client');
@@ -337,11 +328,11 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
 
     await signInWithCustomToken(
       travelerClient.auth,
-      await adminAuth.createCustomToken(TRAVELER_UID)
+      await adminAuth.createCustomToken(TRAVELER_UID),
     );
     await signInWithCustomToken(
       noTripsClient.auth,
-      await adminAuth.createCustomToken(NO_TRIPS_UID)
+      await adminAuth.createCustomToken(NO_TRIPS_UID),
     );
     await signInWithCustomToken(otherClient.auth, await adminAuth.createCustomToken(OTHER_UID));
 
@@ -350,7 +341,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
     // measures real in-flight locking rather than Windows worker cold-spawn latency.
     const warmSubmit = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
       noTripsClient.functions,
-      'submitFlightInfo'
+      'submitFlightInfo',
     );
     const warmFlight: FlightInfoPayload = {
       airline: 'Delta Air Lines',
@@ -377,23 +368,21 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
 
   describe('1. firestore.rules security enforcement', () => {
     it('denies all unauthenticated reads and writes across users, trips, magicLinks, activity, and reviewerClaims', async () => {
+      await expectPermissionDenied(() => getDoc(doc(unauthClient.db, 'users', TRAVELER_UID)));
       await expectPermissionDenied(() =>
-        getDoc(doc(unauthClient.db, 'users', TRAVELER_UID))
-      );
-      await expectPermissionDenied(() =>
-        getDoc(doc(unauthClient.db, 'users', TRAVELER_UID, 'trips', '904218'))
+        getDoc(doc(unauthClient.db, 'users', TRAVELER_UID, 'trips', '904218')),
       );
       await expectPermissionDenied(() =>
         setDoc(doc(unauthClient.db, 'users', TRAVELER_UID, 'trips', '904218'), {
           hacked: true,
-        })
+        }),
       );
       await expectPermissionDenied(() =>
-        getDoc(doc(unauthClient.db, 'magicLinks', 'some-token-hash'))
+        getDoc(doc(unauthClient.db, 'magicLinks', 'some-token-hash')),
       );
       await expectPermissionDenied(() => getDocs(collection(unauthClient.db, 'activity')));
       await expectPermissionDenied(() =>
-        getDoc(doc(unauthClient.db, 'reviewerClaims', sha256Hex(REVIEWER_EMAIL)))
+        getDoc(doc(unauthClient.db, 'reviewerClaims', sha256Hex(REVIEWER_EMAIL))),
       );
     });
 
@@ -403,47 +392,43 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
 
       const tripsQuery = query(
         collection(travelerClient.db, 'users', TRAVELER_UID, 'trips'),
-        where('departureDate', '>=', todayIso)
+        where('departureDate', '>=', todayIso),
       );
       const tripsSnap = await getDocs(tripsQuery);
       assert.equal(tripsSnap.size, 6);
 
       // Client writes to own user or trip docs MUST fail
       await expectPermissionDenied(() =>
-        setDoc(doc(travelerClient.db, 'users', TRAVELER_UID), { seededAt: 'tampered' })
+        setDoc(doc(travelerClient.db, 'users', TRAVELER_UID), { seededAt: 'tampered' }),
       );
       await expectPermissionDenied(() =>
         setDoc(
           doc(travelerClient.db, 'users', TRAVELER_UID, 'trips', '904218'),
           { arrivalConfirmed: true },
-          { merge: true }
-        )
+          { merge: true },
+        ),
       );
 
       // Server-only collections MUST deny even authenticated reads/writes
+      await expectPermissionDenied(() => getDoc(doc(travelerClient.db, 'magicLinks', 'any-hash')));
       await expectPermissionDenied(() =>
-        getDoc(doc(travelerClient.db, 'magicLinks', 'any-hash'))
-      );
-      await expectPermissionDenied(() =>
-        setDoc(doc(travelerClient.db, 'magicLinks', 'any-hash'), { legID: '904218' })
+        setDoc(doc(travelerClient.db, 'magicLinks', 'any-hash'), { legID: '904218' }),
       );
       await expectPermissionDenied(() => getDocs(collection(travelerClient.db, 'activity')));
       await expectPermissionDenied(() =>
-        setDoc(doc(travelerClient.db, 'activity', 'forged'), { type: 'flight_confirmed' })
+        setDoc(doc(travelerClient.db, 'activity', 'forged'), { type: 'flight_confirmed' }),
       );
       await expectPermissionDenied(() =>
-        getDoc(doc(travelerClient.db, 'reviewerClaims', sha256Hex(REVIEWER_EMAIL)))
+        getDoc(doc(travelerClient.db, 'reviewerClaims', sha256Hex(REVIEWER_EMAIL))),
       );
       await expectPermissionDenied(() =>
-        setDoc(doc(travelerClient.db, 'reviewerClaims', 'forged'), { claimedUid: TRAVELER_UID })
+        setDoc(doc(travelerClient.db, 'reviewerClaims', 'forged'), { claimedUid: TRAVELER_UID }),
       );
 
       // Cross-UID reads/writes MUST fail
+      await expectPermissionDenied(() => getDoc(doc(otherClient.db, 'users', TRAVELER_UID)));
       await expectPermissionDenied(() =>
-        getDoc(doc(otherClient.db, 'users', TRAVELER_UID))
-      );
-      await expectPermissionDenied(() =>
-        getDoc(doc(otherClient.db, 'users', TRAVELER_UID, 'trips', '904218'))
+        getDoc(doc(otherClient.db, 'users', TRAVELER_UID, 'trips', '904218')),
       );
     });
   });
@@ -454,7 +439,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
     it('rejects unauthenticated requests with functions/unauthenticated', async () => {
       const callUnauth = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
         unauthClient.functions,
-        'submitFlightInfo'
+        'submitFlightInfo',
       );
       await assert.rejects(
         () =>
@@ -471,14 +456,14 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         (err: unknown) => {
           assert.equal((err as { code?: string }).code, 'functions/unauthenticated');
           return true;
-        }
+        },
       );
     });
 
     it('rejects malformed legID, bad flight payload, and arrivalDate > trip.departureDate with functions/invalid-argument + fieldErrors', async () => {
       const callTraveler = httpsCallable<unknown, SubmitFlightInfoResponse>(
         travelerClient.functions,
-        'submitFlightInfo'
+        'submitFlightInfo',
       );
 
       // Malformed legID with slash + bad flight number
@@ -507,7 +492,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
           assert.equal(typeof fnErr.details?.fieldErrors?.['arrivalTime'], 'string');
           assert.equal(typeof fnErr.details?.fieldErrors?.['numOfGuests'], 'string');
           return true;
-        }
+        },
       );
 
       // arrivalDate after trip.departureDate (today + 11d) MUST return invalid-argument (not permission-denied)
@@ -532,7 +517,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
           assert.equal(fnErr.code, 'functions/invalid-argument');
           assert.match(fnErr.details?.fieldErrors?.['arrivalDate'] ?? '', /check-out date/);
           return true;
-        }
+        },
       );
 
       // More guests than the room sleeps (Trip 1: "Sleeps (4)") is refused before the trip is locked
@@ -558,7 +543,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
             numOfGuests: 'Your room sleeps up to 4 guests.',
           });
           return true;
-        }
+        },
       );
       const untouched = await adminDb.doc(`users/${TRAVELER_UID}/trips/904218`).get();
       assert.equal(untouched.data()?.['submissionStatus'], 'not_submitted');
@@ -568,7 +553,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
     it('rejects 0-trip user and expired trips with functions/permission-denied', async () => {
       const callNoTrips = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
         noTripsClient.functions,
-        'submitFlightInfo'
+        'submitFlightInfo',
       );
 
       await assert.rejects(
@@ -586,7 +571,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         (err: unknown) => {
           assert.equal((err as { code?: string }).code, 'functions/permission-denied');
           return true;
-        }
+        },
       );
 
       // Expired trip (departureDate < today) under traveler
@@ -605,7 +590,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
 
       const callTraveler = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
         travelerClient.functions,
-        'submitFlightInfo'
+        'submitFlightInfo',
       );
       await assert.rejects(
         () =>
@@ -622,14 +607,14 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         (err: unknown) => {
           assert.equal((err as { code?: string }).code, 'functions/permission-denied');
           return true;
-        }
+        },
       );
     });
 
     it('completes happy-path submission on Trip 1 (omitting blank comments, editCount=0, lastMode=dry_run)', async () => {
       const callTraveler = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
         travelerClient.functions,
-        'submitFlightInfo'
+        'submitFlightInfo',
       );
 
       const res = await callTraveler({
@@ -673,10 +658,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         arrivalTime: '13:45',
         numOfGuests: 3,
       });
-      assert.equal(
-        Object.prototype.hasOwnProperty.call(docData.flightDetails, 'comments'),
-        false
-      );
+      assert.equal(Object.prototype.hasOwnProperty.call(docData.flightDetails, 'comments'), false);
 
       // Verify explicit `{ comments: undefined }` (serialized as `null` over httpsCallable) also succeeds and omits comments
       const undefCommentsRes = await callTraveler({
@@ -708,14 +690,14 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       assert.ok((docAfterUndef.flightLastUpdatedAtMs ?? 0) > firstConfirmedAtMs);
       assert.equal(
         Object.prototype.hasOwnProperty.call(docAfterUndef.flightDetails, 'comments'),
-        false
+        false,
       );
     });
 
     it('keeps hasUncertainPriorAttempt sticky across ZZ9999 -> ZZ422 -> ZZ401 and clears only on clean submitted', async () => {
       const callTraveler = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
         travelerClient.functions,
-        'submitFlightInfo'
+        'submitFlightInfo',
       );
       const trip2Arrival = addDaysToIsoDate(todayIso, 21);
       const trip2Ref = adminDb
@@ -824,7 +806,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
     it('preserves prior confirmed flightDetails during failed Group 2 edits and increments editCount on clean edit', async () => {
       const callTraveler = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
         travelerClient.functions,
-        'submitFlightInfo'
+        'submitFlightInfo',
       );
       const trip3Arrival = addDaysToIsoDate(todayIso, 35);
       const trip3Ref = adminDb
@@ -888,7 +870,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
     it('enforces <45s active pending lock (ZZ409 -> already_in_progress), >=45s stale-lock takeover uncertainty, and lastSubmissionId write fencing (superseded)', async () => {
       const callTraveler = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
         travelerClient.functions,
-        'submitFlightInfo'
+        'submitFlightInfo',
       );
       const lockLegId = 'lock_test_leg';
       const lockArrival = addDaysToIsoDate(todayIso, 10);
@@ -937,7 +919,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       assert.equal(
         midFlightSnap.hasUncertainPriorAttempt,
         true,
-        'Stale-lock takeover (>=45s) must set hasUncertainPriorAttempt: true immediately'
+        'Stale-lock takeover (>=45s) must set hasUncertainPriorAttempt: true immediately',
       );
 
       // 2. Concurrent request during active <45s window MUST receive already_in_progress
@@ -980,7 +962,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
     it('says that the details arrived when only saving the answer fails, and confirms them on the next try', async () => {
       const callTraveler = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
         travelerClient.functions,
-        'submitFlightInfo'
+        'submitFlightInfo',
       );
       const legID = 'failed_save_leg';
       const [trip] = buildSeedTrips(todayIso);
@@ -1027,7 +1009,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
     it('sends a trip at most 10 times in an hour, and leaves the trip as it was after that', async () => {
       const callTraveler = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
         travelerClient.functions,
-        'submitFlightInfo'
+        'submitFlightInfo',
       );
       const legID = 'limit_test_leg';
       const [trip] = buildSeedTrips(todayIso);
@@ -1074,14 +1056,14 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
     it('stores only a hash, asks before switching accounts, opens again, and stops working after check-out day', async () => {
       const createUnauth = httpsCallable<CreateMagicLinkRequest, CreateMagicLinkResponse>(
         unauthClient.functions,
-        'createMagicLink'
+        'createMagicLink',
       );
       await assert.rejects(
         () => createUnauth({ legID: '904218' }),
         (err: unknown) => {
           assert.equal((err as { code?: string }).code, 'functions/unauthenticated');
           return true;
-        }
+        },
       );
 
       // Guests are sent their links. Only an admin can make one, while no flight is confirmed
@@ -1100,17 +1082,14 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       // Verify raw code does NOT exist as a doc ID; only SHA-256 hash is stored
       const rawDoc = await adminDb.collection('magicLinks').doc(code).get();
       assert.equal(rawDoc.exists, false);
-      const hashedDoc = await adminDb
-        .collection('magicLinks')
-        .doc(sha256Hex(code))
-        .get();
+      const hashedDoc = await adminDb.collection('magicLinks').doc(sha256Hex(code)).get();
       const { uid, legID, createdBy } = hashedDoc.data() ?? {};
       assert.deepEqual([uid, legID, createdBy], [TRAVELER_UID, '904218', adminUid]);
 
       // Malformed & unknown codes return invalid_or_expired
       const redeemUnauth = httpsCallable<RedeemMagicLinkRequest, RedeemMagicLinkResponse>(
         unauthClient.functions,
-        'redeemMagicLink'
+        'redeemMagicLink',
       );
       assert.deepEqual((await redeemUnauth({ code: 'bad-short-code' })).data, {
         status: 'invalid_or_expired',
@@ -1123,7 +1102,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       // Someone signed in to another account is asked first
       const redeemAsOtherUser = httpsCallable<RedeemMagicLinkRequest, RedeemMagicLinkResponse>(
         noTripsClient.functions,
-        'redeemMagicLink'
+        'redeemMagicLink',
       );
       const switchCheck = await redeemAsOtherUser({ code, confirmSwitch: false });
       assert.deepEqual(switchCheck.data, { status: 'requires_switch_confirmation' });
@@ -1136,7 +1115,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         const magicBrowserClient = createTestClient('magic-redeemed-client');
         const cred = await signInWithCustomToken(
           magicBrowserClient.auth,
-          redeemed.data.customToken
+          redeemed.data.customToken,
         );
         assert.equal(cred.user.uid, TRAVELER_UID);
       }
@@ -1173,20 +1152,20 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
     it('rejects unauthenticated, unseeded, unverified-email, and duplicate-UID claims while provisioning verified reviewers once', async () => {
       const callUnauth = httpsCallable<Record<string, never>, EnsureReviewerTripsResponse>(
         unauthClient.functions,
-        'ensureReviewerTrips'
+        'ensureReviewerTrips',
       );
       await assert.rejects(
         () => callUnauth({}),
         (err: unknown) => {
           assert.equal((err as { code?: string }).code, 'functions/unauthenticated');
           return true;
-        }
+        },
       );
 
       // An account that was set up without trips keeps none
       const callNoTrips = httpsCallable<Record<string, never>, EnsureReviewerTripsResponse>(
         noTripsClient.functions,
-        'ensureReviewerTrips'
+        'ensureReviewerTrips',
       );
       assert.deepEqual((await callNoTrips({})).data, { provisioned: false });
 
@@ -1194,11 +1173,11 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       const unverifiedClient = createTestClient('unverified-reviewer-client');
       await signInWithCustomToken(
         unverifiedClient.auth,
-        await adminAuth.createCustomToken(UNVERIFIED_REVIEWER_UID)
+        await adminAuth.createCustomToken(UNVERIFIED_REVIEWER_UID),
       );
       const callUnverified = httpsCallable<Record<string, never>, EnsureReviewerTripsResponse>(
         unverifiedClient.functions,
-        'ensureReviewerTrips'
+        'ensureReviewerTrips',
       );
       assert.deepEqual((await callUnverified({})).data, { provisioned: false });
 
@@ -1207,19 +1186,18 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       const reviewerClient = createTestClient('verified-reviewer-client');
       await signInWithCustomToken(
         reviewerClient.auth,
-        await adminAuth.createCustomToken(REVIEWER_UID)
+        await adminAuth.createCustomToken(REVIEWER_UID),
       );
-      const callReviewer = httpsCallable<
-        EnsureReviewerTripsRequest,
-        EnsureReviewerTripsResponse
-      >(reviewerClient.functions, 'ensureReviewerTrips');
-      assert.deepEqual(
-        (await callReviewer({ clientLocalDate: lateNightLocalDate })).data,
-        { provisioned: true }
+      const callReviewer = httpsCallable<EnsureReviewerTripsRequest, EnsureReviewerTripsResponse>(
+        reviewerClient.functions,
+        'ensureReviewerTrips',
       );
+      assert.deepEqual((await callReviewer({ clientLocalDate: lateNightLocalDate })).data, {
+        provisioned: true,
+      });
 
       const provisionedTripsSnap = await getDocs(
-        collection(reviewerClient.db, 'users', REVIEWER_UID, 'trips')
+        collection(reviewerClient.db, 'users', REVIEWER_UID, 'trips'),
       );
       assert.equal(provisionedTripsSnap.size, 6);
       const expectedTrips = buildSeedTrips(lateNightLocalDate, undefined, 3);
@@ -1227,7 +1205,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         [id, t.legID, t.resID, t.confirmationNumber, t.name, t.arrivalDate].join(' ');
       assert.deepEqual(
         provisionedTripsSnap.docs.map((d) => summary(d.id, d.data() as InternationalTripDoc)),
-        expectedTrips.map((t) => summary(t.legID, t))
+        expectedTrips.map((t) => summary(t.legID, t)),
       );
       const reviewerLeg = expectedTrips[0].legID;
       assert.notEqual(reviewerLeg, '904218'); // That one is the traveler's
@@ -1236,7 +1214,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       // must return { provisioned: false } and MUST NOT overwrite the confirmed flight details!
       const submitAsReviewer = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
         reviewerClient.functions,
-        'submitFlightInfo'
+        'submitFlightInfo',
       );
       const editOnReviewerTrip = await submitAsReviewer({
         legID: reviewerLeg,
@@ -1255,14 +1233,14 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       assert.deepEqual(secondProvisionCall.data, { provisioned: false });
 
       const afterRepeatSnap = await getDoc(
-        doc(reviewerClient.db, 'users', REVIEWER_UID, 'trips', reviewerLeg)
+        doc(reviewerClient.db, 'users', REVIEWER_UID, 'trips', reviewerLeg),
       );
       const afterRepeatTrip = afterRepeatSnap.data() as InternationalTripDoc;
       assert.equal(afterRepeatTrip.arrivalConfirmed, true);
       assert.equal(afterRepeatTrip.flightDetails?.flightNumber, 'AS204');
       assert.equal(
         afterRepeatTrip.flightDetails?.comments,
-        'Must survive repeat ensureReviewerTrips call'
+        'Must survive repeat ensureReviewerTrips call',
       );
 
       const claimSnap = await adminDb
@@ -1275,11 +1253,11 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       const impostorClient = createTestClient('impostor-reviewer-client');
       await signInWithCustomToken(
         impostorClient.auth,
-        await adminAuth.createCustomToken(IMPOSTOR_UID)
+        await adminAuth.createCustomToken(IMPOSTOR_UID),
       );
       const callImpostor = httpsCallable<Record<string, never>, EnsureReviewerTripsResponse>(
         impostorClient.functions,
-        'ensureReviewerTrips'
+        'ensureReviewerTrips',
       );
       assert.deepEqual((await callImpostor({})).data, { provisioned: false });
     });
@@ -1287,7 +1265,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
     it('gives anyone else one trip in their Google name, and a new one once that stay is over', async () => {
       const readTrips = async (uid: string) =>
         (await adminDb.collection(`users/${uid}/trips`).orderBy('departureDate').get()).docs.map(
-          (d) => d.data() as InternationalTripDoc
+          (d) => d.data() as InternationalTripDoc,
         );
       const visitor = createTestClient('visitor-client');
       const uid = await signInWithGoogle(visitor, 'visitor.one@example.com', ' Maria García ');
@@ -1308,7 +1286,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       // They can go through the whole guest process, but get none of the testers' pages
       const submit = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
         visitor.functions,
-        'submitFlightInfo'
+        'submitFlightInfo',
       );
       const flightDetails: FlightInfoPayload = {
         airline: 'Alaska Airlines',
@@ -1359,19 +1337,15 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
 
   describe('5. seed-emulator.mjs local DX persona & zero-composite-index verification', () => {
     it('seeds a guest, resort staff and an admin, who each only open their own pages', async () => {
-      const seedRes = spawnSync(
-        process.execPath,
-        [resolve(__dirname, './seed-emulator.mjs')],
-        {
-          cwd: resolve(__dirname, '..'),
-          encoding: 'utf8',
-          env: process.env,
-        }
-      );
+      const seedRes = spawnSync(process.execPath, [resolve(__dirname, './seed-emulator.mjs')], {
+        cwd: resolve(__dirname, '..'),
+        encoding: 'utf8',
+        env: process.env,
+      });
       assert.equal(
         seedRes.status,
         0,
-        `seed-emulator.mjs failed: ${seedRes.stderr || seedRes.stdout}`
+        `seed-emulator.mjs failed: ${seedRes.stderr || seedRes.stdout}`,
       );
 
       const seededTraveler = await adminAuth.getUserByEmail('traveler@example.com');
@@ -1394,8 +1368,8 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         await signInWithCredential(
           client.auth,
           GoogleAuthProvider.credential(
-            JSON.stringify({ sub, email: user.email, email_verified: true })
-          )
+            JSON.stringify({ sub, email: user.email, email_verified: true }),
+          ),
         );
         return client;
       };
@@ -1427,7 +1401,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       const testerClient = await signInAsSeeded(seededAdmin);
       assert.equal(await ensureTrips(testerClient), true);
       const ownTrips = await getDocs(
-        collection(testerClient.db, 'users', seededAdmin.uid, 'trips')
+        collection(testerClient.db, 'users', seededAdmin.uid, 'trips'),
       );
       assert.equal(ownTrips.size, 6);
       assert.ok((await getReservations(testerClient)).reservations.length > 6);
@@ -1442,12 +1416,12 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       const seededClient = createTestClient('seeded-demo-traveler-client');
       await signInWithCustomToken(
         seededClient.auth,
-        await adminAuth.createCustomToken(seededTraveler.uid)
+        await adminAuth.createCustomToken(seededTraveler.uid),
       );
 
       const q = query(
         collection(seededClient.db, 'users', seededTraveler.uid, 'trips'),
-        where('departureDate', '>=', todayIso)
+        where('departureDate', '>=', todayIso),
       );
       const snap = await getDocs(q);
       assert.equal(snap.size, 6);
@@ -1474,7 +1448,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
           listPath,
           ...args,
         ],
-        { encoding: 'utf8', env: process.env }
+        { encoding: 'utf8', env: process.env },
       );
       const output = result.stdout + result.stderr;
       assert.doesNotMatch(output, /@/, 'Seeder output must not contain emails');
@@ -1521,7 +1495,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       await signInWithCustomToken(client.auth, await adminAuth.createCustomToken(SEEDED_UID));
       const ensureTrips = httpsCallable<EnsureReviewerTripsRequest, EnsureReviewerTripsResponse>(
         client.functions,
-        'ensureReviewerTrips'
+        'ensureReviewerTrips',
       );
       assert.deepEqual((await ensureTrips({})).data, { provisioned: true });
       const [expected] = buildSeedTrips(todayIso, undefined, guestNumber);
@@ -1630,7 +1604,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
 
       writeFileSync(
         listPath,
-        JSON.stringify([{ email: ' Front.Desk@example.com ', resort: 'TRYP by Wyndham Dubai' }])
+        JSON.stringify([{ email: ' Front.Desk@example.com ', resort: 'TRYP by Wyndham Dubai' }]),
       );
       const granted = runSeeder();
       assert.equal(granted.status, 0, granted.output);
@@ -1696,7 +1670,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
     const TESTER_EMAIL = 'resort.tester@example.com';
     const [OTHER_RESORT, RESORT] = RESORTS;
 
-    it('follows a booking from missing details to pickup, and shows only the staff member\'s resort', async () => {
+    it("follows a booking from missing details to pickup, and shows only the staff member's resort", async () => {
       const [trip] = buildSeedTrips(todayIso);
       const booking = {
         ...trip,
@@ -1710,9 +1684,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         legID: 'other-resort',
         resortName: OTHER_RESORT.name,
       });
-      await adminDb
-        .doc(`resortStaff/${sha256Hex(STAFF_EMAIL)}`)
-        .set({ resortName: RESORT.name });
+      await adminDb.doc(`resortStaff/${sha256Hex(STAFF_EMAIL)}`).set({ resortName: RESORT.name });
       const staff = createTestClient('staff-client');
       await signInWithGoogle(staff, STAFF_EMAIL);
 
@@ -1755,7 +1727,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
 
       const submit = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
         otherClient.functions,
-        'submitFlightInfo'
+        'submitFlightInfo',
       );
       const flight: FlightInfoPayload = {
         airline: 'Alaska Airlines',
@@ -1776,7 +1748,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
 
       const declinePickup = httpsCallable<SetPickupDeclinedRequest, SetPickupDeclinedResponse>(
         otherClient.functions,
-        'setPickupDeclined'
+        'setPickupDeclined',
       );
       await declinePickup({ legID: booking.legID, pickupDeclined: true });
       const { confirmationNumber, name, checkInDate } = base;
@@ -1794,13 +1766,13 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
 
       // Staff get the function's answer only, never the database behind it
       await expectPermissionDenied(() =>
-        getDocs(query(collectionGroup(staff.db, 'trips'), where('resortName', '==', RESORT.name)))
+        getDocs(query(collectionGroup(staff.db, 'trips'), where('resortName', '==', RESORT.name))),
       );
       await expectPermissionDenied(() =>
-        getDoc(doc(staff.db, 'resortStaff', sha256Hex(STAFF_EMAIL)))
+        getDoc(doc(staff.db, 'resortStaff', sha256Hex(STAFF_EMAIL))),
       );
       await expectPermissionDenied(() =>
-        setDoc(doc(staff.db, 'resortStaff', sha256Hex(STAFF_EMAIL)), { resortName: 'Any' })
+        setDoc(doc(staff.db, 'resortStaff', sha256Hex(STAFF_EMAIL)), { resortName: 'Any' }),
       );
     });
 
@@ -1810,12 +1782,12 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       await signInWithGoogle(tester, TESTER_EMAIL);
       assert.deepEqual(
         await getResortNames(tester),
-        RESORTS.map(({ name }) => name)
+        RESORTS.map(({ name }) => name),
       );
       const pages = await Promise.all(RESORTS.map(({ id }) => getResortArrivals(tester, id)));
       assert.deepEqual(
         pages.map(({ resortName }) => resortName),
-        RESORTS.map(({ name }) => name)
+        RESORTS.map(({ name }) => name),
       );
       for (const unknown of ['no-such-resort', '', RESORT.name, 5 as unknown as string]) {
         await expectPermissionDenied(() => getResortArrivals(tester, unknown));
@@ -1828,12 +1800,12 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       const { reservations } = await getReservations(tester);
       const allTrips = await adminDb.collectionGroup('trips').get();
       const atResorts = allTrips.docs.filter((doc) =>
-        RESORTS.some(({ name }) => name === doc.data()['resortName'])
+        RESORTS.some(({ name }) => name === doc.data()['resortName']),
       );
       assert.equal(reservations.length, atResorts.length);
       assert.deepEqual(
         [...new Set(reservations.map(({ resortName }) => resortName))].sort(),
-        RESORTS.map(({ name }) => name).sort()
+        RESORTS.map(({ name }) => name).sort(),
       );
       assert.ok(reservations.every(({ name, legID, status }) => name && legID && status));
 
@@ -1847,7 +1819,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
     it('lets testers make links for every guest without a confirmed flight', async () => {
       const guestTrips = buildDemoGuestTrips(new Date());
       await Promise.all(
-        guestTrips.map((trip, index) => adminDb.doc(DEMO_GUEST_TRIP_PATHS[index]).set(trip))
+        guestTrips.map((trip, index) => adminDb.doc(DEMO_GUEST_TRIP_PATHS[index]).set(trip)),
       );
       const tester = createTestClient('link-tester-client');
       const uid = await signInWithGoogle(tester, TESTER_EMAIL);
@@ -1863,7 +1835,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       const { reservations } = await getReservations(tester);
       const allTrips = await adminDb.collectionGroup('trips').get();
       const flightless = new Set(
-        allTrips.docs.filter((d) => !d.data()['flightDetails']).map(({ ref }) => ref.id)
+        allTrips.docs.filter((d) => !d.data()['flightDetails']).map(({ ref }) => ref.id),
       );
       for (const { legID, status, canCreateMagicLink } of reservations) {
         assert.equal(canCreateMagicLink, status !== 'past' && flightless.has(legID), legID);
@@ -1887,7 +1859,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       const opened = createTestClient('admin-link-opened');
       const redeem = httpsCallable<RedeemMagicLinkRequest, RedeemMagicLinkResponse>(
         opened.functions,
-        'redeemMagicLink'
+        'redeemMagicLink',
       );
       const reply = (await redeem({ code })).data;
       assert.ok(reply.status === 'redeemed');
@@ -1940,7 +1912,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       for (const request of [getResortArrivals, getResortNames, getReservations, getActivity]) {
         await assert.rejects(
           () => request(unauthClient),
-          (err: unknown) => (err as { code?: string }).code === 'functions/unauthenticated'
+          (err: unknown) => (err as { code?: string }).code === 'functions/unauthenticated',
         );
       }
 
@@ -1963,7 +1935,9 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
     it("never opens a tester's pages to whoever holds a link to their trip", async () => {
       const tester = createTestClient('owner-tester-client');
       const uid = await signInWithGoogle(tester, TESTER_EMAIL);
-      const trip = buildSeedTrips(todayIso, undefined, 90).find((t) => t.resortName === RESORT.name)!;
+      const trip = buildSeedTrips(todayIso, undefined, 90).find(
+        (t) => t.resortName === RESORT.name,
+      )!;
       await adminDb.doc(`users/${uid}/trips/${trip.legID}`).set(trip);
       const staff = createTestClient('curious-staff-client');
       await signInWithGoogle(staff, STAFF_EMAIL);
@@ -1971,7 +1945,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       const open = async (code: string, client: TestClient): Promise<TestClient> => {
         const redeem = httpsCallable<RedeemMagicLinkRequest, RedeemMagicLinkResponse>(
           client.functions,
-          'redeemMagicLink'
+          'redeemMagicLink',
         );
         const reply = (await redeem({ code, confirmSwitch: true })).data;
         assert.ok(reply.status === 'redeemed');
@@ -2012,13 +1986,13 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       (
         await httpsCallable<SetPickupDeclinedRequest, SetPickupDeclinedResponse>(
           client.functions,
-          'setPickupDeclined'
+          'setPickupDeclined',
         )({ legID, pickupDeclined: pickupDeclined as boolean })
       ).data.outcome;
     const isError = (code: string) => (err: unknown) =>
       (err as { code?: string }).code === `functions/${code}`;
 
-    it('refuses visitors, bad input, other guests\' trips and trips that are over', async () => {
+    it("refuses visitors, bad input, other guests' trips and trips that are over", async () => {
       const [trip] = buildSeedTrips(todayIso);
       await adminDb.doc(`users/${OTHER_UID}/trips/${LEG}`).set({ ...trip, legID: LEG });
       await adminDb.doc(`users/${OTHER_UID}/trips/opt-out-over`).set({
@@ -2034,7 +2008,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       await assert.rejects(setDeclined(noTripsClient, LEG, true), isError('permission-denied'));
       await assert.rejects(
         setDeclined(otherClient, 'opt-out-over', true),
-        isError('permission-denied')
+        isError('permission-denied'),
       );
     });
 
@@ -2043,7 +2017,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       const read = async () => (await tripRef.get()).data() as InternationalTripDoc;
       const submit = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
         otherClient.functions,
-        'submitFlightInfo'
+        'submitFlightInfo',
       );
       const { arrivalDate } = await read();
       const flight = (flightNumber: string): FlightInfoPayload => ({
@@ -2116,7 +2090,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         const { entries } = await getActivity(admin);
         assert.deepEqual(
           entries.map(({ atMs }) => atMs),
-          entries.map(({ atMs }) => atMs).sort((a, b) => b - a)
+          entries.map(({ atMs }) => atMs).sort((a, b) => b - a),
         );
         return entries.filter(({ legID }) => legID === LEG).reverse();
       };
@@ -2127,14 +2101,14 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       const code = await createMagicLink(admin, LEG);
       const redeem = httpsCallable<RedeemMagicLinkRequest, RedeemMagicLinkResponse>(
         unauthClient.functions,
-        'redeemMagicLink'
+        'redeemMagicLink',
       );
       assert.equal((await redeem({ code })).data.status, 'redeemed');
 
       // Choosing the same again changes nothing, so it isn't news either
       const choosePickup = httpsCallable<SetPickupDeclinedRequest, SetPickupDeclinedResponse>(
         otherClient.functions,
-        'setPickupDeclined'
+        'setPickupDeclined',
       );
       for (const pickupDeclined of [true, true, false]) {
         await choosePickup({ legID: LEG, pickupDeclined });
@@ -2142,7 +2116,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
 
       const submit = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
         otherClient.functions,
-        'submitFlightInfo'
+        'submitFlightInfo',
       );
       const send = async (flightNumber: string) =>
         (
@@ -2199,7 +2173,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
             flightNumber: 'DL1490',
             flightConfirmationNumber: second.flightConfirmationNumber,
           },
-        ].map((entry) => ({ ...entry, legID: LEG, name, confirmationNumber, resortName }))
+        ].map((entry) => ({ ...entry, legID: LEG, name, confirmationNumber, resortName })),
       );
 
       // A change has the time of what it changed as well
@@ -2213,7 +2187,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         assert.deepEqual(
           [createdAtMs, updatedAtMs],
           changedAtMs ? [changedAtMs, atMs] : [atMs, null],
-          type
+          type,
         );
       }
 
@@ -2243,7 +2217,12 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         (await httpsCallable(functions, name)({ ...data, wakeUp: true })).data;
 
       for (const client of [unauthClient, travelerClient]) {
-        for (const name of ['getResorts', 'ensureReviewerTrips', 'getReservations', 'getActivity']) {
+        for (const name of [
+          'getResorts',
+          'ensureReviewerTrips',
+          'getReservations',
+          'getActivity',
+        ]) {
           assert.equal(await wake(client, name), null, name);
         }
       }

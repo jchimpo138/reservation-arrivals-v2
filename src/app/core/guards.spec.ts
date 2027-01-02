@@ -79,16 +79,14 @@ describe('route guards', () => {
   it('guestOnlyGuard redirects authenticated users to /trips and allows guests', async () => {
     const router1 = configureWithUser({ uid: 'u-1' } as User);
     const redirected = await TestBed.runInInjectionContext(() =>
-      guestOnlyGuard(routeStub, stateStub)
+      guestOnlyGuard(routeStub, stateStub),
     );
     expect(redirected instanceof UrlTree).toBe(true);
     expect(router1.serializeUrl(redirected as UrlTree)).toBe('/trips');
 
     TestBed.resetTestingModule();
     configureWithUser(null);
-    const allowed = await TestBed.runInInjectionContext(() =>
-      guestOnlyGuard(routeStub, stateStub)
-    );
+    const allowed = await TestBed.runInInjectionContext(() => guestOnlyGuard(routeStub, stateStub));
     expect(allowed).toBe(true);
   });
 });

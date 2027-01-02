@@ -32,12 +32,12 @@ describe('TripsService (real state machine)', () => {
           _uid: string,
           _today: string,
           onNext: (p: TripsSnapshotPayload) => void,
-          onError: (e: unknown) => void
+          onError: (e: unknown) => void,
         ) => {
           snapshotNext = onNext;
           snapshotError = onError;
           return unsubscribeSpy;
-        }
+        },
       ),
       fetchActiveTripsFromServer: vi.fn<() => Promise<InternationalTripDoc[]>>(),
       ensureReviewerTrips: vi.fn(),

@@ -48,45 +48,49 @@ async function readLinkableTrip(
   return mayAsk ? { ref: docs[0].ref, trip, createdBy: role } : null;
 }
 
-export const createMagicLink = onCall(wakeable(async (request): Promise<CreateMagicLinkResponse> => {
-  if (!request.auth) {
-    throw new HttpsError('unauthenticated', 'Sign-in required.');
-  }
+export const createMagicLink = onCall(
+  wakeable(async (request): Promise<CreateMagicLinkResponse> => {
+    if (!request.auth) {
+      throw new HttpsError('unauthenticated', 'Sign-in required.');
+    }
 
-  const rawData =
-    typeof request.data === 'object' && request.data !== null
-      ? (request.data as Record<string, unknown>)
-      : {};
+    const rawData =
+      typeof request.data === 'object' && request.data !== null
+        ? (request.data as Record<string, unknown>)
+        : {};
 
-  const legCheck = validateLegId(rawData['legID']);
-  if (!legCheck.valid) {
-    throw new HttpsError('invalid-argument', 'Invalid trip identifier.', {
-      fieldErrors: { legID: legCheck.error },
-    });
-  }
+    const legCheck = validateLegId(rawData['legID']);
+    if (!legCheck.valid) {
+      throw new HttpsError('invalid-argument', 'Invalid trip identifier.', {
+        fieldErrors: { legID: legCheck.error },
+      });
+    }
 
-  const { legID } = legCheck;
-  const linkable = await readLinkableTrip(request, legID);
-  if (!linkable) {
-    throw new HttpsError('permission-denied', 'No matching trip found.');
-  }
+    const { legID } = legCheck;
+    const linkable = await readLinkableTrip(request, legID);
+    if (!linkable) {
+      throw new HttpsError('permission-denied', 'No matching trip found.');
+    }
 
-  const rawCode = randomBytes(32).toString('base64url');
-  const tokenHash = createHash('sha256').update(rawCode, 'utf8').digest('hex');
+    const rawCode = randomBytes(32).toString('base64url');
+    const tokenHash = createHash('sha256').update(rawCode, 'utf8').digest('hex');
 
-  const { ref, trip, createdBy } = linkable;
-  const db = getFirestore();
-  const createdAt = Timestamp.now();
-  await db
-    .batch()
-    .set(db.collection('magicLinks').doc(tokenHash), {
-      uid: ref.parent.parent!.id,
-      legID,
-      createdBy: request.auth.uid,
-      createdAt,
-    })
-    .set(...newActivity(db, trip, { type: 'link_created', atMs: createdAt.toMillis(), createdBy }))
-    .commit();
+    const { ref, trip, createdBy } = linkable;
+    const db = getFirestore();
+    const createdAt = Timestamp.now();
+    await db
+      .batch()
+      .set(db.collection('magicLinks').doc(tokenHash), {
+        uid: ref.parent.parent!.id,
+        legID,
+        createdBy: request.auth.uid,
+        createdAt,
+      })
+      .set(
+        ...newActivity(db, trip, { type: 'link_created', atMs: createdAt.toMillis(), createdBy }),
+      )
+      .commit();
 
-  return { code: rawCode };
-}));
+    return { code: rawCode };
+  }),
+);

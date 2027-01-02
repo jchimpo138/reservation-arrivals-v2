@@ -1,7 +1,4 @@
-<section
-  class="card status-card"
-  [attr.aria-labelledby]="hasHeading() ? 'no-trips-heading' : null"
->
+<section class="card status-card" [attr.aria-labelledby]="hasHeading() ? 'no-trips-heading' : null">
   @switch (tripsService.status()) {
     @case ('loading') {
       <p role="status">Checking your upcoming reservations…</p>

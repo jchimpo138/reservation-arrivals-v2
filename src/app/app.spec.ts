@@ -120,7 +120,7 @@ describe('App', () => {
     signOutFailedSignal.set(true);
     await fixture.whenStable();
     expect(el.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
-      "We couldn't sign you out. Please try again."
+      "We couldn't sign you out. Please try again.",
     );
     settle();
     await fixture.whenStable();

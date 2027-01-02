@@ -85,25 +85,27 @@ export function buildResortArrivals(
   return arrivals;
 }
 
-export const getResortArrivals = onCall(wakeable(async (request): Promise<ResortArrivals> => {
-  const rawData = request.data as { resortId?: unknown } | null;
-  const { resorts } = await readAccess(request);
-  const resortId = rawData?.resortId ?? resorts[0]?.id;
-  const resort = resorts.find(({ id }) => id === resortId);
-  if (!resort) {
-    throw new HttpsError('permission-denied', 'This account has no access to this resort.');
-  }
+export const getResortArrivals = onCall(
+  wakeable(async (request): Promise<ResortArrivals> => {
+    const rawData = request.data as { resortId?: unknown } | null;
+    const { resorts } = await readAccess(request);
+    const resortId = rawData?.resortId ?? resorts[0]?.id;
+    const resort = resorts.find(({ id }) => id === resortId);
+    if (!resort) {
+      throw new HttpsError('permission-denied', 'This account has no access to this resort.');
+    }
 
-  const now = new Date();
-  const tripsSnap = await getFirestore()
-    .collectionGroup('trips')
-    .where('resortName', '==', resort.name)
-    .where('departureDate', '>=', formatIsoDateInTimeZone(resort.timeZone, now))
-    .get();
+    const now = new Date();
+    const tripsSnap = await getFirestore()
+      .collectionGroup('trips')
+      .where('resortName', '==', resort.name)
+      .where('departureDate', '>=', formatIsoDateInTimeZone(resort.timeZone, now))
+      .get();
 
-  return buildResortArrivals(
-    resort,
-    tripsSnap.docs.map((doc) => doc.data() as InternationalTripDoc),
-    now,
-  );
-}));
+    return buildResortArrivals(
+      resort,
+      tripsSnap.docs.map((doc) => doc.data() as InternationalTripDoc),
+      now,
+    );
+  }),
+);

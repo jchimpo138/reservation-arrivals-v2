@@ -91,7 +91,7 @@ describe('MagicLinkPage', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(signInWithMagicCustomToken).not.toHaveBeenCalled();
     expect(el.textContent).toContain(
-      'You are currently signed in with a different account. Switch accounts to view this trip?'
+      'You are currently signed in with a different account. Switch accounts to view this trip?',
     );
 
     const buttons = Array.from(el.querySelectorAll('button'));
@@ -158,7 +158,9 @@ describe('MagicLinkPage', () => {
 
     fragment.next(validCode);
     await vi.waitFor(() =>
-      expect(navigateSpy).toHaveBeenCalledExactlyOnceWith(['/trips', '904295'], { replaceUrl: true }),
+      expect(navigateSpy).toHaveBeenCalledExactlyOnceWith(['/trips', '904295'], {
+        replaceUrl: true,
+      }),
     );
     expect(signInWithMagicCustomToken).toHaveBeenCalledExactlyOnceWith('tok-3');
   });
@@ -184,8 +186,8 @@ describe('MagicLinkPage', () => {
 
     await vi.waitFor(() =>
       expect(el.textContent).toContain(
-        'Your reservation link was verified, but sign-in could not complete.'
-      )
+        'Your reservation link was verified, but sign-in could not complete.',
+      ),
     );
     expect(redeemMagicLink).toHaveBeenCalledTimes(1);
 
@@ -213,15 +215,13 @@ describe('MagicLinkPage', () => {
       currentUser: null,
       redeemMock,
     });
-    navigateSpy
-      .mockRejectedValueOnce(new Error('chunk load error'))
-      .mockResolvedValueOnce(true);
+    navigateSpy.mockRejectedValueOnce(new Error('chunk load error')).mockResolvedValueOnce(true);
 
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
 
     await vi.waitFor(() =>
-      expect(el.textContent).toContain('You are signed in, but we could not open your trip page.')
+      expect(el.textContent).toContain('You are signed in, but we could not open your trip page.'),
     );
     expect(redeemMagicLink).toHaveBeenCalledTimes(1);
     expect(signInWithMagicCustomToken).toHaveBeenCalledTimes(1);

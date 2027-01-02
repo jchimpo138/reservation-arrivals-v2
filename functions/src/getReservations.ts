@@ -53,23 +53,25 @@ export function buildReservation(trip: InternationalTripDoc, today: string): Res
 }
 
 /** Every reservation at every resort, one entry per leg. */
-export const getReservations = onCall(wakeable(async (request): Promise<GetReservationsResponse> => {
-  await requireReviewer(request);
+export const getReservations = onCall(
+  wakeable(async (request): Promise<GetReservationsResponse> => {
+    await requireReviewer(request);
 
-  const now = new Date();
-  const todayAt = new Map<string, string>(
-    RESORTS.map(({ name, timeZone }) => [name, formatIsoDateInTimeZone(timeZone, now)]),
-  );
-  const tripsSnap = await getFirestore()
-    .collectionGroup('trips')
-    .where('resortName', 'in', [...todayAt.keys()])
-    .orderBy('departureDate')
-    .get();
+    const now = new Date();
+    const todayAt = new Map<string, string>(
+      RESORTS.map(({ name, timeZone }) => [name, formatIsoDateInTimeZone(timeZone, now)]),
+    );
+    const tripsSnap = await getFirestore()
+      .collectionGroup('trips')
+      .where('resortName', 'in', [...todayAt.keys()])
+      .orderBy('departureDate')
+      .get();
 
-  return {
-    reservations: tripsSnap.docs.map((doc) => {
-      const trip = doc.data() as InternationalTripDoc;
-      return buildReservation(trip, todayAt.get(trip.resortName)!);
-    }),
-  };
-}));
+    return {
+      reservations: tripsSnap.docs.map((doc) => {
+        const trip = doc.data() as InternationalTripDoc;
+        return buildReservation(trip, todayAt.get(trip.resortName)!);
+      }),
+    };
+  }),
+);

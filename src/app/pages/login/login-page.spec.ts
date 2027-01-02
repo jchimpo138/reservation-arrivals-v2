@@ -54,13 +54,11 @@ describe('LoginPage', () => {
 
   it('waits for the trips after Google sign-in, then opens /trips', async () => {
     const { fixture, signInWithGoogle, navigateSpy, status } = setup(() =>
-      Promise.resolve({ uid: 'u-1' })
+      Promise.resolve({ uid: 'u-1' }),
     );
     await fixture.whenStable();
 
-    const btn = (fixture.nativeElement as HTMLElement).querySelector(
-      'button'
-    ) as HTMLButtonElement;
+    const btn = (fixture.nativeElement as HTMLElement).querySelector('button') as HTMLButtonElement;
     btn.click();
     await fixture.whenStable();
 
@@ -130,7 +128,7 @@ describe('LoginPage', () => {
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('.dev-card h2')?.textContent).toBe('Dev team reviewing the app?');
-    expect(el.querySelector('.dev-card p')?.textContent).toBe(
+    expect(el.querySelector('.dev-card p')?.textContent?.trim()).toBe(
       'Use your company Google account for full admin access.',
     );
   });
@@ -143,7 +141,7 @@ describe('LoginPage', () => {
       const { fixture } = setup(() => Promise.resolve());
       await fixture.whenStable();
       const text = (fixture.nativeElement as HTMLElement).querySelector('.dev-card p')?.textContent;
-      expect(text).toBe('Use your reviewers.example account for full admin access.');
+      expect(text?.trim()).toBe('Use your reviewers.example account for full admin access.');
     } finally {
       settings.reviewerDomain = original;
     }
@@ -151,7 +149,7 @@ describe('LoginPage', () => {
 
   it('displays cancellation message when Google popup is closed by user', async () => {
     const { fixture, navigateSpy } = setup(() =>
-      Promise.reject({ code: 'auth/popup-closed-by-user' })
+      Promise.reject({ code: 'auth/popup-closed-by-user' }),
     );
     await fixture.whenStable();
 
@@ -167,14 +165,12 @@ describe('LoginPage', () => {
     const { fixture } = setup(() => Promise.reject(new Error('network')));
     await fixture.whenStable();
 
-    const btn = (fixture.nativeElement as HTMLElement).querySelector(
-      'button'
-    ) as HTMLButtonElement;
+    const btn = (fixture.nativeElement as HTMLElement).querySelector('button') as HTMLButtonElement;
     btn.click();
     await fixture.whenStable();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Unable to complete Google sign-in right now.'
+      'Unable to complete Google sign-in right now.',
     );
     expect(btn.disabled).toBe(false);
   });

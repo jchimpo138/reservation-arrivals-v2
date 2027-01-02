@@ -3,7 +3,8 @@ export const APP_TITLE = 'Pre-Arrival International Flight Information';
 // Normalize flightNumber FIRST with normalizeFlightNumber ("aa 100" and "AA-100" -> "AA100").
 // 2-char IATA (at least one letter) or 3-letter ICAO carrier + 1-4 digit flight # (not all zeros, even with suffix).
 // Accepts: "DL1482", "BA0123", "AA100", "B6123", "WN42A". Rejects: "000", "1482", "BA0000", "BA0000A".
-export const FLIGHT_NUMBER_REGEX = /^(?:[A-Z]{3}|[A-Z]{2}|[A-Z]\d|\d[A-Z])(?!0+[A-Z]?$)\d{1,4}[A-Z]?$/;
+export const FLIGHT_NUMBER_REGEX =
+  /^(?:[A-Z]{3}|[A-Z]{2}|[A-Z]\d|\d[A-Z])(?!0+[A-Z]?$)\d{1,4}[A-Z]?$/;
 
 // Strict 24-hour HH:mm (destination airport local time)
 export const ARRIVAL_TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -35,7 +36,8 @@ const UNICODE_LETTER_GLOBAL_REGEX = /\p{L}/gu;
 const HIDDEN_OR_BROKEN_CHAR_REGEX = /[\p{Cc}\p{Cf}\p{Cs}]/u;
 const BROKEN_CHAR_REGEX = /\p{Cs}/u;
 // Allow \t (0x09), \n (0x0A), \r (0x0D) inside multiline comments while blocking other control chars
-const DISALLOWED_COMMENT_CONTROL_CHAR_REGEX = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/u;
+const DISALLOWED_COMMENT_CONTROL_CHAR_REGEX =
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/u;
 
 export interface FlightInfoPayload {
   airline: string;
@@ -47,11 +49,7 @@ export interface FlightInfoPayload {
 }
 
 export type SubmissionStatus =
-  | 'not_submitted'
-  | 'pending'
-  | 'submitted'
-  | 'uncertain_timeout'
-  | 'failed';
+  'not_submitted' | 'pending' | 'submitted' | 'uncertain_timeout' | 'failed';
 
 export type SubmissionMode = 'live' | 'dry_run';
 
@@ -241,8 +239,10 @@ export interface Reservation {
   flight: ReservationFlight | null;
 }
 
-interface ReservationFlight
-  extends Pick<FlightInfoPayload, 'flightNumber' | 'arrivalDate' | 'arrivalTime'> {
+interface ReservationFlight extends Pick<
+  FlightInfoPayload,
+  'flightNumber' | 'arrivalDate' | 'arrivalTime'
+> {
   /** When it was first confirmed, in milliseconds since 1970. */
   createdAtMs: number | null;
   /** When a change was last confirmed, or `null` if there was none. */
@@ -291,12 +291,7 @@ export interface GetActivityResponse {
 }
 
 export type FlightInfoField =
-  | 'airline'
-  | 'flightNumber'
-  | 'arrivalDate'
-  | 'arrivalTime'
-  | 'numOfGuests'
-  | 'comments';
+  'airline' | 'flightNumber' | 'arrivalDate' | 'arrivalTime' | 'numOfGuests' | 'comments';
 
 export type FlightInfoFieldErrors = Partial<Record<FlightInfoField | 'legID', string>>;
 
@@ -328,8 +323,7 @@ export function formatRoomCapacityError(capacity: number): string {
 }
 
 // The dash behind an airline code, also when that code was typed behind the one the form filled in
-const DASH_AFTER_CODE_REGEX =
-  /^((?:[A-Z\d]{2})?(?:[A-Z]{2,3}|[A-Z]\d|\d[A-Z]))\p{Pd}+(?=\d)/u;
+const DASH_AFTER_CODE_REGEX = /^((?:[A-Z\d]{2})?(?:[A-Z]{2,3}|[A-Z]\d|\d[A-Z]))\p{Pd}+(?=\d)/u;
 
 /** Keeps any other dash, so that two flights such as "AA10-11" are never sent as AA1011. */
 export function normalizeFlightNumber(raw: string): string {
@@ -374,7 +368,7 @@ export function formatIsoDateInTimeZone(timeZone: string, date: Date = new Date(
     day: '2-digit',
   }).formatToParts(date);
   const [year, month, day] = ['year', 'month', 'day'].map(
-    (type) => parts.find((part) => part.type === type)!.value
+    (type) => parts.find((part) => part.type === type)!.value,
   );
   return `${year}-${month}-${day}`;
 }
@@ -426,8 +420,10 @@ export function diffIsoDateDays(laterIso: string, earlierIso: string): number {
 }
 
 export function validateLegId(
-  raw: unknown
-): { readonly valid: true; readonly legID: string } | { readonly valid: false; readonly error: string } {
+  raw: unknown,
+):
+  | { readonly valid: true; readonly legID: string }
+  | { readonly valid: false; readonly error: string } {
   if (typeof raw !== 'string' || !LEG_ID_REGEX.test(raw)) {
     return {
       valid: false,
@@ -467,10 +463,7 @@ export function isValidHttpHeaderValue(trimmedValue: string): boolean {
  * [-1, +1] days of server UTC today (covering all real timezones UTC-12..UTC+14 without
  * permitting arbitrary date spoofing), falling back to `getUtcMinus12hToday(now)`.
  */
-export function resolveClientLocalDate(
-  clientLocalDate: unknown,
-  now: Date = new Date()
-): string {
+export function resolveClientLocalDate(clientLocalDate: unknown, now: Date = new Date()): string {
   if (typeof clientLocalDate === 'string') {
     const trimmed = clientLocalDate.trim();
     if (isValidIsoCalendarDate(trimmed)) {
@@ -486,7 +479,7 @@ export function resolveClientLocalDate(
 
 export function validateFlightInfoInput(
   raw: unknown,
-  options: ValidateFlightInfoOptions
+  options: ValidateFlightInfoOptions,
 ): FlightInfoValidationResult {
   const fieldErrors: FlightInfoFieldErrors = {};
 
@@ -640,7 +633,7 @@ export function validateFlightInfoInput(
  * Each group is ordered by soonest scheduled check-in (arrivalDate asc), then legID asc.
  */
 export function sortInternationalTrips(
-  trips: readonly InternationalTripDoc[]
+  trips: readonly InternationalTripDoc[],
 ): InternationalTripDoc[] {
   const group = (trip: InternationalTripDoc) =>
     trip.pickupDeclined ? 2 : trip.arrivalConfirmed ? 1 : 0;

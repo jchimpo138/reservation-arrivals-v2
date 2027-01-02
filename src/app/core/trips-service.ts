@@ -19,8 +19,7 @@ import { TRIPS_DATA_SOURCE } from './trips-data-source';
 
 export type TripsLoadStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'error';
 
-export const TRIPS_LOAD_ERROR_MESSAGE =
-  "Couldn't load your reservations — Try Again";
+export const TRIPS_LOAD_ERROR_MESSAGE = "Couldn't load your reservations — Try Again";
 
 interface TripsState {
   readonly status: TripsLoadStatus;
@@ -52,10 +51,10 @@ export class TripsService {
   readonly localToday = computed(() => formatLocalIsoDate(new Date(this.nowMsSignal())));
 
   readonly actionNeededTrips = computed(() =>
-    this.trips().filter((trip) => !trip.arrivalConfirmed && !trip.pickupDeclined)
+    this.trips().filter((trip) => !trip.arrivalConfirmed && !trip.pickupDeclined),
   );
   readonly confirmedTrips = computed(() =>
-    this.trips().filter((trip) => trip.arrivalConfirmed && !trip.pickupDeclined)
+    this.trips().filter((trip) => trip.arrivalConfirmed && !trip.pickupDeclined),
   );
   readonly noPickupTrips = computed(() => this.trips().filter((trip) => trip.pickupDeclined));
 
@@ -190,7 +189,7 @@ export class TripsService {
           return;
         }
         this.showLoadError();
-      }
+      },
     );
   }
 
@@ -231,10 +230,7 @@ export class TripsService {
     }
   }
 
-  private async runJustInTimeProvisioning(
-    uid: string,
-    clientLocalDate: string
-  ): Promise<void> {
+  private async runJustInTimeProvisioning(uid: string, clientLocalDate: string): Promise<void> {
     this.serverCheckInFlightUid = uid;
     // Close the pre-provisioning listener before calling ensureReviewerTrips and re-querying
     // the server, then restart a fresh listener afterward so newly seeded trips never flash empty.
@@ -255,7 +251,7 @@ export class TripsService {
 
   private async runJustInTimeProvisioningInner(
     uid: string,
-    clientLocalDate: string
+    clientLocalDate: string,
   ): Promise<void> {
     await this.dataSource.ensureReviewerTrips(clientLocalDate);
     if (!this.isSignedInAs(uid)) {
@@ -265,10 +261,7 @@ export class TripsService {
     // With the old watch listener closed, getDocsFromServer always fetches the post-provisioning
     // state directly from Firestore (avoiding stale empty watch cache on newly seeded trips and
     // failing cleanly when Firestore is unreachable).
-    const freshTrips = await this.dataSource.fetchActiveTripsFromServer(
-      uid,
-      clientLocalDate
-    );
+    const freshTrips = await this.dataSource.fetchActiveTripsFromServer(uid, clientLocalDate);
     if (!this.isSignedInAs(uid)) {
       return;
     }

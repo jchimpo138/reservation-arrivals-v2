@@ -6,11 +6,7 @@ import { AuthService } from '../../core/auth-service';
 import { MagicLinkService } from '../../core/magic-link-service';
 
 type MagicLinkViewState =
-  | 'initializing'
-  | 'redeeming'
-  | 'confirm_switch'
-  | 'invalid_or_expired'
-  | 'error';
+  'initializing' | 'redeeming' | 'confirm_switch' | 'invalid_or_expired' | 'error';
 
 interface PendingRedeemedSession {
   readonly customToken: string;
@@ -109,7 +105,7 @@ export class MagicLinkPage {
         return;
       }
       this.errorMessage.set(
-        'We encountered a temporary error verifying your link. Please try again.'
+        'We encountered a temporary error verifying your link. Please try again.',
       );
       this.viewState.set('error');
     }
@@ -128,7 +124,7 @@ export class MagicLinkPage {
       this.pendingNavigationLegId = session.legID;
     } catch {
       this.errorMessage.set(
-        'Your reservation link was verified, but sign-in could not complete. Click "Try Again" to finish signing in.'
+        'Your reservation link was verified, but sign-in could not complete. Click "Try Again" to finish signing in.',
       );
       this.viewState.set('error');
       return;
@@ -148,7 +144,7 @@ export class MagicLinkPage {
       this.pendingNavigationLegId = null;
     } catch {
       this.errorMessage.set(
-        'You are signed in, but we could not open your trip page. Click "Try Again" to continue.'
+        'You are signed in, but we could not open your trip page. Click "Try Again" to continue.',
       );
       this.viewState.set('error');
     }

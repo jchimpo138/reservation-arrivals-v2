@@ -14,7 +14,9 @@ if (!existsSync(targetSecretPath)) {
     process.exit(1);
   }
   copyFileSync(exampleSecretPath, targetSecretPath);
-  console.log('Initialized functions/.secret.local from functions/.secret.local.example (DRY_RUN).');
+  console.log(
+    'Initialized functions/.secret.local from functions/.secret.local.example (DRY_RUN).',
+  );
 } else {
   console.log('functions/.secret.local already present.');
 }

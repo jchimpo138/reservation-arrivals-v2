@@ -33,8 +33,8 @@ describe('MainNav', () => {
     const fixture = TestBed.createComponent(MainNav);
     const el = fixture.nativeElement as HTMLElement;
     const items = () =>
-      [...el.querySelectorAll('nav > ul > li')].map((li) =>
-        li.querySelector('.nav-item, a')?.textContent?.trim() ?? li.textContent!.trim(),
+      [...el.querySelectorAll('nav > ul > li')].map(
+        (li) => li.querySelector('.nav-item, a')?.textContent?.trim() ?? li.textContent!.trim(),
       );
     const marked = () =>
       [...el.querySelectorAll('.current > .nav-item, .nav-item.current')].map((item) =>

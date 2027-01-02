@@ -3,11 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net';
 import { describe, it } from 'node:test';
 import type { FlightInfoPayload } from '../../shared/flight-info.schema';
-import {
-  postFlightInfoUpstream,
-  shouldUseDryRun,
-  simulateDryRunUpstream,
-} from './upstreamClient';
+import { postFlightInfoUpstream, shouldUseDryRun, simulateDryRunUpstream } from './upstreamClient';
 
 interface CapturedRequest {
   method: string | undefined;
@@ -17,7 +13,7 @@ interface CapturedRequest {
 
 async function withTestHttpServer(
   handler: (req: IncomingMessage, res: ServerResponse, rawBody: string) => void,
-  run: (endpointUrl: string, captured: CapturedRequest[]) => Promise<void>
+  run: (endpointUrl: string, captured: CapturedRequest[]) => Promise<void>,
 ): Promise<void> {
   const captured: CapturedRequest[] = [];
   const server = createServer((req, res) => {
@@ -105,7 +101,7 @@ describe('functions/src/upstreamClient (real node:http contract)', () => {
         assert.equal(Object.prototype.hasOwnProperty.call(parsed, 'comments'), false);
         assert.equal(Object.prototype.hasOwnProperty.call(parsed, 'legID'), false);
         assert.equal(Object.prototype.hasOwnProperty.call(parsed, 'resID'), false);
-      }
+      },
     );
   });
 
@@ -125,14 +121,14 @@ describe('functions/src/upstreamClient (real node:http contract)', () => {
             token: 'token-abc',
             candidate: 'test candidate',
             endpointUrl,
-          }
+          },
         );
 
         assert.equal(result.outcome, 'submitted');
         const parsed = JSON.parse(captured[0].rawBody) as Record<string, unknown>;
         assert.equal(Object.keys(parsed).length, 6);
         assert.equal(parsed['comments'], 'Two checked suitcases and one stroller');
-      }
+      },
     );
   });
 
@@ -162,10 +158,10 @@ describe('functions/src/upstreamClient (real node:http contract)', () => {
           assert.equal(
             result.outcome,
             'uncertain_timeout',
-            `Expected HTTP ${status} with body ${JSON.stringify(body)} to return uncertain_timeout`
+            `Expected HTTP ${status} with body ${JSON.stringify(body)} to return uncertain_timeout`,
           );
           assert.equal(result.httpStatus, status);
-        }
+        },
       );
     }
   });
@@ -213,7 +209,7 @@ describe('functions/src/upstreamClient (real node:http contract)', () => {
           httpStatus: 401,
           lastError: 'Upstream authentication failed (401)',
         });
-      }
+      },
     );
 
     for (const status of [400, 403, 404, 422, 429]) {
@@ -230,7 +226,7 @@ describe('functions/src/upstreamClient (real node:http contract)', () => {
           });
           assert.equal(result.outcome, 'upstream_error');
           assert.equal(result.httpStatus, status);
-        }
+        },
       );
     }
   });
@@ -262,12 +258,12 @@ describe('functions/src/upstreamClient (real node:http contract)', () => {
           assert.equal(
             result.outcome,
             'upstream_error',
-            `Expected HTTP ${redirectStatus} redirect to return upstream_error`
+            `Expected HTTP ${redirectStatus} redirect to return upstream_error`,
           );
           assert.equal(result.httpStatus, redirectStatus);
           assert.equal(redirectTargetHits, 0, 'Must NEVER follow redirect Location header');
           assert.equal(captured.length, 1);
-        }
+        },
       );
     }
   });
@@ -300,9 +296,9 @@ describe('functions/src/upstreamClient (real node:http contract)', () => {
         assert.equal(
           captured.length,
           0,
-          'Invalid header config errors must fail before transmitting any HTTP request'
+          'Invalid header config errors must fail before transmitting any HTTP request',
         );
-      }
+      },
     );
   });
 
@@ -321,7 +317,7 @@ describe('functions/src/upstreamClient (real node:http contract)', () => {
         });
         assert.equal(result.outcome, 'uncertain_timeout');
         assert.equal(result.httpStatus, 500);
-      }
+      },
     );
 
     // 2. Mid-flight TCP socket reset after receiving POST body
@@ -336,7 +332,7 @@ describe('functions/src/upstreamClient (real node:http contract)', () => {
           endpointUrl,
         });
         assert.equal(result.outcome, 'uncertain_timeout');
-      }
+      },
     );
 
     // 3. AbortController timeout firing at timeoutMs
@@ -358,7 +354,7 @@ describe('functions/src/upstreamClient (real node:http contract)', () => {
         assert.equal(result.outcome, 'uncertain_timeout');
         assert.equal(result.httpStatus, null);
         assert.match(result.lastError ?? '', /timed out after 80ms/);
-      }
+      },
     );
 
     // 4. Pre-send ECONNREFUSED on a closed ephemeral port
@@ -367,7 +363,7 @@ describe('functions/src/upstreamClient (real node:http contract)', () => {
       (_req, res) => res.end('true'),
       async (endpointUrl) => {
         closedEndpointUrl = endpointUrl;
-      }
+      },
     );
     const refusedResult = await postFlightInfoUpstream(basePayload, {
       token: 'token-abc',
@@ -397,9 +393,9 @@ describe('functions/src/upstreamClient (real node:http contract)', () => {
             ALLOW_EMULATOR_LIVE_POST: 'true',
             INTEGRATION_TEST: 'true',
           },
-          'REAL_SECRET'
+          'REAL_SECRET',
         ),
-        true
+        true,
       );
 
       // Explicit emulator live opt-in with real token outside integration tests
@@ -409,9 +405,9 @@ describe('functions/src/upstreamClient (real node:http contract)', () => {
             FUNCTIONS_EMULATOR: 'true',
             ALLOW_EMULATOR_LIVE_POST: 'true',
           },
-          'REAL_SECRET'
+          'REAL_SECRET',
         ),
-        false
+        false,
       );
 
       // Still dry-run if token itself is DRY_RUN
@@ -421,9 +417,9 @@ describe('functions/src/upstreamClient (real node:http contract)', () => {
             FUNCTIONS_EMULATOR: 'true',
             ALLOW_EMULATOR_LIVE_POST: 'true',
           },
-          'DRY_RUN'
+          'DRY_RUN',
         ),
-        true
+        true,
       );
     });
 
@@ -433,10 +429,22 @@ describe('functions/src/upstreamClient (real node:http contract)', () => {
         delays.push(ms);
       };
 
-      assert.equal((await simulateDryRunUpstream('zz 9999', 1, recordDelay)).outcome, 'uncertain_timeout');
-      assert.equal((await simulateDryRunUpstream('ZZ500', 1, recordDelay)).outcome, 'uncertain_timeout');
-      assert.equal((await simulateDryRunUpstream('ZZ401', 1, recordDelay)).outcome, 'upstream_auth_error');
-      assert.equal((await simulateDryRunUpstream('ZZ422', 1, recordDelay)).outcome, 'upstream_error');
+      assert.equal(
+        (await simulateDryRunUpstream('zz 9999', 1, recordDelay)).outcome,
+        'uncertain_timeout',
+      );
+      assert.equal(
+        (await simulateDryRunUpstream('ZZ500', 1, recordDelay)).outcome,
+        'uncertain_timeout',
+      );
+      assert.equal(
+        (await simulateDryRunUpstream('ZZ401', 1, recordDelay)).outcome,
+        'upstream_auth_error',
+      );
+      assert.equal(
+        (await simulateDryRunUpstream('ZZ422', 1, recordDelay)).outcome,
+        'upstream_error',
+      );
       assert.equal((await simulateDryRunUpstream('ZZ409', 1, recordDelay)).outcome, 'submitted');
       assert.equal((await simulateDryRunUpstream('DL1482', 1, recordDelay)).outcome, 'submitted');
 

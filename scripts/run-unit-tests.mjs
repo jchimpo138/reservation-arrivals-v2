@@ -65,7 +65,7 @@ runNodeScript('Typecheck browser tests (e2e/tsconfig.json, strict)', [
 runNodeScript(
   'Typecheck Cloud Functions & shared schema (functions/tsconfig.json, strict)',
   [functionsTscBin, '-p', resolve(rootDir, 'functions/tsconfig.json'), '--noEmit'],
-  resolve(rootDir, 'functions')
+  resolve(rootDir, 'functions'),
 );
 
 const nodeSpecs = [

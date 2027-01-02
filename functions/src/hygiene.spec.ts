@@ -39,7 +39,7 @@ describe('automated backend & repository security/privacy hygiene audit', () => 
       assert.equal(
         /\b(?:console|logger)\s*[.[]/.test(source),
         false,
-        `Disallowed console/logger call found in ${filePath}`
+        `Disallowed console/logger call found in ${filePath}`,
       );
     }
   });
@@ -47,7 +47,7 @@ describe('automated backend & repository security/privacy hygiene audit', () => 
   it('enforces explicit secrets binding and logged tries on submitFlightInfo, and manual redirect mode on upstreamClient', () => {
     const submitSource = readFileSync(
       resolve(rootDir, 'functions/src/submitFlightInfo.ts'),
-      'utf8'
+      'utf8',
     );
     assert.match(submitSource, /secrets:\s*\[\s*flightInfoToken\s*\]/);
     assert.match(submitSource, /timeoutSeconds:\s*60\b/);
@@ -55,7 +55,7 @@ describe('automated backend & repository security/privacy hygiene audit', () => 
 
     const upstreamSource = readFileSync(
       resolve(rootDir, 'functions/src/upstreamClient.ts'),
-      'utf8'
+      'utf8',
     );
     assert.match(upstreamSource, /redirect:\s*['"]manual['"]/);
   });
@@ -79,7 +79,7 @@ describe('automated backend & repository security/privacy hygiene audit', () => 
       assert.equal(
         gitignore.includes(requiredPattern),
         true,
-        `Missing required .gitignore pattern: ${requiredPattern}`
+        `Missing required .gitignore pattern: ${requiredPattern}`,
       );
     }
   });

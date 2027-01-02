@@ -16,51 +16,49 @@ interface MagicLinkDoc {
   legID: string;
 }
 
-export const redeemMagicLink = onCall(
-  async (request): Promise<RedeemMagicLinkResponse> => {
-    const rawData =
-      typeof request.data === 'object' && request.data !== null
-        ? (request.data as Record<string, unknown>)
-        : {};
+export const redeemMagicLink = onCall(async (request): Promise<RedeemMagicLinkResponse> => {
+  const rawData =
+    typeof request.data === 'object' && request.data !== null
+      ? (request.data as Record<string, unknown>)
+      : {};
 
-    const code = rawData['code'];
-    const confirmSwitch = rawData['confirmSwitch'] === true;
+  const code = rawData['code'];
+  const confirmSwitch = rawData['confirmSwitch'] === true;
 
-    if (!isValidMagicLinkCode(code)) {
-      return { status: 'invalid_or_expired' };
-    }
-
-    const tokenHash = createHash('sha256').update(code, 'utf8').digest('hex');
-    const db = getFirestore();
-    const linkSnap = await db.collection('magicLinks').doc(tokenHash).get();
-    if (!linkSnap.exists) {
-      return { status: 'invalid_or_expired' };
-    }
-    const { uid, legID } = linkSnap.data() as MagicLinkDoc;
-
-    // Uses the trip's current check-out date, so the link still fits if the stay is moved
-    const tripSnap = await db.collection('users').doc(uid).collection('trips').doc(legID).get();
-    const trip = tripSnap.data() as InternationalTripDoc | undefined;
-    if (!trip || isStayOver(trip)) {
-      return { status: 'invalid_or_expired' };
-    }
-
-    // Server-verified caller UID check: ask before replacing someone else's session
-    const callerUid = request.auth?.uid ?? null;
-    if (callerUid !== null && callerUid !== uid && !confirmSwitch) {
-      return { status: 'requires_switch_confirmation' };
-    }
-
-    // Anyone can hold a link, even one that an admin made for their own trip, so it only opens guest
-    // pages. An owner who is already signed in keeps the pages they have
-    const isOwnLink = request.auth?.uid === uid && isOwnSignIn(request.auth);
-
-    const customToken = await getAuth().createCustomToken(uid, { [OWN_LINK_CLAIM]: isOwnLink });
-
-    // The guest gets in even if this can't be logged
-    const [entryRef, entry] = newActivity(db, trip, { type: 'link_opened', atMs: Date.now() });
-    await entryRef.set(entry).catch(() => undefined);
-
-    return { status: 'redeemed', customToken, legID };
+  if (!isValidMagicLinkCode(code)) {
+    return { status: 'invalid_or_expired' };
   }
-);
+
+  const tokenHash = createHash('sha256').update(code, 'utf8').digest('hex');
+  const db = getFirestore();
+  const linkSnap = await db.collection('magicLinks').doc(tokenHash).get();
+  if (!linkSnap.exists) {
+    return { status: 'invalid_or_expired' };
+  }
+  const { uid, legID } = linkSnap.data() as MagicLinkDoc;
+
+  // Uses the trip's current check-out date, so the link still fits if the stay is moved
+  const tripSnap = await db.collection('users').doc(uid).collection('trips').doc(legID).get();
+  const trip = tripSnap.data() as InternationalTripDoc | undefined;
+  if (!trip || isStayOver(trip)) {
+    return { status: 'invalid_or_expired' };
+  }
+
+  // Server-verified caller UID check: ask before replacing someone else's session
+  const callerUid = request.auth?.uid ?? null;
+  if (callerUid !== null && callerUid !== uid && !confirmSwitch) {
+    return { status: 'requires_switch_confirmation' };
+  }
+
+  // Anyone can hold a link, even one that an admin made for their own trip, so it only opens guest
+  // pages. An owner who is already signed in keeps the pages they have
+  const isOwnLink = request.auth?.uid === uid && isOwnSignIn(request.auth);
+
+  const customToken = await getAuth().createCustomToken(uid, { [OWN_LINK_CLAIM]: isOwnLink });
+
+  // The guest gets in even if this can't be logged
+  const [entryRef, entry] = newActivity(db, trip, { type: 'link_opened', atMs: Date.now() });
+  await entryRef.set(entry).catch(() => undefined);
+
+  return { status: 'redeemed', customToken, legID };
+});

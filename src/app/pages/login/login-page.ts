@@ -54,9 +54,7 @@ export class LoginPage {
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         this.errorMessage.set('Sign-in was cancelled. Click "Sign in with Google" to try again.');
       } else {
-        this.errorMessage.set(
-          'Unable to complete Google sign-in right now. Please try again.'
-        );
+        this.errorMessage.set('Unable to complete Google sign-in right now. Please try again.');
       }
     } finally {
       this.signingIn.set(false);

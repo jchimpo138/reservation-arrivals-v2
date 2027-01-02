@@ -58,11 +58,7 @@ export const ensureReviewerTrips = onCall(
       }
 
       const claim = claimSnap.data() as ReviewerClaimDoc;
-      if (
-        claim.claimedUid !== null &&
-        claim.claimedUid !== undefined &&
-        claim.claimedUid !== uid
-      ) {
+      if (claim.claimedUid !== null && claim.claimedUid !== undefined && claim.claimedUid !== uid) {
         return false;
       }
 
@@ -93,5 +89,5 @@ export const ensureReviewerTrips = onCall(
     });
 
     return { provisioned };
-  })
+  }),
 );

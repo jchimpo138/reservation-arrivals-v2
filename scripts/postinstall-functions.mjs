@@ -37,12 +37,16 @@ const result = useNodeDirectly
       stdio: 'inherit',
       env: cleanEnv,
     })
-  : spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['install', '--no-audit', '--no-fund'], {
-      cwd: functionsDir,
-      stdio: 'inherit',
-      shell: process.platform === 'win32',
-      env: cleanEnv,
-    });
+  : spawnSync(
+      process.platform === 'win32' ? 'npm.cmd' : 'npm',
+      ['install', '--no-audit', '--no-fund'],
+      {
+        cwd: functionsDir,
+        stdio: 'inherit',
+        shell: process.platform === 'win32',
+        env: cleanEnv,
+      },
+    );
 
 if (result.error) {
   console.error(result.error);

@@ -23,7 +23,10 @@ describe('demo trips', () => {
     assert.ok(RESORTS.every(({ id }) => /^[a-z]+(-[a-z]+)*$/.test(id)));
     assert.equal(new Set(RESORTS.map(({ id }) => id)).size, RESORTS.length);
     const names = RESORTS.map(({ name }) => name);
-    assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b)));
+    assert.deepEqual(
+      names,
+      [...names].sort((a, b) => a.localeCompare(b)),
+    );
     const booked = new Set(buildSeedTrips('2027-01-01').map((t) => t.resortName));
     assert.deepEqual([...booked].sort(), [...names].sort());
   });
@@ -32,8 +35,14 @@ describe('demo trips', () => {
     const guests = buildDemoGuestTrips(new Date());
     for (const { name } of RESORTS) {
       const atResort = guests.filter((t) => t.resortName === name);
-      assert.ok(atResort.some((t) => t.flightDetails), name);
-      assert.ok(atResort.some((t) => !t.flightDetails && !t.pickupDeclined), name);
+      assert.ok(
+        atResort.some((t) => t.flightDetails),
+        name,
+      );
+      assert.ok(
+        atResort.some((t) => !t.flightDetails && !t.pickupDeclined),
+        name,
+      );
       assert.ok(name === 'Villa Del Palmar Cabo' || atResort.some((t) => t.pickupDeclined), name);
     }
   });
@@ -92,13 +101,18 @@ describe('demo trips', () => {
   });
 
   it('gives no visitor the booking numbers of anyone else', () => {
-    const visits = Array.from({ length: 500 }, (_, n) => buildVisitorTrip('2027-01-01', 'V', n + 1));
+    const visits = Array.from({ length: 500 }, (_, n) =>
+      buildVisitorTrip('2027-01-01', 'V', n + 1),
+    );
     const reviewers = Array.from({ length: 132 }, (_, n) => buildSeedTrips('2027-01-01', 0, n));
     const others = [...reviewers.flat(), ...buildDemoGuestTrips(new Date())];
     for (const field of ['resID', 'legID', 'confirmationNumber'] as const) {
       const own = new Set(visits.map((t) => t[field]));
       assert.equal(own.size, visits.length, field);
-      assert.ok(others.every((t) => !own.has(t[field])), field);
+      assert.ok(
+        others.every((t) => !own.has(t[field])),
+        field,
+      );
     }
     assert.ok(visits.every((t) => /^INTL-\d{3}-\d{4}$/.test(t.confirmationNumber)));
     assert.ok(visits.every((t) => /^\d{6}$/.test(t.legID) && /^\d{6}$/.test(String(t.resID))));

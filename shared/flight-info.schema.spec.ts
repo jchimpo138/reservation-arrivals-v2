@@ -56,7 +56,7 @@ describe('shared/flight-info.schema', () => {
         assert.equal(
           FLIGHT_NUMBER_REGEX.test(normalized),
           true,
-          `Expected "${normalized}" (from "${raw}") to match FLIGHT_NUMBER_REGEX`
+          `Expected "${normalized}" (from "${raw}") to match FLIGHT_NUMBER_REGEX`,
         );
       }
     });
@@ -90,7 +90,7 @@ describe('shared/flight-info.schema', () => {
         assert.equal(
           FLIGHT_NUMBER_REGEX.test(normalized),
           false,
-          `Expected "${normalized}" (from "${raw}") to be rejected`
+          `Expected "${normalized}" (from "${raw}") to be rejected`,
         );
       }
     });
@@ -100,7 +100,7 @@ describe('shared/flight-info.schema', () => {
     it('sends only single spaces between the words of an airline', () => {
       const res = validateFlightInfoInput(
         { ...baseValidInput, airline: ' Delta   Air \u00a0Lines ' },
-        defaultBounds
+        defaultBounds,
       );
       assert.equal(res.valid && res.payload.airline, 'Delta Air Lines');
     });
@@ -185,19 +185,19 @@ describe('shared/flight-info.schema', () => {
     it('enforces inclusive [minDate, maxDate] bounds and formats check-out error clearly', () => {
       const onMin = validateFlightInfoInput(
         { ...baseValidInput, arrivalDate: '2027-01-03' },
-        defaultBounds
+        defaultBounds,
       );
       assert.equal(onMin.valid, true);
 
       const onMax = validateFlightInfoInput(
         { ...baseValidInput, arrivalDate: '2027-01-14' },
-        defaultBounds
+        defaultBounds,
       );
       assert.equal(onMax.valid, true);
 
       const beforeMin = validateFlightInfoInput(
         { ...baseValidInput, arrivalDate: '2027-01-02' },
-        defaultBounds
+        defaultBounds,
       );
       assert.equal(beforeMin.valid, false);
       if (!beforeMin.valid) {
@@ -206,13 +206,13 @@ describe('shared/flight-info.schema', () => {
 
       const afterMax = validateFlightInfoInput(
         { ...baseValidInput, arrivalDate: '2027-01-15' },
-        defaultBounds
+        defaultBounds,
       );
       assert.equal(afterMax.valid, false);
       if (!afterMax.valid) {
         assert.equal(
           afterMax.fieldErrors.arrivalDate,
-          'Arrival date must be on or before your resort check-out date (Jan 14, 2027).'
+          'Arrival date must be on or before your resort check-out date (Jan 14, 2027).',
         );
       }
     });
@@ -244,10 +244,21 @@ describe('shared/flight-info.schema', () => {
         }
       }
 
-      for (const badGuests of ['3', '1', 0, -2, 21, 2.5, Number.NaN, Number.POSITIVE_INFINITY, null, true]) {
+      for (const badGuests of [
+        '3',
+        '1',
+        0,
+        -2,
+        21,
+        2.5,
+        Number.NaN,
+        Number.POSITIVE_INFINITY,
+        null,
+        true,
+      ]) {
         const res = validateFlightInfoInput(
           { ...baseValidInput, numOfGuests: badGuests },
-          defaultBounds
+          defaultBounds,
         );
         assert.equal(res.valid, false, `Expected numOfGuests=${String(badGuests)} to fail`);
         if (!res.valid) {
@@ -268,7 +279,10 @@ describe('shared/flight-info.schema', () => {
 
     it('rejects more guests than maxGuests and keeps the overall limit when it is unknown', () => {
       const check = (numOfGuests: number, maxGuests: number | null) =>
-        validateFlightInfoInput({ ...baseValidInput, numOfGuests }, { ...defaultBounds, maxGuests });
+        validateFlightInfoInput(
+          { ...baseValidInput, numOfGuests },
+          { ...defaultBounds, maxGuests },
+        );
 
       assert.equal(check(4, 4).valid, true);
       const over = check(5, 4);
@@ -293,7 +307,7 @@ describe('shared/flight-info.schema', () => {
             resID: 551056,
             uid: 'user-123',
           },
-          defaultBounds
+          defaultBounds,
         );
         assert.equal(res.valid, true);
         if (res.valid) {
@@ -316,7 +330,7 @@ describe('shared/flight-info.schema', () => {
           ...baseValidInput,
           comments: '  Two suitcases\r\nOne collapsible stroller  ',
         },
-        defaultBounds
+        defaultBounds,
       );
       assert.equal(withComments.valid, true);
       if (withComments.valid) {
@@ -326,19 +340,19 @@ describe('shared/flight-info.schema', () => {
 
       const maxLen = validateFlightInfoInput(
         { ...baseValidInput, comments: 'x'.repeat(COMMENTS_MAX_LENGTH) },
-        defaultBounds
+        defaultBounds,
       );
       assert.equal(maxLen.valid, true);
 
       const tooLong = validateFlightInfoInput(
         { ...baseValidInput, comments: 'x'.repeat(COMMENTS_MAX_LENGTH + 1) },
-        defaultBounds
+        defaultBounds,
       );
       assert.equal(tooLong.valid, false);
 
       const nulChar = validateFlightInfoInput(
         { ...baseValidInput, comments: 'Hello\u0000World' },
-        defaultBounds
+        defaultBounds,
       );
       assert.equal(nulChar.valid, false);
 
@@ -350,7 +364,7 @@ describe('shared/flight-info.schema', () => {
       for (const nonString of [123, false, {}, []]) {
         const badType = validateFlightInfoInput(
           { ...baseValidInput, comments: nonString },
-          defaultBounds
+          defaultBounds,
         );
         assert.equal(badType.valid, false);
       }
@@ -388,32 +402,14 @@ describe('shared/flight-info.schema', () => {
 
     it('accepts browser clientLocalDate within [-1, +1] days of UTC and falls back outside that window', () => {
       const lateNightEasternUtc = new Date('2026-12-28T04:12:00.000Z'); // 11:12 PM EST on 2026-12-27
-      assert.equal(
-        resolveClientLocalDate('2026-12-27', lateNightEasternUtc),
-        '2026-12-27'
-      );
-      assert.equal(
-        resolveClientLocalDate('2026-12-28', lateNightEasternUtc),
-        '2026-12-28'
-      );
-      assert.equal(
-        resolveClientLocalDate('2026-12-29', lateNightEasternUtc),
-        '2026-12-29'
-      );
+      assert.equal(resolveClientLocalDate('2026-12-27', lateNightEasternUtc), '2026-12-27');
+      assert.equal(resolveClientLocalDate('2026-12-28', lateNightEasternUtc), '2026-12-28');
+      assert.equal(resolveClientLocalDate('2026-12-29', lateNightEasternUtc), '2026-12-29');
 
       // Spoofed or malformed client dates fall back to UTC-12 server date ('2026-12-27')
-      assert.equal(
-        resolveClientLocalDate('2027-03-01', lateNightEasternUtc),
-        '2026-12-27'
-      );
-      assert.equal(
-        resolveClientLocalDate('2026-12-20', lateNightEasternUtc),
-        '2026-12-27'
-      );
-      assert.equal(
-        resolveClientLocalDate('not-a-date', lateNightEasternUtc),
-        '2026-12-27'
-      );
+      assert.equal(resolveClientLocalDate('2027-03-01', lateNightEasternUtc), '2026-12-27');
+      assert.equal(resolveClientLocalDate('2026-12-20', lateNightEasternUtc), '2026-12-27');
+      assert.equal(resolveClientLocalDate('not-a-date', lateNightEasternUtc), '2026-12-27');
       assert.equal(resolveClientLocalDate(undefined, lateNightEasternUtc), '2026-12-27');
     });
   });
@@ -493,7 +489,7 @@ describe('shared/flight-info.schema', () => {
             arrivalConfirmed: false,
             submissionStatus: 'not_submitted',
           },
-        ]
+        ],
       );
 
       // Seeded Trip 3 flightDetails must pass our own strict validator
@@ -513,7 +509,7 @@ describe('shared/flight-info.schema', () => {
       const sorted = sortInternationalTrips([earlyConfirmed, trips[1], trips[0]]);
       assert.deepEqual(
         sorted.map((t) => t.legID),
-        ['904218', '904295', '900001']
+        ['904218', '904295', '900001'],
       );
 
       // Trips that need no pickup come last, confirmed or not
@@ -521,9 +517,9 @@ describe('shared/flight-info.schema', () => {
       const noPickupConfirmed = { ...earlyConfirmed, legID: '900003', pickupDeclined: true };
       assert.deepEqual(
         sortInternationalTrips([noPickup, noPickupConfirmed, earlyConfirmed, trips[1]]).map(
-          (t) => t.legID
+          (t) => t.legID,
         ),
-        ['904295', '900001', '900003', '900002']
+        ['904295', '900001', '900003', '900002'],
       );
     });
   });

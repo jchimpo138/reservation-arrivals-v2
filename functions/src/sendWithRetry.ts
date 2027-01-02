@@ -14,7 +14,7 @@ function isWorthRetrying({ outcome, connectionRefused }: UpstreamPostResult): bo
  */
 export async function sendWithRetry(
   send: (attempt: number) => Promise<UpstreamPostResult>,
-  pause: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  pause: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 ): Promise<UpstreamPostResult> {
   const first = await send(1);
   if (!isWorthRetrying(first)) {

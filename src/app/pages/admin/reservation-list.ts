@@ -26,14 +26,7 @@ export const STATUS_CHOICES: ReadonlyArray<{
 export type ReservationFilters = AdminFilters<StatusChoice>;
 
 export type SortColumn =
-  | 'name'
-  | 'resID'
-  | 'legID'
-  | 'resortName'
-  | 'checkInDate'
-  | 'numOfGuests'
-  | 'status'
-  | 'flight';
+  'name' | 'resID' | 'legID' | 'resortName' | 'checkInDate' | 'numOfGuests' | 'status' | 'flight';
 
 export interface ReservationSort {
   readonly column: SortColumn;

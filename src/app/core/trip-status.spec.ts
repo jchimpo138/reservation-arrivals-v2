@@ -70,7 +70,10 @@ describe('trip-status badge & staleness derivation', () => {
       submissionStatus: 'pending' as const,
       pendingStartedAt: new Date(baseNowMs - ago).toISOString(),
     });
-    const uncertain = { hasUncertainPriorAttempt: true, submissionStatus: 'uncertain_timeout' as const };
+    const uncertain = {
+      hasUncertainPriorAttempt: true,
+      submissionStatus: 'uncertain_timeout' as const,
+    };
     expect(asks(uncertain)).toBe(true);
     expect(asks({ ...uncertain, ...sentAt(5_000) })).toBe(false); // Being sent again right now
     expect(asks(sentAt(50_000))).toBe(true); // Never got an answer at all

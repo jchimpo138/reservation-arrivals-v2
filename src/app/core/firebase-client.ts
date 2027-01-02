@@ -17,7 +17,7 @@ const connectedAppNames = new Set<string>();
 
 export function createFirebaseClientServices(
   env: AppEnvironment = environment,
-  appName = '[DEFAULT]'
+  appName = '[DEFAULT]',
 ): FirebaseClientServices {
   const existing = getApps().find((candidate) => candidate.name === appName);
   const app = existing ?? initializeApp(env.firebase, appName);
@@ -42,10 +42,7 @@ export function createFirebaseClientServices(
   };
 }
 
-export const FIREBASE_SERVICES = new InjectionToken<FirebaseClientServices>(
-  'FIREBASE_SERVICES',
-  {
-    providedIn: 'root',
-    factory: () => createFirebaseClientServices(environment),
-  }
-);
+export const FIREBASE_SERVICES = new InjectionToken<FirebaseClientServices>('FIREBASE_SERVICES', {
+  providedIn: 'root',
+  factory: () => createFirebaseClientServices(environment),
+});

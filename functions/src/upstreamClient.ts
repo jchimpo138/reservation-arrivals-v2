@@ -8,10 +8,7 @@ import {
 export const DEFAULT_UPSTREAM_TIMEOUT_MS = 15_000;
 
 export type UpstreamPostOutcome =
-  | 'submitted'
-  | 'upstream_auth_error'
-  | 'upstream_error'
-  | 'uncertain_timeout';
+  'submitted' | 'upstream_auth_error' | 'upstream_error' | 'uncertain_timeout';
 
 export interface UpstreamPostResult {
   readonly outcome: UpstreamPostOutcome;
@@ -46,7 +43,7 @@ const PRE_SEND_REFUSAL_ERROR_CODES = new Set([
  */
 export function shouldUseDryRun(
   env: Record<string, string | undefined>,
-  trimmedToken: string
+  trimmedToken: string,
 ): boolean {
   const isEmulator = env['FUNCTIONS_EMULATOR'] === 'true';
   const isIntegrationTest = env['INTEGRATION_TEST'] === 'true';
@@ -64,7 +61,7 @@ export async function simulateDryRunUpstream(
   delayFn: (ms: number) => Promise<void> = (ms) =>
     new Promise((resolve) => {
       setTimeout(resolve, ms);
-    })
+    }),
 ): Promise<UpstreamPostResult> {
   const code = normalizeFlightNumber(flightNumber);
 
@@ -130,8 +127,7 @@ export function buildUpstreamWirePayload(payload: FlightInfoPayload): FlightInfo
     throw new Error('Invalid numOfGuests passed to buildUpstreamWirePayload.');
   }
 
-  const trimmedComments =
-    typeof payload.comments === 'string' ? payload.comments.trim() : '';
+  const trimmedComments = typeof payload.comments === 'string' ? payload.comments.trim() : '';
 
   return {
     airline: payload.airline.trim(),
@@ -198,7 +194,7 @@ function isAbortError(error: unknown, signalAborted: boolean): boolean {
  */
 export async function postFlightInfoUpstream(
   payload: FlightInfoPayload,
-  options: PostFlightInfoUpstreamOptions
+  options: PostFlightInfoUpstreamOptions,
 ): Promise<UpstreamPostResult> {
   const trimmedToken = options.token.trim();
   const trimmedCandidate = options.candidate.trim();

@@ -27,15 +27,10 @@ export interface TripsDataSource {
     uid: string,
     localToday: string,
     onNext: (payload: TripsSnapshotPayload) => void,
-    onError: (error: unknown) => void
+    onError: (error: unknown) => void,
   ): Unsubscribe;
-  fetchActiveTripsFromServer(
-    uid: string,
-    localToday: string
-  ): Promise<InternationalTripDoc[]>;
-  ensureReviewerTrips(
-    clientLocalDate: string
-  ): Promise<EnsureReviewerTripsResponse>;
+  fetchActiveTripsFromServer(uid: string, localToday: string): Promise<InternationalTripDoc[]>;
+  ensureReviewerTrips(clientLocalDate: string): Promise<EnsureReviewerTripsResponse>;
 }
 
 function extractActiveTrips(snapshot: QuerySnapshot): InternationalTripDoc[] {
@@ -52,46 +47,43 @@ function extractActiveTrips(snapshot: QuerySnapshot): InternationalTripDoc[] {
   return sortInternationalTrips(active);
 }
 
-export const TRIPS_DATA_SOURCE = new InjectionToken<TripsDataSource>(
-  'TRIPS_DATA_SOURCE',
-  {
-    providedIn: 'root',
-    factory: () => {
-      const firebase = inject(FIREBASE_SERVICES);
-      return {
-        subscribeActiveTrips(uid, localToday, onNext, onError) {
-          const tripsQuery = query(
-            collection(firebase.firestore, 'users', uid, 'trips'),
-            where('departureDate', '>=', localToday)
-          );
-          return onSnapshot(
-            tripsQuery,
-            (snapshot) => {
-              onNext({
-                trips: extractActiveTrips(snapshot),
-                fromCache: snapshot.metadata.fromCache,
-              });
-            },
-            (error) => onError(error)
-          );
-        },
-        async fetchActiveTripsFromServer(uid, localToday) {
-          const tripsQuery = query(
-            collection(firebase.firestore, 'users', uid, 'trips'),
-            where('departureDate', '>=', localToday)
-          );
-          const serverSnap = await getDocsFromServer(tripsQuery);
-          return extractActiveTrips(serverSnap);
-        },
-        async ensureReviewerTrips(clientLocalDate) {
-          const callable = httpsCallable<
-            EnsureReviewerTripsRequest,
-            EnsureReviewerTripsResponse
-          >(firebase.functions, 'ensureReviewerTrips');
-          const response = await callable({ clientLocalDate });
-          return response.data;
-        },
-      };
-    },
-  }
-);
+export const TRIPS_DATA_SOURCE = new InjectionToken<TripsDataSource>('TRIPS_DATA_SOURCE', {
+  providedIn: 'root',
+  factory: () => {
+    const firebase = inject(FIREBASE_SERVICES);
+    return {
+      subscribeActiveTrips(uid, localToday, onNext, onError) {
+        const tripsQuery = query(
+          collection(firebase.firestore, 'users', uid, 'trips'),
+          where('departureDate', '>=', localToday),
+        );
+        return onSnapshot(
+          tripsQuery,
+          (snapshot) => {
+            onNext({
+              trips: extractActiveTrips(snapshot),
+              fromCache: snapshot.metadata.fromCache,
+            });
+          },
+          (error) => onError(error),
+        );
+      },
+      async fetchActiveTripsFromServer(uid, localToday) {
+        const tripsQuery = query(
+          collection(firebase.firestore, 'users', uid, 'trips'),
+          where('departureDate', '>=', localToday),
+        );
+        const serverSnap = await getDocsFromServer(tripsQuery);
+        return extractActiveTrips(serverSnap);
+      },
+      async ensureReviewerTrips(clientLocalDate) {
+        const callable = httpsCallable<EnsureReviewerTripsRequest, EnsureReviewerTripsResponse>(
+          firebase.functions,
+          'ensureReviewerTrips',
+        );
+        const response = await callable({ clientLocalDate });
+        return response.data;
+      },
+    };
+  },
+});

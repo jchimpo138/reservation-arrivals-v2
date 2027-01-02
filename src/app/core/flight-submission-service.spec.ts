@@ -80,14 +80,17 @@ describe('FlightSubmissionService', () => {
     ['details of another kind', 'Bad Request'],
     ['an empty list', { fieldErrors: null }],
     ['messages that are not text', { fieldErrors: { airline: { code: 7 } } }],
-  ])('explains a rejection that comes with %s, in the words meant for guests', async (_, details) => {
-    replyWithError(400, 'INVALID_ARGUMENT', details);
-    expect(await submit()).toEqual({
-      kind: 'validation_error',
-      fieldErrors: {},
-      message: expect.stringContaining('nothing was sent to the resort'),
-    });
-  });
+  ])(
+    'explains a rejection that comes with %s, in the words meant for guests',
+    async (_, details) => {
+      replyWithError(400, 'INVALID_ARGUMENT', details);
+      expect(await submit()).toEqual({
+        kind: 'validation_error',
+        fieldErrors: {},
+        message: expect.stringContaining('nothing was sent to the resort'),
+      });
+    },
+  );
 
   it.each([
     ['UNAUTHENTICATED', 401, 'unauthenticated', 'Please sign in again'],

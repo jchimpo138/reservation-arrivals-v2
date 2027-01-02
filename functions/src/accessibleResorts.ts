@@ -42,7 +42,7 @@ export async function readAccess({ auth }: CallableRequest): Promise<Access> {
   const id = hashEmail(email);
   const [reviewer, staff] = await db.getAll(
     db.collection('reviewerClaims').doc(id),
-    db.collection('resortStaff').doc(id)
+    db.collection('resortStaff').doc(id),
   );
   if (reviewer.exists && isOwnSignIn(auth)) {
     return { role: 'admin', resorts: RESORTS };

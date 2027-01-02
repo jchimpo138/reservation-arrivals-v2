@@ -154,12 +154,7 @@ describe('ResortArrivalsPage', () => {
     );
     await fixture.whenStable();
     const cards = [...el.querySelectorAll('.arrival')].map((card) => card.textContent);
-    expect(cards.map((card) => card?.includes('Create Link'))).toEqual([
-      false,
-      true,
-      true,
-      false,
-    ]);
+    expect(cards.map((card) => card?.includes('Create Link'))).toEqual([false, true, true, false]);
 
     const url = 'https://site.example/magic-link#abc';
     createMagicLink.mockResolvedValue({ code: 'abc', url });

@@ -62,13 +62,13 @@ function demoName(guestNumber: number): string {
 
 /** The resort's details, as they appear on a trip. */
 function atResort(
-  id: ResortId
+  id: ResortId,
 ): Pick<
   InternationalTripDoc,
   'destination' | 'developer' | 'resortName' | 'resortAddress' | 'arrivalAirport'
 > {
   const { name, address, destination, developer, arrivalAirport } = RESORTS.find(
-    (resort) => resort.id === id
+    (resort) => resort.id === id,
   )!;
   return { destination, developer, resortName: name, resortAddress: address, arrivalAirport };
 }
@@ -76,14 +76,14 @@ function atResort(
 /** Moves a guest's booking numbers along, so that each belongs to one guest only, as in a real CRM. */
 function demoBookingNumbers(
   trip: InternationalTripDoc,
-  guestNumber: number
+  guestNumber: number,
 ): Pick<InternationalTripDoc, 'resID' | 'legID' | 'confirmationNumber'> {
   const shift = guestNumber * 137;
   return {
     resID: trip.resID + shift,
     legID: String(Number(trip.legID) + shift),
     confirmationNumber: formatConfirmationNumber(
-      Number(trip.confirmationNumber.replace(/\D/g, '')) + shift
+      Number(trip.confirmationNumber.replace(/\D/g, '')) + shift,
     ),
   };
 }
@@ -102,7 +102,7 @@ function formatConfirmationNumber(number: number): string {
 export function buildSeedTrips(
   baseIsoDate: string,
   seededAtMs = Date.now(),
-  guestNumber = 0
+  guestNumber = 0,
 ): InternationalTripDoc[] {
   if (!isValidIsoCalendarDate(baseIsoDate)) {
     throw new Error(`Invalid baseIsoDate for trip seeding: ${baseIsoDate}`);
@@ -248,7 +248,7 @@ export function buildSeedTrips(
 export function buildVisitorTrip(
   baseIsoDate: string,
   name: string,
-  visitorNumber: number
+  visitorNumber: number,
 ): InternationalTripDoc {
   const [trip] = buildSeedTrips(baseIsoDate);
   return {
@@ -267,7 +267,7 @@ export function buildVisitorTrip(
  */
 export function buildTripDateRefresh(
   trip: InternationalTripDoc,
-  freshArrivalDate: string
+  freshArrivalDate: string,
 ): Pick<
   InternationalTripDoc,
   'arrivalDate' | 'departureDate' | 'flightDetails' | 'lastAttemptedFlightDetails'

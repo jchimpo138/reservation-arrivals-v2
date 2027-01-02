@@ -69,8 +69,7 @@ export class TripDetailPage {
   );
 
   /** The guest followed a link that says "Edit". */
-  private readonly startsInForm =
-    this.router.currentNavigation()?.extras.info === OPEN_FLIGHT_FORM;
+  private readonly startsInForm = this.router.currentNavigation()?.extras.info === OPEN_FLIGHT_FORM;
   /** Starts over for another account or trip, and after the trips had to be loaded again. */
   private readonly view = linkedSignal<ViewSource, TripView | null>({
     source: () => ({ key: this.formKey(), trip: this.trip() }),

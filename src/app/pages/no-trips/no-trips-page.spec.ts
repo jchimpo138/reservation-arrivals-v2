@@ -2,14 +2,18 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { AuthService } from '../../core/auth-service';
-import { TRIPS_LOAD_ERROR_MESSAGE, type TripsLoadStatus, TripsService } from '../../core/trips-service';
+import {
+  TRIPS_LOAD_ERROR_MESSAGE,
+  type TripsLoadStatus,
+  TripsService,
+} from '../../core/trips-service';
 import { NoTripsPage } from './no-trips-page';
 
 describe('NoTripsPage', () => {
   function setup(initialStatus: TripsLoadStatus) {
     const status = signal<TripsLoadStatus>(initialStatus);
     const errorMessage = signal<string | null>(
-      initialStatus === 'error' ? TRIPS_LOAD_ERROR_MESSAGE : null
+      initialStatus === 'error' ? TRIPS_LOAD_ERROR_MESSAGE : null,
     );
     const retry = vi.fn();
     const signOut = vi.fn().mockResolvedValue(undefined);
@@ -43,7 +47,7 @@ describe('NoTripsPage', () => {
     const { fixture } = setup('empty');
     await fixture.whenStable();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Sorry, you have no upcoming trips.'
+      'Sorry, you have no upcoming trips.',
     );
   });
 
@@ -74,7 +78,9 @@ describe('NoTripsPage', () => {
     const { fixture, signOut } = setup('error');
     signOut.mockReturnValue(new Promise(() => {}));
     await fixture.whenStable();
-    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.btn-secondary')!;
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '.btn-secondary',
+    )!;
     expect(button.textContent?.trim()).toBe('Sign Out / Switch Account');
     button.click();
     await fixture.whenStable();

@@ -7,7 +7,11 @@ import { buildSeedTrips } from '../../../../shared/trip-fixtures';
 import { AuthService } from '../../core/auth-service';
 import { OPEN_FLIGHT_FORM } from '../../core/open-flight-form';
 import { PERSISTENT_UNCERTAINTY_MESSAGE } from '../../core/trip-status';
-import { TRIPS_LOAD_ERROR_MESSAGE, type TripsLoadStatus, TripsService } from '../../core/trips-service';
+import {
+  TRIPS_LOAD_ERROR_MESSAGE,
+  type TripsLoadStatus,
+  TripsService,
+} from '../../core/trips-service';
 import { TripsDashboardPage } from './trips-dashboard-page';
 
 describe('TripsDashboardPage', () => {
@@ -16,12 +20,12 @@ describe('TripsDashboardPage', () => {
   function setup(
     initialStatus: TripsLoadStatus,
     initialTrips: InternationalTripDoc[],
-    displayName: string | null = null
+    displayName: string | null = null,
   ) {
     const status = signal<TripsLoadStatus>(initialStatus);
     const trips = signal<InternationalTripDoc[]>(initialTrips);
     const errorMessage = signal<string | null>(
-      initialStatus === 'error' ? TRIPS_LOAD_ERROR_MESSAGE : null
+      initialStatus === 'error' ? TRIPS_LOAD_ERROR_MESSAGE : null,
     );
     const nowMs = signal<number>(Date.parse('2026-12-27T18:00:00.000Z'));
     const retry = vi.fn();
@@ -40,10 +44,10 @@ describe('TripsDashboardPage', () => {
             nowMs: nowMs.asReadonly(),
             localToday: computed(() => localToday),
             actionNeededTrips: computed(() =>
-              trips().filter((t) => !t.arrivalConfirmed && !t.pickupDeclined)
+              trips().filter((t) => !t.arrivalConfirmed && !t.pickupDeclined),
             ),
             confirmedTrips: computed(() =>
-              trips().filter((t) => t.arrivalConfirmed && !t.pickupDeclined)
+              trips().filter((t) => t.arrivalConfirmed && !t.pickupDeclined),
             ),
             noPickupTrips: computed(() => trips().filter((t) => t.pickupDeclined)),
             retry,
@@ -76,24 +80,16 @@ describe('TripsDashboardPage', () => {
       },
     };
 
-    const { fixture } = setup('ready', [
-      trip1,
-      trip2FailedAfterTimeout,
-      trip3WithDraft,
-    ]);
+    const { fixture } = setup('ready', [trip1, trip2FailedAfterTimeout, trip3WithDraft]);
     await fixture.whenStable();
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('[data-testid="trips-greeting"]')?.textContent).toContain(
-      `Welcome, ${trip1.name}`
+      `Welcome, ${trip1.name}`,
     );
 
     const cards = Array.from(el.querySelectorAll('article.trip-card'));
-    expect(cards.map((c) => c.getAttribute('data-leg-id'))).toEqual([
-      '904218',
-      '904295',
-      '905104',
-    ]);
+    expect(cards.map((c) => c.getAttribute('data-leg-id'))).toEqual(['904218', '904295', '905104']);
 
     // Dates & reservation number stay visible on the card while extra details start collapsed
     const highlights = cards[0].querySelector('.trip-highlights')?.textContent ?? '';
@@ -151,7 +147,7 @@ describe('TripsDashboardPage', () => {
     expect(await greet([trip3, declined])).toMatch(/All flights set$/);
     expect(await greet([changed, declined])).toMatch(/1 Change not confirmed$/);
     expect(await greet([changed, { ...changed, legID: 'other' }])).toMatch(
-      /2 Changes not confirmed$/
+      /2 Changes not confirmed$/,
     );
     expect(await greet([changed, trip1])).toMatch(/Need flight info$/);
   });
@@ -160,9 +156,7 @@ describe('TripsDashboardPage', () => {
     const [trip1, , trip3] = buildSeedTrips(localToday);
     const { fixture } = setup('ready', [trip3, { ...trip1, pickupDeclined: true }]);
     await fixture.whenStable();
-    const navigate = vi
-      .spyOn(TestBed.inject(Router), 'navigateByUrl')
-      .mockResolvedValue(true);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const follow = (legID: string) => {
       const card = (fixture.nativeElement as HTMLElement).querySelector(`[data-leg-id="${legID}"]`);
       card?.querySelector<HTMLAnchorElement>('a.btn-primary')?.click();

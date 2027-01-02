@@ -5,8 +5,8 @@ import { describeSubmission } from './submission-feedback';
 describe('describeSubmission', () => {
   it('passes on the reason when the request itself was refused', () => {
     const message = 'Reason';
-    const headings = (['unauthenticated', 'permission_denied'] as const).map(
-      (kind) => describeSubmission({ kind, message }, false),
+    const headings = (['unauthenticated', 'permission_denied'] as const).map((kind) =>
+      describeSubmission({ kind, message }, false),
     );
     expect(headings).toEqual([
       { tone: 'danger', heading: 'Sign-in required', message },
@@ -68,7 +68,9 @@ describe('describeSubmission', () => {
     const [at1540, at1541] = [40, 41].map((minute) => new Date(2026, 11, 30, 15, minute));
 
     expect(messageFor(at1540)).toContain(`wait until ${timeOf(at1540)}, then choose Send Again`);
-    expect(messageFor(new Date(2026, 11, 30, 15, 40, 1))).toContain(`wait until ${timeOf(at1541)},`);
+    expect(messageFor(new Date(2026, 11, 30, 15, 40, 1))).toContain(
+      `wait until ${timeOf(at1541)},`,
+    );
     expect(messageFor(at1540)).toContain('nothing was sent this time');
   });
 });

@@ -12,7 +12,7 @@ export type SendLimitCheck =
  */
 export function checkSendLimit(
   earlierSendsMs: readonly number[] | undefined,
-  nowMs: number
+  nowMs: number,
 ): SendLimitCheck {
   const recentSendsMs = (earlierSendsMs ?? []).filter((sentMs) => sentMs > nowMs - HOUR_MS);
   return recentSendsMs.length < MAX_SENDS_PER_HOUR

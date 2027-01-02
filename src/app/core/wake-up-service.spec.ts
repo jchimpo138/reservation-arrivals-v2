@@ -45,7 +45,9 @@ describe('WakeUpService', () => {
   it('sends nothing but the wake-up', async () => {
     service.wake('getResorts');
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
-    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({ data: { wakeUp: true } });
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+      data: { wakeUp: true },
+    });
   });
 
   it('wakes only what each account can use', async () => {
@@ -58,7 +60,9 @@ describe('WakeUpService', () => {
 
     vi.setSystemTime(Date.now() + 60 * 60_000);
     service.wakeFor('admin');
-    expect(await takeWoken(6)).toEqual([...guest, ...resort, 'getActivity', 'getReservations'].sort());
+    expect(await takeWoken(6)).toEqual(
+      [...guest, ...resort, 'getActivity', 'getReservations'].sort(),
+    );
   });
 
   it('wakes a function again only after five minutes', async () => {

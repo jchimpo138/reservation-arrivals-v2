@@ -16,7 +16,9 @@ export class ArrivalsBoard {
   readonly arrivals = input.required<ResortArrivals>();
   readonly linkRequested = output<LinkedTrip>();
 
-  protected readonly days = computed(() => groupByDay(this.arrivals().pickups, this.arrivals().today));
+  protected readonly days = computed(() =>
+    groupByDay(this.arrivals().pickups, this.arrivals().today),
+  );
 
   protected requestLink({ name, legID, checkInDate, checkOutDate }: AwaitingBooking): void {
     const { resortName } = this.arrivals();

@@ -46,8 +46,7 @@ describe('made-up guests', () => {
         const guests = byResort(trips, name);
         assert.ok(
           guests.every(
-            ({ arrivalDate }) =>
-              arrivalDate >= today && arrivalDate <= addDaysToIsoDate(today, 10),
+            ({ arrivalDate }) => arrivalDate >= today && arrivalDate <= addDaysToIsoDate(today, 10),
           ),
           `${name}, day ${day}`,
         );

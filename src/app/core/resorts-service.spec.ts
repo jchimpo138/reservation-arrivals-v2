@@ -51,7 +51,10 @@ describe('ResortsService', () => {
       .mockResolvedValueOnce(reply('admin', 'one', 'two'))
       .mockResolvedValueOnce(reply('guest'));
     const admin = access('admin', 'one', 'two');
-    expect(await Promise.all([service.load('admin'), service.load('admin')])).toEqual([admin, admin]);
+    expect(await Promise.all([service.load('admin'), service.load('admin')])).toEqual([
+      admin,
+      admin,
+    ]);
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/getResorts$/);
 

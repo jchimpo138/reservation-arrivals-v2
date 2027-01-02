@@ -12,13 +12,10 @@ const adminApp = functionsRequire('firebase-admin/app');
 const adminAuthModule = functionsRequire('firebase-admin/auth');
 const adminFirestoreModule = functionsRequire('firebase-admin/firestore');
 
-const { formatLocalIsoDate } = await tsImport(
-  '../shared/flight-info.schema.ts',
-  import.meta.url
-);
+const { formatLocalIsoDate } = await tsImport('../shared/flight-info.schema.ts', import.meta.url);
 const { buildDemoGuestTrips, DEMO_GUEST_TRIP_PATHS } = await tsImport(
   '../shared/demo-guests.ts',
-  import.meta.url
+  import.meta.url,
 );
 const { buildSeedTrips } = await tsImport('../shared/trip-fixtures.ts', import.meta.url);
 
@@ -75,7 +72,7 @@ function sha256Hex(value) {
 
 async function main() {
   console.log(
-    `Waiting for Auth (${EMULATOR_HOST}:${AUTH_PORT}) & Firestore (${EMULATOR_HOST}:${FIRESTORE_PORT}) emulators...`
+    `Waiting for Auth (${EMULATOR_HOST}:${AUTH_PORT}) & Firestore (${EMULATOR_HOST}:${FIRESTORE_PORT}) emulators...`,
   );
   await Promise.all([
     waitForPort('Auth Emulator', EMULATOR_HOST, AUTH_PORT),
@@ -151,8 +148,8 @@ async function main() {
   if (importResult.errors.length > 0) {
     throw new Error(
       `Auth Emulator importUsers reported ${importResult.errors.length} error(s): ${JSON.stringify(
-        importResult.errors
-      )}`
+        importResult.errors,
+      )}`,
     );
   }
 
@@ -207,7 +204,7 @@ async function main() {
       '  - notrips@example.com  (0 trips -> /no-trips gate)',
       '  - admin@example.com    (every page; the first sign-in creates 6 trips)',
       `  - resort@example.com   (staff of ${STAFF_RESORT} -> its arrivals page)`,
-    ].join('\n')
+    ].join('\n'),
   );
 
   for (const app of adminApp.getApps()) {

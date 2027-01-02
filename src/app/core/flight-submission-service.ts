@@ -64,7 +64,7 @@ export class FlightSubmissionService {
 
   async submitFlightInfo(
     legID: string,
-    flightDetails: FlightInfoPayload
+    flightDetails: FlightInfoPayload,
   ): Promise<FlightSubmissionCallResult> {
     if (!navigator.onLine) {
       return { kind: 'offline' };
@@ -72,7 +72,7 @@ export class FlightSubmissionService {
 
     const callable = httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
       this.firebase.functions,
-      'submitFlightInfo'
+      'submitFlightInfo',
     );
 
     try {

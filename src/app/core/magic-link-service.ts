@@ -20,7 +20,7 @@ export class MagicLinkService {
   async createMagicLink(legID: string): Promise<GeneratedMagicLink> {
     const callable = httpsCallable<CreateMagicLinkRequest, CreateMagicLinkResponse>(
       this.firebase.functions,
-      'createMagicLink'
+      'createMagicLink',
     );
     const result = await callable({ legID });
     const { code } = result.data;
@@ -29,13 +29,10 @@ export class MagicLinkService {
     return { code, url };
   }
 
-  async redeemMagicLink(
-    code: string,
-    confirmSwitch = false
-  ): Promise<RedeemMagicLinkResponse> {
+  async redeemMagicLink(code: string, confirmSwitch = false): Promise<RedeemMagicLinkResponse> {
     const callable = httpsCallable<RedeemMagicLinkRequest, RedeemMagicLinkResponse>(
       this.firebase.functions,
-      'redeemMagicLink'
+      'redeemMagicLink',
     );
     const result = await callable({ code, confirmSwitch });
     return result.data;

@@ -13,7 +13,8 @@ import { PickupService, type PickupChoiceResult } from '../../core/pickup-servic
 
 const PROBLEMS: Record<PickupChoiceResult, string | null> = {
   saved: null,
-  already_in_progress: 'Your flight details are being sent right now. Please try again in a moment.',
+  already_in_progress:
+    'Your flight details are being sent right now. Please try again in a moment.',
   failed: "We couldn't save your choice. Please try again.",
 };
 

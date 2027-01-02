@@ -14,7 +14,7 @@ export function isStayOver({ departureDate }: InternationalTripDoc): boolean {
 /** Reads a trip that its guest may still change, and refuses one that is missing or over. */
 export async function readActiveTrip(
   tx: Transaction,
-  tripRef: DocumentReference
+  tripRef: DocumentReference,
 ): Promise<InternationalTripDoc> {
   const trip = (await tx.get(tripRef)).data() as InternationalTripDoc | undefined;
   if (

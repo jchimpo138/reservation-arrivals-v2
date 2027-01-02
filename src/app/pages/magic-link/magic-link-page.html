@@ -3,24 +3,17 @@
     @case ('confirm_switch') {
       <h2 id="magic-link-heading">Switch accounts?</h2>
       <div class="banner banner-warning" role="alert">
-        You are currently signed in with a different account. Switch accounts to view this
-        trip?
+        You are currently signed in with a different account. Switch accounts to view this trip?
       </div>
       <div class="actions">
-        <button type="button" class="btn btn-primary" (click)="redeem(true)">
-          Switch Account
-        </button>
-        <button type="button" class="btn btn-secondary" (click)="cancelSwitch()">
-          Cancel
-        </button>
+        <button type="button" class="btn btn-primary" (click)="redeem(true)">Switch Account</button>
+        <button type="button" class="btn btn-secondary" (click)="cancelSwitch()">Cancel</button>
       </div>
     }
 
     @case ('invalid_or_expired') {
       <h2 id="magic-link-heading">Link unavailable</h2>
-      <div class="banner banner-danger" role="alert">
-        This link has expired or isn't valid.
-      </div>
+      <div class="banner banner-danger" role="alert">This link has expired or isn't valid.</div>
       <a routerLink="/login" class="btn btn-primary">Sign in with Google</a>
     }
 
@@ -30,9 +23,7 @@
         {{ errorMessage() }}
       </div>
       <div class="actions">
-        <button type="button" class="btn btn-primary" (click)="retryAfterError()">
-          Try Again
-        </button>
+        <button type="button" class="btn btn-primary" (click)="retryAfterError()">Try Again</button>
         <a routerLink="/login" class="btn btn-secondary">Sign in with Google</a>
       </div>
     }

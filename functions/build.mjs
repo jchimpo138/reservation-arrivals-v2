@@ -17,10 +17,5 @@ await build({
   format: 'cjs',
   sourcemap: true,
   logLevel: 'info',
-  external: [
-    'firebase-admin',
-    'firebase-admin/*',
-    'firebase-functions',
-    'firebase-functions/*',
-  ],
+  external: ['firebase-admin', 'firebase-admin/*', 'firebase-functions', 'firebase-functions/*'],
 });

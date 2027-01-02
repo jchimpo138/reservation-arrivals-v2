@@ -12,21 +12,18 @@ export const routes: Routes = [
     path: 'login',
     title: pageTitle('Sign In'),
     canActivate: [guestOnlyGuard],
-    loadComponent: () =>
-      import('./pages/login/login-page').then((m) => m.LoginPage),
+    loadComponent: () => import('./pages/login/login-page').then((m) => m.LoginPage),
   },
   {
     path: 'magic-link',
     title: pageTitle('Reservation Link'),
-    loadComponent: () =>
-      import('./pages/magic-link/magic-link-page').then((m) => m.MagicLinkPage),
+    loadComponent: () => import('./pages/magic-link/magic-link-page').then((m) => m.MagicLinkPage),
   },
   {
     path: 'no-trips',
     title: pageTitle('No Upcoming Trips'),
     canActivate: [authGuard, noTripsGuard],
-    loadComponent: () =>
-      import('./pages/no-trips/no-trips-page').then((m) => m.NoTripsPage),
+    loadComponent: () => import('./pages/no-trips/no-trips-page').then((m) => m.NoTripsPage),
   },
   {
     path: 'trips',

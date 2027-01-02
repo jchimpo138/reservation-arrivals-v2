@@ -198,7 +198,10 @@ describe('verify-prod-deploy.mjs predeploy guard', { concurrency: 4 }, () => {
     );
     const policies = headers.filter(({ key }) => key === 'Cross-Origin-Opener-Policy');
     // With plain "same-origin", the popup couldn't report back and nobody could sign in
-    assert.deepEqual(policies.map(({ value }) => value), ['same-origin-allow-popups']);
+    assert.deepEqual(
+      policies.map(({ value }) => value),
+      ['same-origin-allow-popups'],
+    );
   });
 
   it('never answers with a page for a file that is gone, which browsers would keep for a year', () => {

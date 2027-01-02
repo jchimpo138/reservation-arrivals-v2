@@ -51,7 +51,7 @@ async function waitForPorts(ports, maxWaitMs = 90_000) {
     await new Promise((r) => setTimeout(r, 400));
   }
   throw new Error(
-    `Timed out waiting for Firebase Emulators on 127.0.0.1 ports [${ports.join(', ')}].`
+    `Timed out waiting for Firebase Emulators on 127.0.0.1 ports [${ports.join(', ')}].`,
   );
 }
 
@@ -91,8 +91,8 @@ for (const entry of REQUIRED_PORTS) {
 if (busyPorts.length > 0) {
   console.error(
     `\n[dev:emulator] Cannot start because required port(s) are already in use:\n  - ${busyPorts.join(
-      '\n  - '
-    )}\nStop the running emulator or Angular server instance and try again.`
+      '\n  - ',
+    )}\nStop the running emulator or Angular server instance and try again.`,
   );
   process.exit(1);
 }
@@ -111,7 +111,7 @@ runStepSync(
     resolve(rootDir, 'functions/tsconfig.json'),
     '--noEmit',
   ],
-  resolve(rootDir, 'functions')
+  resolve(rootDir, 'functions'),
 );
 runStepSync('Bundling functions/lib/index.js via esbuild...', [
   resolve(rootDir, 'functions/build.mjs'),
@@ -119,7 +119,7 @@ runStepSync('Bundling functions/lib/index.js via esbuild...', [
 
 // Step 3: Start Firebase Emulators (--project demo-flight-info on 127.0.0.1, no --export-on-exit)
 console.log(
-  '\n[dev:emulator] Step 3/5: Starting Firebase Auth (9099), Firestore (8080), and Functions (5001) Emulators...'
+  '\n[dev:emulator] Step 3/5: Starting Firebase Auth (9099), Firestore (8080), and Functions (5001) Emulators...',
 );
 const firebaseCli = resolve(rootDir, 'node_modules/firebase-tools/lib/bin/firebase.js');
 const emulatorsProc = spawn(
@@ -139,7 +139,7 @@ const emulatorsProc = spawn(
       ...process.env,
       GCLOUD_PROJECT: 'demo-flight-info',
     },
-  }
+  },
 );
 
 let ngServeProc = null;
@@ -175,15 +175,11 @@ try {
 
 // Step 4: Seed dynamic relative-dated Auth & Firestore records
 console.log('\n[dev:emulator] Step 4/5: Seeding Auth & Firestore Emulators...');
-const seedResult = spawnSync(
-  process.execPath,
-  [resolve(rootDir, 'scripts/seed-emulator.mjs')],
-  {
-    cwd: rootDir,
-    stdio: 'inherit',
-    env: process.env,
-  }
-);
+const seedResult = spawnSync(process.execPath, [resolve(rootDir, 'scripts/seed-emulator.mjs')], {
+  cwd: rootDir,
+  stdio: 'inherit',
+  env: process.env,
+});
 if (seedResult.status !== 0) {
   console.error('[dev:emulator] Emulator seeding failed.');
   shutdownAll(seedResult.status ?? 1);
@@ -191,7 +187,7 @@ if (seedResult.status !== 0) {
 
 // Step 5: Serve Angular at http://localhost:4200 pointed at 127.0.0.1 emulators
 console.log(
-  '\n[dev:emulator] Step 5/5: Starting Angular dev server (http://localhost:4200, configuration=emulator)...'
+  '\n[dev:emulator] Step 5/5: Starting Angular dev server (http://localhost:4200, configuration=emulator)...',
 );
 const ngCli = resolve(rootDir, 'node_modules/@angular/cli/bin/ng.js');
 ngServeProc = spawn(
@@ -201,7 +197,7 @@ ngServeProc = spawn(
     cwd: rootDir,
     stdio: 'inherit',
     env: process.env,
-  }
+  },
 );
 
 ngServeProc.on('exit', (code) => {

@@ -236,7 +236,9 @@ export class AirlineFields {
   }
 
   private scrollOptionIntoView(index: number): void {
-    const el = this.combobox()?.nativeElement.querySelector<HTMLElement>(`#airline-option-${index}`);
+    const el = this.combobox()?.nativeElement.querySelector<HTMLElement>(
+      `#airline-option-${index}`,
+    );
     el?.scrollIntoView?.({ block: 'nearest' });
   }
 }

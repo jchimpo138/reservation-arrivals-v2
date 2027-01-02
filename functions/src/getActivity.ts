@@ -65,24 +65,26 @@ export function mergeActivity(
 }
 
 /** What happened lately to every guest's trips, for the Admin page. */
-export const getActivity = onCall(wakeable(async (request): Promise<GetActivityResponse> => {
-  await requireReviewer(request);
+export const getActivity = onCall(
+  wakeable(async (request): Promise<GetActivityResponse> => {
+    await requireReviewer(request);
 
-  const db = getFirestore();
-  const sinceMs = Date.now() - ACTIVITY_KEPT_MS;
-  const [activitySnap, tripsSnap] = await Promise.all([
-    db
-      .collection('activity')
-      .where('atMs', '>', sinceMs)
-      .orderBy('atMs', 'desc')
-      .limit(MAX_ACTIVITY_ENTRIES)
-      .get(),
-    db.collectionGroup('trips').get(),
-  ]);
-  const logged = activitySnap.docs.map((doc) => {
-    const { expiresAt, ...entry } = doc.data();
-    return { id: doc.id, ...entry } as ActivityEntry;
-  });
-  const trips = tripsSnap.docs.map((doc) => doc.data() as InternationalTripDoc);
-  return { entries: mergeActivity(logged, trips, sinceMs) };
-}));
+    const db = getFirestore();
+    const sinceMs = Date.now() - ACTIVITY_KEPT_MS;
+    const [activitySnap, tripsSnap] = await Promise.all([
+      db
+        .collection('activity')
+        .where('atMs', '>', sinceMs)
+        .orderBy('atMs', 'desc')
+        .limit(MAX_ACTIVITY_ENTRIES)
+        .get(),
+      db.collectionGroup('trips').get(),
+    ]);
+    const logged = activitySnap.docs.map((doc) => {
+      const { expiresAt, ...entry } = doc.data();
+      return { id: doc.id, ...entry } as ActivityEntry;
+    });
+    const trips = tripsSnap.docs.map((doc) => doc.data() as InternationalTripDoc);
+    return { entries: mergeActivity(logged, trips, sinceMs) };
+  }),
+);

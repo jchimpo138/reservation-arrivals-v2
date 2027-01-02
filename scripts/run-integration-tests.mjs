@@ -38,7 +38,7 @@ runNode(
     resolve(rootDir, 'functions/tsconfig.json'),
     '--noEmit',
   ],
-  resolve(rootDir, 'functions')
+  resolve(rootDir, 'functions'),
 );
 
 runNode('Bundle Cloud Functions with esbuild', [resolve(rootDir, 'functions/build.mjs')]);
@@ -62,5 +62,5 @@ runNode(
   {
     INTEGRATION_TEST: 'true',
     GCLOUD_PROJECT: 'demo-flight-info',
-  }
+  },
 );

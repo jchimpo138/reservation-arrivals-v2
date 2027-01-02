@@ -31,7 +31,9 @@
 
   <form class="flight-form" [formRoot]="flightForm">
     @if (errors().legID; as error) {
-      <div class="banner banner-danger" role="alert" animate.enter="motion-banner-in">{{ error }}</div>
+      <div class="banner banner-danger" role="alert" animate.enter="motion-banner-in">
+        {{ error }}
+      </div>
     }
     @if (missingFieldsMessage(); as summary) {
       <div
@@ -56,7 +58,13 @@
         <label for="field-arrival-date">
           Arrival Date <span aria-hidden="true">*</span>
           @if (isFieldValid('arrivalDate')) {
-            <span class="valid-mark" aria-hidden="true" title="Valid" animate.enter="motion-check-in">✓</span>
+            <span
+              class="valid-mark"
+              aria-hidden="true"
+              title="Valid"
+              animate.enter="motion-check-in"
+              >✓</span
+            >
           }
         </label>
         <input
@@ -70,7 +78,9 @@
           [attr.aria-describedby]="arrivalDateDescribedBy()"
         />
         @if (errors().arrivalDate; as error) {
-          <p id="err-arrival-date" class="field-error" [attr.role]="fieldErrorRole()">{{ error }}</p>
+          <p id="err-arrival-date" class="field-error" [attr.role]="fieldErrorRole()">
+            {{ error }}
+          </p>
         }
         @if (arrivalDateWarning(); as warning) {
           <p id="warn-arrival-date" class="field-warning" role="status">{{ warning }}</p>
@@ -81,7 +91,13 @@
         <label for="field-arrival-time">
           Arrival Time (Destination Local Time) <span aria-hidden="true">*</span>
           @if (isFieldValid('arrivalTime')) {
-            <span class="valid-mark" aria-hidden="true" title="Valid" animate.enter="motion-check-in">✓</span>
+            <span
+              class="valid-mark"
+              aria-hidden="true"
+              title="Valid"
+              animate.enter="motion-check-in"
+              >✓</span
+            >
           }
         </label>
         <input
@@ -92,11 +108,11 @@
           [attr.aria-invalid]="errors().arrivalTime ? 'true' : null"
           [attr.aria-describedby]="arrivalTimeDescribedBy()"
         />
-        <p id="hint-arrival-time" class="field-hint">
-          Local airport time shown on your ticket.
-        </p>
+        <p id="hint-arrival-time" class="field-hint">Local airport time shown on your ticket.</p>
         @if (errors().arrivalTime; as error) {
-          <p id="err-arrival-time" class="field-error" [attr.role]="fieldErrorRole()">{{ error }}</p>
+          <p id="err-arrival-time" class="field-error" [attr.role]="fieldErrorRole()">
+            {{ error }}
+          </p>
         }
         @if (arrivalTimeWarning(); as warning) {
           <p id="warn-arrival-time" class="field-warning" role="status">{{ warning }}</p>

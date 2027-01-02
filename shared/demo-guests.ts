@@ -250,7 +250,7 @@ const DAYS_BETWEEN_STAYS = 11;
 
 /** Where each guest's booking is stored, in the order of `buildDemoGuestTrips`. */
 export const DEMO_GUEST_TRIP_PATHS = DEMO_GUESTS.map(
-  ({ legID }, index) => `users/demo-guest-${index + 1}/trips/${legID}`
+  ({ legID }, index) => `users/demo-guest-${index + 1}/trips/${legID}`,
 );
 
 /** The made-up guests' bookings, arriving within ten days of today's date at their resort. */
@@ -265,7 +265,7 @@ export function buildDemoGuestTrips(now: Date): InternationalTripDoc[] {
     const numInParty = numOfAdults + numOfChildren;
     const arrivalDate = addDaysToIsoDate(
       formatIsoDateInTimeZone(timeZone, now),
-      guest.daysUntilCheckIn
+      guest.daysUntilCheckIn,
     );
     const flightDetails = guest.flight && {
       ...guest.flight,
@@ -307,13 +307,13 @@ export function buildDemoGuestTrips(now: Date): InternationalTripDoc[] {
 /** The dates of a made-up guest's next stay, or `null` while they are still on their way. */
 export function buildNextDemoGuestStay(
   trip: InternationalTripDoc,
-  now: Date
+  now: Date,
 ): ReturnType<typeof buildTripDateRefresh> {
   const { timeZone } = RESORTS.find(({ name }) => name === trip.resortName)!;
   const daysPast = diffIsoDateDays(formatIsoDateInTimeZone(timeZone, now), trip.arrivalDate);
   const stays = Math.ceil(daysPast / DAYS_BETWEEN_STAYS);
   return buildTripDateRefresh(
     trip,
-    addDaysToIsoDate(trip.arrivalDate, Math.max(0, stays) * DAYS_BETWEEN_STAYS)
+    addDaysToIsoDate(trip.arrivalDate, Math.max(0, stays) * DAYS_BETWEEN_STAYS),
   );
 }
