@@ -124,6 +124,7 @@ site in Chrome, and check every page with axe in light and dark mode.
 
 ```bash
 npm run lint              # Angular's rules for code and accessible templates
+npm run format:check      # Prettier's formatting
 npm test                  # Types, unit tests and Angular tests
 npm run test:integration  # Security rules and functions. Stop dev:emulator first
 npm run test:e2e          # The site in your installed Chrome. Stop dev:emulator first

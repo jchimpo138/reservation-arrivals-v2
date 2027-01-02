@@ -16,6 +16,7 @@
     "test:integration": "node scripts/run-integration-tests.mjs",
     "test:e2e": "playwright test",
     "lint": "eslint src shared functions/src scripts e2e playwright.config.ts",
+    "format:check": "prettier --check src shared functions scripts e2e eslint.config.mjs playwright.config.ts",
     "dev:emulator": "node scripts/dev-emulator.mjs",
     "seed:prod": "npx tsx scripts/seed-reviewers.ts"
   },

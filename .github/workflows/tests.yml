@@ -18,6 +18,8 @@ jobs:
         include:
           - name: Lint
             script: lint
+          - name: Formatting
+            script: format:check
           - name: Production build
             script: build
           - name: Unit tests
