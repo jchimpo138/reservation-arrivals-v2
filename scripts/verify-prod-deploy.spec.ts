@@ -174,6 +174,7 @@ describe('verify-prod-deploy.mjs predeploy guard', { concurrency: 4 }, () => {
       'X-Frame-Options',
       'X-Content-Type-Options',
       'Referrer-Policy',
+      'Cross-Origin-Opener-Policy',
     ];
 
     // Pages are also checked for a new version each time, so nobody gets the old site after a deploy
@@ -188,6 +189,16 @@ describe('verify-prod-deploy.mjs predeploy guard', { concurrency: 4 }, () => {
     for (const page of ['/__/auth/iframe', '/__/auth/iframe.js']) {
       assert.deepEqual(headersOf(page), [], page);
     }
+  });
+
+  it('keeps other sites away from its window, but not from the popup that Google sign-in opens', () => {
+    const { hosting: site } = JSON.parse(readFileSync(join(rootDir, 'firebase.json'), 'utf8'));
+    const headers: { key: string; value: string }[] = site.headers.flatMap(
+      (rule: { headers: unknown[] }) => rule.headers,
+    );
+    const policies = headers.filter(({ key }) => key === 'Cross-Origin-Opener-Policy');
+    // With plain "same-origin", the popup couldn't report back and nobody could sign in
+    assert.deepEqual(policies.map(({ value }) => value), ['same-origin-allow-popups']);
   });
 
   it('never answers with a page for a file that is gone, which browsers would keep for a year', () => {
