@@ -4,7 +4,7 @@ import {
   normalizeFlightNumber,
   type FlightInfoFieldErrors,
 } from '../../../../shared/flight-info.schema';
-import { AIRLINES, applyAirlineCode, findAirlineCode } from './airline-codes';
+import { AIRLINES, applyAirlineCode, findAirlineCode, findOtherAirline } from './airline-codes';
 
 function normalizeQuery(text: string): string {
   return text.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
@@ -96,6 +96,27 @@ export class AirlineFields {
       !this.errors().flightNumber &&
       this.flightNumber()().value().trim().length > 0 &&
       this.flightNumber()().errors().length === 0,
+  );
+
+  /** Codeshares make this normal, so it only asks the guest to check and never blocks them. */
+  protected readonly otherAirlineNote = computed(() => {
+    const airline = this.airline()().value();
+    const typed = normalizeFlightNumber(this.flightNumber()().value());
+    const other = findOtherAirline(airline, applyAirlineCode(typed, '', findAirlineCode(airline)));
+    return (
+      other &&
+      `Note: ${other.code} is usually ${other.name}. That's fine for a codeshare, but please check that the airline and flight number match your ticket.`
+    );
+  });
+
+  protected readonly flightNumberDescribedBy = computed(() =>
+    [
+      this.errors().flightNumber && 'err-flight-number',
+      this.otherAirlineNote() && 'warn-flight-number',
+      'hint-flight-number',
+    ]
+      .filter(Boolean)
+      .join(' '),
   );
 
   protected readonly activeOptionId = computed(() => {

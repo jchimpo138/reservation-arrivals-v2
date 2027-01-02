@@ -1278,6 +1278,47 @@ describe('TripDetailPage', () => {
     });
   });
 
+  it('asks guests to check a flight number with the code of another airline, without blocking them', async () => {
+    const { fixture, submitFlightInfo } = setup({ legID: '904218', status: 'ready' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const note = () => el.querySelector('#warn-flight-number')?.textContent;
+    const describedBy = () =>
+      el.querySelector('#field-flight-number')?.getAttribute('aria-describedby');
+    const enter = async (airline: string, flightNumber: string) => {
+      setInput(el, '#field-airline', airline);
+      setInput(el, '#field-flight-number', flightNumber);
+      await fixture.whenStable();
+    };
+    expect(note()).toBeUndefined();
+
+    for (const [airline, flightNumber] of [
+      ['Delta Air Lines', 'DL1482'],
+      ['Delta Air Lines', '1482'],
+      ['My Charter Co', 'UA1234'],
+      ['Delta Air Lines', 'UA'], // Still typing
+    ]) {
+      await enter(airline, flightNumber);
+      expect(note(), `${airline} ${flightNumber}`).toBeUndefined();
+    }
+    expect(describedBy()).toBe('hint-flight-number');
+
+    await enter('Delta Air Lines', 'DLUA1234'); // Typed behind the code that was filled in
+    expect(note()).toContain('UA is usually United Airlines');
+    await enter('Delta Air Lines', 'ua 1234');
+    expect(note()).toContain('UA is usually United Airlines');
+    expect(note()).toContain('codeshare');
+    expect(describedBy()).toBe('warn-flight-number hint-flight-number');
+
+    setInput(el, '#field-arrival-time', '14:35');
+    (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(submitFlightInfo.mock.calls[0][1]).toMatchObject({
+      airline: 'Delta Air Lines',
+      flightNumber: 'UA1234',
+    });
+  });
+
   it('sends a whole flight number typed behind the airline code, straight from the field', async () => {
     const { fixture, submitFlightInfo } = setup({ legID: '904218', status: 'ready' });
     await fixture.whenStable();

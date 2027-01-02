@@ -91,9 +91,7 @@
     [formField]="flightNumber()"
     [class.is-valid]="isFlightNumberValid()"
     [attr.aria-invalid]="errors().flightNumber ? 'true' : null"
-    [attr.aria-describedby]="
-      errors().flightNumber ? 'err-flight-number hint-flight-number' : 'hint-flight-number'
-    "
+    [attr.aria-describedby]="flightNumberDescribedBy()"
     (focus)="placeCaretAfterCode(flightNumberInput)"
     (blur)="completeFlightNumber()"
   />
@@ -102,5 +100,8 @@
   </p>
   @if (errors().flightNumber; as error) {
     <p id="err-flight-number" class="field-error" [attr.role]="errorRole()">{{ error }}</p>
+  }
+  @if (otherAirlineNote(); as note) {
+    <p id="warn-flight-number" class="field-warning" role="status">{{ note }}</p>
   }
 </div>

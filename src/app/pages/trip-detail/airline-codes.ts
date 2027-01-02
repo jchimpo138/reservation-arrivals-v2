@@ -108,6 +108,24 @@ export function findAirlineCode(airlineName: string): string {
   return AIRLINES.find(({ name }) => toComparableName(name) === wanted)?.code ?? '';
 }
 
+const TWO_CHARACTER_CODE_REGEX = /^([A-Z]{2}|[A-Z]\d|\d[A-Z])\d/;
+
+/**
+ * The listed airline that a flight number belongs to, if that isn't the one the guest chose. Says
+ * nothing about airlines that aren't listed, or about three-letter codes, which the list doesn't have.
+ */
+export function findOtherAirline(
+  airlineName: string,
+  flightNumber: string,
+): (typeof AIRLINES)[number] | null {
+  const chosenCode = findAirlineCode(airlineName);
+  const code = TWO_CHARACTER_CODE_REGEX.exec(flightNumber)?.[1];
+  if (!chosenCode || code === chosenCode || !FLIGHT_NUMBER_REGEX.test(flightNumber)) {
+    return null;
+  }
+  return AIRLINES.find((airline) => airline.code === code) ?? null;
+}
+
 /**
  * Removes the code when a whole flight number was typed behind it, such as "DLDL1482" or "DLAF3611".
  * "DLH430" stays as it is, because that is a flight number of its own.
