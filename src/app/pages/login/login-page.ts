@@ -9,6 +9,7 @@ import { AuthService } from '../../core/auth-service';
 import { ResortsService } from '../../core/resorts-service';
 import { TripsService } from '../../core/trips-service';
 import { WakeUpService } from '../../core/wake-up-service';
+import { FlightArc } from './flight-arc';
 
 type Action = 'google' | 'password' | 'link';
 
@@ -43,7 +44,7 @@ const OTHER_ERRORS: Readonly<Record<Action, string>> = {
 
 @Component({
   selector: 'app-login-page',
-  imports: [FormField, FormRoot],
+  imports: [FlightArc, FormField, FormRoot],
   templateUrl: './login-page.html',
   styleUrl: './login-page.css',
 })

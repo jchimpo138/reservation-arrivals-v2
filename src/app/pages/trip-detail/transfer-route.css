@@ -1,0 +1,273 @@
+:host {
+  display: block;
+}
+
+.transfer-route {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(10rem, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+  padding: 0.75rem 0.95rem;
+  border: 1px solid var(--status-confirmed-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+}
+
+.route-endpoint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.endpoint-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+  color: var(--brand-dark);
+}
+
+.endpoint-icon-resort {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #ffffff;
+  box-shadow: 0 3px 10px light-dark(rgb(76 131 65 / 26%), rgb(0 0 0 / 35%));
+}
+
+.endpoint-label {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--ink-strong);
+  line-height: 1.25;
+}
+
+.route-connector {
+  color: var(--brand);
+  min-width: 8.5rem;
+}
+
+.route-connector svg {
+  display: block;
+  width: 100%;
+  height: 3.75rem;
+  overflow: visible;
+}
+
+.scenic-hill {
+  fill: var(--brand-soft);
+}
+
+.scenic-wave {
+  stroke: var(--status-confirmed-border);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+
+.scenic-palm path {
+  stroke: var(--brand-dark);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  opacity: 0.5;
+}
+
+.scenic-palm-2 path {
+  opacity: 0.38;
+}
+
+.road-bed {
+  stroke: var(--status-confirmed-border);
+  stroke-width: 6;
+  stroke-linecap: round;
+  opacity: 0.4;
+}
+
+.road-dashes {
+  stroke: var(--surface-card);
+  stroke-width: 1.25;
+  stroke-dasharray: 4 5;
+  stroke-linecap: round;
+}
+
+.road-progress {
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: transfer-draw 1.4s var(--ease-out) 140ms forwards;
+}
+
+.road-node {
+  fill: var(--brand-dark);
+}
+
+.road-node-end {
+  fill: var(--brand);
+}
+
+.arrival-ripple {
+  fill: var(--brand);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: arrival-ping 950ms var(--ease-out) 1.35s forwards;
+}
+
+.shuttle-glider {
+  offset-path: path('M 14 45 C 68 45, 92 31, 142 33 C 182 35, 198 44, 226 44');
+  offset-rotate: auto;
+  offset-distance: 8%;
+  opacity: 0;
+  animation: shuttle-drive 1.4s var(--ease-out) 140ms forwards;
+}
+
+.shuttle-shadow {
+  fill: rgb(16 32 20 / 22%);
+}
+
+.shuttle-headlight {
+  fill: light-dark(rgb(229 169 60 / 34%), rgb(246 207 126 / 40%));
+}
+
+.shuttle-ac {
+  fill: var(--brand-dark);
+}
+
+.shuttle-body {
+  fill: var(--brand-deep);
+}
+
+.shuttle-bumper {
+  fill: var(--ink-muted);
+}
+
+.shuttle-sign {
+  fill: #f6cf7e;
+}
+
+.shuttle-stripe {
+  stroke: light-dark(#9fd092, #4c8341);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.shuttle-window {
+  fill: var(--surface-card);
+}
+
+.shuttle-door {
+  fill: light-dark(#dfe9de, #2c3a2f);
+  stroke: var(--brand-dark);
+  stroke-width: 0.7;
+}
+
+.shuttle-lamp-front {
+  fill: #fef08a;
+}
+
+.shuttle-lamp-rear {
+  fill: #e06b6b;
+}
+
+.shuttle-wheel-well {
+  fill: var(--surface-card);
+}
+
+.shuttle-wheel {
+  fill: var(--ink-strong);
+}
+
+.shuttle-hub {
+  fill: var(--surface-card);
+}
+
+@keyframes transfer-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes shuttle-drive {
+  0% {
+    offset-distance: 8%;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    offset-distance: 78%;
+    opacity: 1;
+  }
+}
+
+@keyframes arrival-ping {
+  0% {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+  30% {
+    transform: scale(1.3);
+    opacity: 0.45;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 44rem) {
+  .transfer-route {
+    grid-template-columns: 1fr;
+    gap: 0.55rem;
+  }
+
+  .route-connector {
+    position: absolute;
+    min-width: 0;
+  }
+
+  .route-connector svg {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .road-progress {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+
+  .shuttle-glider {
+    animation: none;
+    offset-distance: 78%;
+    opacity: 1;
+  }
+
+  .arrival-ripple {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+@media print {
+  .transfer-route {
+    border-color: #cccccc;
+    background: #ffffff;
+  }
+
+  .arrival-ripple,
+  .shuttle-headlight {
+    display: none;
+  }
+}

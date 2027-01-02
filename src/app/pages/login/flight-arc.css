@@ -1,0 +1,373 @@
+:host {
+  display: block;
+}
+
+.flight-arc {
+  margin: 1.5rem 0 0;
+  max-width: 30rem;
+  padding: 0.55rem 0.75rem 0.35rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgb(255 255 255 / 14%);
+  background: linear-gradient(135deg, rgb(14 30 20 / 48%) 0%, rgb(14 30 20 / 24%) 100%);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 12px 32px rgb(6 14 9 / 26%);
+  pointer-events: none;
+  user-select: none;
+}
+
+.flight-arc svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.sun-glow {
+  opacity: 0;
+  animation: fade-soft 1.4s var(--ease-out) 250ms forwards;
+}
+
+.sun-disc {
+  fill: rgb(246 207 126 / 26%);
+  opacity: 0;
+  animation: fade-soft 1.2s var(--ease-out) 350ms forwards;
+}
+
+.cloud path {
+  fill: rgb(255 255 255 / 14%);
+}
+
+.cloud-left {
+  animation: cloud-drift-right 2.2s var(--ease-out) forwards;
+}
+
+.cloud-mid {
+  animation: cloud-drift-left 2.4s var(--ease-out) forwards;
+}
+
+.cloud-right {
+  animation: cloud-drift-right 2.1s var(--ease-out) 120ms forwards;
+}
+
+.distant-ridge {
+  fill: rgb(159 208 146 / 16%);
+}
+
+.shoreline {
+  fill: rgb(159 208 146 / 26%);
+}
+
+.resort-roof {
+  fill: #f6cf7e;
+  opacity: 0.85;
+}
+
+.resort-wall {
+  fill: rgb(255 255 255 / 72%);
+}
+
+.resort-window {
+  fill: #1b3421;
+}
+
+.palm-trunk {
+  stroke: rgb(255 255 255 / 72%);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.palm-frond {
+  stroke: #9fd092;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.palm-tall {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: palm-breeze 2.2s var(--ease-out) 200ms forwards;
+}
+
+.palm-small {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: palm-breeze 2s var(--ease-out) 360ms forwards;
+}
+
+.horizon-line {
+  stroke-width: 1.25;
+}
+
+.water-shimmer {
+  stroke: rgb(255 255 255 / 22%);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  opacity: 0;
+  animation: shimmer-in 1.4s var(--ease-out) 500ms forwards;
+}
+
+.water-shimmer.s2 {
+  animation-delay: 680ms;
+}
+
+.water-shimmer.s3,
+.water-shimmer.s4 {
+  stroke: rgb(246 207 126 / 34%);
+  animation-delay: 820ms;
+}
+
+.runway-tick {
+  stroke: rgb(255 255 255 / 48%);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.origin-pulse {
+  fill: rgb(255 255 255 / 28%);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ripple-once 1s var(--ease-out) 140ms forwards;
+}
+
+.origin-ring {
+  stroke: rgb(255 255 255 / 60%);
+  stroke-width: 1.4;
+}
+
+.origin-dot {
+  fill: #ffffff;
+}
+
+.route-track {
+  stroke: rgb(255 255 255 / 28%);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 6;
+  stroke-linecap: round;
+}
+
+.route-trail {
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  filter: drop-shadow(0 0 6px rgb(246 207 126 / 52%));
+  animation: arc-trail-draw 1.85s var(--ease-out) 160ms forwards;
+}
+
+.dest-pulse {
+  fill: rgb(159 208 146 / 45%);
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.dest-pulse-inner {
+  animation: ripple-once 1.05s var(--ease-out) 1.65s forwards;
+}
+
+.dest-pulse-outer {
+  fill: rgb(246 207 126 / 36%);
+  animation: ripple-once 1.25s var(--ease-out) 1.82s forwards;
+}
+
+.dest-pin-group {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  opacity: 0;
+  animation: pin-drop 460ms var(--ease-spring) 1.45s forwards;
+}
+
+.dest-pin {
+  fill: #9fd092;
+  stroke: #132817;
+  stroke-width: 1.3;
+  filter: drop-shadow(0 3px 6px rgb(0 0 0 / 38%));
+}
+
+.dest-pin-core {
+  fill: #132817;
+}
+
+.plane-glider {
+  offset-path: path('M 38 91 C 122 18, 286 12, 392 84');
+  offset-rotate: auto;
+  offset-distance: 3%;
+  opacity: 0;
+  filter: drop-shadow(0 0 2.5px rgb(10 20 13 / 95%)) drop-shadow(0 4px 8px rgb(0 0 0 / 70%));
+  animation: plane-cruise 1.85s var(--ease-out) 160ms forwards;
+}
+
+.contrail-wisp {
+  stroke: rgb(255 255 255 / 45%);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+
+.plane-engine {
+  fill: #cbd9cd;
+  stroke: #102016;
+  stroke-width: 0.9;
+  paint-order: stroke fill;
+}
+
+.plane-wings {
+  fill: #e4ede5;
+  stroke: #102016;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+}
+
+.plane-fuselage {
+  fill: #ffffff;
+  stroke: #102016;
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+}
+
+.plane-accent {
+  fill: #4c8341;
+}
+
+.plane-cockpit {
+  fill: #1c3522;
+}
+
+@keyframes fade-soft {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cloud-drift-right {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes cloud-drift-left {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes palm-breeze {
+  0% {
+    transform: rotate(-4deg);
+  }
+  55% {
+    transform: rotate(3deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes shimmer-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes arc-trail-draw {
+  from {
+    stroke-dashoffset: 100;
+    opacity: 0.95;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 0.92;
+  }
+}
+
+@keyframes plane-cruise {
+  0% {
+    offset-distance: 3%;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    offset-distance: 84%;
+    opacity: 1;
+  }
+}
+
+@keyframes pin-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.75);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ripple-once {
+  0% {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+  28% {
+    transform: scale(1.2);
+    opacity: 0.88;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sun-glow,
+  .sun-disc,
+  .cloud,
+  .water-shimmer,
+  .dest-pin-group {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+
+  .palm-tree {
+    animation: none;
+    transform: none;
+  }
+
+  .route-trail {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 0.92;
+  }
+
+  .plane-glider {
+    animation: none;
+    offset-distance: 84%;
+    opacity: 1;
+  }
+
+  .origin-pulse,
+  .dest-pulse {
+    animation: none;
+    opacity: 0;
+  }
+}

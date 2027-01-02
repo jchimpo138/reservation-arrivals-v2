@@ -120,7 +120,12 @@
           </div>
           <div class="wide">
             <dt>Airport Pickup</dt>
-            <dd>{{ trip().arrivalAirport }} to {{ trip().resortName }}</dd>
+            <dd>
+              <app-transfer-route
+                [airport]="trip().arrivalAirport"
+                [resortName]="trip().resortName"
+              />
+            </dd>
           </div>
           @if (confirmed.comments; as comments) {
             <div class="wide">

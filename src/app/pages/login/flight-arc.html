@@ -1,0 +1,141 @@
+<div class="flight-arc" aria-hidden="true">
+  <svg viewBox="0 0 460 124" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <radialGradient id="sunsetGlow" cx="84%" cy="76%" r="36%">
+        <stop offset="0%" stop-color="#f6cf7e" stop-opacity="0.42" />
+        <stop offset="55%" stop-color="#9fd092" stop-opacity="0.14" />
+        <stop offset="100%" stop-color="#9fd092" stop-opacity="0" />
+      </radialGradient>
+      <linearGradient
+        id="trailGrad"
+        x1="36"
+        y1="88"
+        x2="394"
+        y2="82"
+        gradientUnits="userSpaceOnUse"
+      >
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.15" />
+        <stop offset="45%" stop-color="#f6cf7e" stop-opacity="0.92" />
+        <stop offset="85%" stop-color="#fff4d2" stop-opacity="1" />
+        <stop offset="100%" stop-color="#9fd092" stop-opacity="0.95" />
+      </linearGradient>
+      <linearGradient id="oceanGrad" x1="0" y1="92" x2="460" y2="92" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.06" />
+        <stop offset="50%" stop-color="#9fd092" stop-opacity="0.22" />
+        <stop offset="100%" stop-color="#f6cf7e" stop-opacity="0.25" />
+      </linearGradient>
+    </defs>
+
+    <!-- Warm sunset atmosphere behind destination coast -->
+    <ellipse class="sun-glow" cx="388" cy="88" rx="92" ry="52" fill="url(#sunsetGlow)" />
+    <circle class="sun-disc" cx="390" cy="84" r="14" />
+
+    <!-- Layered ambient clouds drifting gently into place -->
+    <g class="cloud cloud-left">
+      <path
+        d="M 76 34 h 36 a 7 7 0 0 0 0 -14 h -2 a 11 11 0 0 0 -21 -2 a 8 8 0 0 0 -13 6 a 5 5 0 0 0 0 10 Z"
+      />
+    </g>
+    <g class="cloud cloud-mid">
+      <path
+        d="M 226 24 h 42 a 6.5 6.5 0 0 0 0 -13 h -3 a 10 10 0 0 0 -19 -2 a 7 7 0 0 0 -12 5 a 5 5 0 0 0 -8 10 Z"
+      />
+    </g>
+    <g class="cloud cloud-right">
+      <path
+        d="M 332 39 h 30 a 5.5 5.5 0 0 0 0 -11 h -2 a 8 8 0 0 0 -15 -1 a 5.5 5.5 0 0 0 -13 5 a 4 4 0 0 0 0 7 Z"
+      />
+    </g>
+
+    <!-- Distant tropical headland & resort cove silhouette -->
+    <path class="distant-ridge" d="M 284 94 Q 326 76 364 84 Q 402 74 446 94 Z" />
+    <path class="shoreline" d="M 318 95 Q 378 82 444 95 Z" />
+
+    <!-- Stylized resort pavilion & swaying palm silhouettes at destination -->
+    <g class="resort-scene">
+      <!-- Resort roof pavilion -->
+      <path class="resort-roof" d="M 362 86 L 374 79 L 386 86 Z" />
+      <rect class="resort-wall" x="366" y="86" width="16" height="7" rx="1" />
+      <rect class="resort-window" x="371.5" y="88" width="5" height="5" rx="0.8" />
+
+      <!-- Tall curved palm tree -->
+      <g class="palm-tree palm-tall">
+        <path class="palm-trunk" d="M 405 93 Q 402 80 407 69" />
+        <path class="palm-frond" d="M 407 69 Q 397 65 391 71" />
+        <path class="palm-frond" d="M 407 69 Q 399 60 392 61" />
+        <path class="palm-frond" d="M 407 69 Q 410 59 418 61" />
+        <path class="palm-frond" d="M 407 69 Q 417 65 422 72" />
+        <path class="palm-frond" d="M 407 69 Q 413 70 417 77" />
+      </g>
+
+      <!-- Smaller leaning palm -->
+      <g class="palm-tree palm-small">
+        <path class="palm-trunk" d="M 421 94 Q 424 86 428 79" />
+        <path class="palm-frond" d="M 428 79 Q 421 76 417 80" />
+        <path class="palm-frond" d="M 428 79 Q 426 72 433 73" />
+        <path class="palm-frond" d="M 428 79 Q 436 77 439 83" />
+      </g>
+    </g>
+
+    <!-- Horizon waterline & shimmering reflections -->
+    <line class="horizon-line" x1="18" y1="95" x2="444" y2="95" stroke="url(#oceanGrad)" />
+    <line class="water-shimmer s1" x1="110" y1="103" x2="156" y2="103" />
+    <line class="water-shimmer s2" x1="214" y1="106" x2="278" y2="106" />
+    <line class="water-shimmer s3" x1="342" y1="103" x2="404" y2="103" />
+    <line class="water-shimmer s4" x1="364" y1="110" x2="394" y2="110" />
+
+    <!-- Subtle departure runway tick marks -->
+    <g class="origin-base">
+      <line class="runway-tick" x1="22" y1="95" x2="54" y2="95" />
+      <circle class="origin-pulse" cx="38" cy="91" r="7" />
+      <circle class="origin-ring" cx="38" cy="91" r="5.5" />
+      <circle class="origin-dot" cx="38" cy="91" r="2.5" />
+    </g>
+
+    <!-- Great-circle dashed flight path + glowing champagne-gold contrail -->
+    <path class="route-track" d="M 38 91 C 122 18, 286 12, 392 84" />
+    <path
+      class="route-trail"
+      d="M 38 91 C 122 18, 286 12, 392 84"
+      stroke="url(#trailGrad)"
+      pathLength="100"
+    />
+
+    <!-- Destination arrival beacon & double ripple -->
+    <circle class="dest-pulse dest-pulse-outer" cx="392" cy="84" r="7" />
+    <circle class="dest-pulse dest-pulse-inner" cx="392" cy="84" r="5" />
+    <g class="dest-pin-group">
+      <path
+        class="dest-pin"
+        d="M 392 66 c -4.6 0 -8.2 3.5 -8.2 8 c 0 5.6 8.2 12.6 8.2 12.6 s 8.2 -7 8.2 -12.6 c 0 -4.5 -3.6 -8 -8.2 -8 Z"
+      />
+      <circle class="dest-pin-core" cx="392" cy="73.8" r="2.8" />
+    </g>
+
+    <!-- Detailed commercial jetliner gliding along the curved flight arc -->
+    <g class="plane-glider">
+      <!-- Twin faint contrail wisps directly behind engines -->
+      <line class="contrail-wisp" x1="-18" y1="-4.5" x2="-4" y2="-4.5" />
+      <line class="contrail-wisp" x1="-18" y1="4.5" x2="-4" y2="4.5" />
+      <!-- Engine nacelles -->
+      <rect class="plane-engine" x="-3.5" y="-6.2" width="4.5" height="2.2" rx="1" />
+      <rect class="plane-engine" x="-3.5" y="4" width="4.5" height="2.2" rx="1" />
+      <!-- Swept main wings & tail stabilizer -->
+      <path
+        class="plane-wings"
+        d="M 4.5 -1.6 L -3.5 -12.8 L -6.4 -12.8 L -2.2 -1.9 L -10.5 -1.4 L -13.6 -5.8 L -15.5 -5.8 L -13.4 0 L -15.5 5.8 L -13.6 5.8 L -10.5 1.4 L -2.2 1.9 L -6.4 12.8 L -3.5 12.8 L 4.5 1.6 Z"
+      />
+      <!-- Sleek fuselage -->
+      <path
+        class="plane-fuselage"
+        d="M 14.5 0 C 14.5 -1.7 11.2 -2.4 6 -2.4 L -11 -1.6 C -13.2 -1.4 -14.4 -0.7 -14.4 0 C -14.4 0.7 -13.2 1.4 -11 1.6 L 6 2.4 C 11.2 2.4 14.5 1.7 14.5 0 Z"
+      />
+      <!-- Brand green tail accent + cockpit windshield glint -->
+      <path class="plane-accent" d="M -11.5 -1.1 L -7.8 -1.2 L -7.8 1.2 L -11.5 1.1 Z" />
+      <path
+        class="plane-cockpit"
+        d="M 9.6 -1.1 C 11.3 -0.9 12.2 -0.5 12.4 0 C 12.2 0.5 11.3 0.9 9.6 1.1 Z"
+      />
+    </g>
+  </svg>
+</div>

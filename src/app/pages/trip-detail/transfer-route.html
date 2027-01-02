@@ -1,0 +1,140 @@
+<div class="transfer-route">
+  <div class="route-endpoint">
+    <span class="endpoint-icon endpoint-icon-airport" aria-hidden="true">
+      <svg viewBox="0 0 28 28" width="22" height="22">
+        <!-- Control tower + landing jet -->
+        <path
+          d="M4 22.5h20M7 22.5v-6.5l-1.5-2.5h6L10 16v6.5M8.5 13.5V11"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        <path
+          d="M12.5 14.5l9.2 2.4a1.2 1.2 0 0 0 1.4-.9c.15-.65-.2-1.3-.85-1.5l-3.1-1-1.9-5-1.6-.45.45 4.4-2.6-.75-.8-1.85-1.15-.3.35 3.9Z"
+          fill="currentColor"
+        />
+      </svg>
+    </span>
+    <span class="endpoint-label">{{ airport() }}</span>
+  </div>
+
+  <div class="route-connector">
+    <span class="sr-only"> to </span>
+    <svg viewBox="0 0 240 62" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient
+          id="transferRoadGrad"
+          x1="12"
+          y1="45"
+          x2="228"
+          y2="43"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop offset="0%" stop-color="currentColor" stop-opacity="0.28" />
+          <stop offset="55%" stop-color="currentColor" stop-opacity="0.85" />
+          <stop offset="100%" stop-color="currentColor" stop-opacity="1" />
+        </linearGradient>
+      </defs>
+
+      <!-- Subtle coastal backdrop & palms along the airport-to-resort drive -->
+      <path class="scenic-hill" d="M 54 48 Q 106 20 158 42 Q 188 30 220 48 Z" />
+      <path class="scenic-wave" d="M 24 55 Q 40 52 56 55 T 88 55" />
+      <path class="scenic-wave" d="M 150 55 Q 166 52 182 55 T 214 55" />
+
+      <g class="scenic-palm">
+        <path d="M 114 36 Q 113 28 115 21" />
+        <path d="M 115 21 Q 109 19 105 22" />
+        <path d="M 115 21 Q 121 19 125 22" />
+        <path d="M 115 21 Q 115 15 121 17" />
+      </g>
+      <g class="scenic-palm scenic-palm-2">
+        <path d="M 186 39 Q 188 33 190 28" />
+        <path d="M 190 28 Q 186 26 183 29" />
+        <path d="M 190 28 Q 194 26 197 29" />
+      </g>
+
+      <!-- Gently curved coastal transfer road + dashed lane + animated emerald trail -->
+      <path class="road-bed" d="M 14 45 C 68 45, 92 31, 142 33 C 182 35, 198 44, 226 44" />
+      <path class="road-dashes" d="M 14 45 C 68 45, 92 31, 142 33 C 182 35, 198 44, 226 44" />
+      <path
+        class="road-progress"
+        d="M 14 45 C 68 45, 92 31, 142 33 C 182 35, 198 44, 226 44"
+        stroke="url(#transferRoadGrad)"
+        pathLength="100"
+      />
+
+      <!-- Origin & resort arrival markers -->
+      <circle class="road-node" cx="14" cy="45" r="3.2" />
+      <circle class="arrival-ripple" cx="226" cy="44" r="5.5" />
+      <circle class="road-node road-node-end" cx="226" cy="44" r="3.6" />
+
+      <!-- Larger detailed airport shuttle bus gliding along the coastal road -->
+      <g class="shuttle-glider">
+        <!-- Ground shadow -->
+        <rect class="shuttle-shadow" x="-20" y="3.2" width="40" height="3" rx="1.5" />
+        <!-- Warm headlight beam -->
+        <path class="shuttle-headlight" d="M 19.2 -2.2 L 29 -5.5 L 29 1.6 L 19.2 0.8 Z" />
+        <!-- Rooftop A/C unit (classic airport shuttle detail) -->
+        <rect class="shuttle-ac" x="-9" y="-14.4" width="13.5" height="2.4" rx="1" />
+        <!-- Main shuttle bus coach body -->
+        <path
+          class="shuttle-body"
+          d="M -19.5 2.4 L -19.5 -9.8 C -19.5 -11.4 -18.2 -12.4 -16.6 -12.4 L 12.8 -12.4 C 14.8 -12.4 16.4 -11.4 17.3 -9.4 L 19.2 -4.2 C 19.7 -3 19.9 -1.8 19.9 -0.2 L 19.9 2.4 Z"
+        />
+        <!-- Front & rear bumpers -->
+        <rect class="shuttle-bumper" x="-20.4" y="0.4" width="2.2" height="2.2" rx="0.8" />
+        <rect class="shuttle-bumper" x="18.6" y="0.4" width="2.2" height="2.2" rx="0.8" />
+        <!-- Amber LED destination sign above windshield -->
+        <rect class="shuttle-sign" x="11.2" y="-11.2" width="4.4" height="1.4" rx="0.6" />
+        <!-- Resort-green livery stripe along lower body -->
+        <line class="shuttle-stripe" x1="-18.6" y1="-1.5" x2="19" y2="-1.5" />
+        <!-- Panoramic passenger windows + entry door glass + sloped windshield -->
+        <rect class="shuttle-window" x="-17.2" y="-9.6" width="5.2" height="5" rx="0.9" />
+        <rect class="shuttle-window" x="-10.8" y="-9.6" width="5.2" height="5" rx="0.9" />
+        <rect class="shuttle-window" x="-4.4" y="-9.6" width="5.2" height="5" rx="0.9" />
+        <rect class="shuttle-window" x="2" y="-9.6" width="5.2" height="5" rx="0.9" />
+        <!-- Folding entry door -->
+        <rect class="shuttle-door" x="8.4" y="-9.6" width="3.6" height="9.4" rx="0.7" />
+        <!-- Sloped driver windshield -->
+        <path class="shuttle-window" d="M 13.2 -9.4 L 15.8 -9.4 L 18 -4.4 L 13.2 -4.4 Z" />
+        <!-- Headlight & taillight lenses -->
+        <rect class="shuttle-lamp-front" x="18.4" y="-2.2" width="1.6" height="2" rx="0.5" />
+        <rect class="shuttle-lamp-rear" x="-19.8" y="-2.4" width="1.4" height="2.2" rx="0.5" />
+        <!-- Wheel wells & alloy wheels -->
+        <circle class="shuttle-wheel-well" cx="-11.5" cy="2.6" r="4.1" />
+        <circle class="shuttle-wheel" cx="-11.5" cy="2.6" r="3.2" />
+        <circle class="shuttle-hub" cx="-11.5" cy="2.6" r="1.35" />
+        <circle class="shuttle-wheel-well" cx="11.5" cy="2.6" r="4.1" />
+        <circle class="shuttle-wheel" cx="11.5" cy="2.6" r="3.2" />
+        <circle class="shuttle-hub" cx="11.5" cy="2.6" r="1.35" />
+      </g>
+    </svg>
+  </div>
+
+  <div class="route-endpoint route-endpoint-dest">
+    <span class="endpoint-icon endpoint-icon-resort" aria-hidden="true">
+      <svg viewBox="0 0 28 28" width="22" height="22">
+        <!-- Resort pavilion + palm tree -->
+        <path
+          d="M4.5 22h19M7 22v-6.5l5.5-3.2 5.5 3.2V22M11 22v-4h3v4"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.65"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        <path
+          d="M20.5 22c-.4-3.2-.2-6.2.8-9M21.3 13c-2.2-1-4.1-.6-5.2.8M21.3 13c1.6-1.6 3.5-1.6 4.7-.3M21.3 13c.2-2.2 1.3-3.5 3-3.8"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+    </span>
+    <span class="endpoint-label">{{ resortName() }}</span>
+  </div>
+</div>
