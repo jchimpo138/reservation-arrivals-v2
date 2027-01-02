@@ -156,7 +156,18 @@ test('signs in without Google, with a password that the guest chose through an e
     data: { email, password: 'not the guest' },
   });
   await page.goto('/login');
-  await page.getByText('Sign in with email and password instead').click();
+  const opener = page.getByText('Sign in with email and password instead');
+  const animationsEnd = () =>
+    page.evaluate(() =>
+      Promise.allSettled(document.getAnimations().map((animation) => animation.finished)),
+    );
+  await expect(opener).toBeVisible();
+  await animationsEnd();
+  const place = await opener.boundingBox();
+  await opener.click();
+  await expect(emailField).toBeVisible();
+  await animationsEnd();
+  expect(await opener.boundingBox()).toEqual(place); // The form opens below it, and nothing jumps
   await page.getByRole('button', { name: 'Email Me a Link' }).click();
   await expect(page.getByRole('alert')).toHaveText('Please enter your email address.');
   await expect(emailField).toBeFocused();

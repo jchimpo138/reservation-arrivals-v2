@@ -13,10 +13,9 @@ import { WakeUpService } from '../../core/wake-up-service';
 type Action = 'google' | 'password' | 'link';
 
 interface Problem {
-  readonly from: Action;
+  /** The button that it answers, or the field to correct. It is shown below that. */
+  readonly at: Action | 'emailField' | 'passwordField';
   readonly text: string;
-  /** What to correct, if that is known. */
-  readonly field?: 'email' | 'password';
 }
 
 const CANCELLED = 'Sign-in was cancelled. Click "Sign in with Google" to try again.';
@@ -117,7 +116,7 @@ export class LoginPage {
   private askFor(field: 'email' | 'password'): void {
     const state = this.passwordForm[field]();
     this.linkSentTo.set(null);
-    this.problem.set({ from: 'password', text: state.errors()[0].message ?? '', field });
+    this.problem.set({ at: `${field}Field`, text: state.errors()[0].message ?? '' });
     state.focusBoundControl();
   }
 
@@ -132,7 +131,7 @@ export class LoginPage {
       await work();
     } catch (error: unknown) {
       const code = (error as { code?: string } | null)?.code ?? '';
-      this.problem.set({ from: action, text: ERROR_MESSAGES[code] ?? OTHER_ERRORS[action] });
+      this.problem.set({ at: action, text: ERROR_MESSAGES[code] ?? OTHER_ERRORS[action] });
     } finally {
       this.running.set(null);
     }

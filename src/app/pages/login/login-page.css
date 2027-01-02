@@ -9,19 +9,30 @@
   min-height: 100vh;
   display: flex;
   align-items: center;
-  background: #102016 url('/images/resorts/wyndham-grand-cancun.webp') center / cover no-repeat;
+  background: #102016;
   padding: 5.5rem 1.5rem 3rem;
 }
 
-.login-scrim {
+.login-backdrop {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    108deg,
-    rgb(11 24 16 / 74%) 0%,
-    rgb(11 24 16 / 40%) 56%,
-    rgb(11 24 16 / 24%) 100%
-  );
+}
+
+/* As large as the window, so that the photo keeps its size when the page gets longer */
+.login-backdrop::before {
+  content: '';
+  position: sticky;
+  top: 0;
+  display: block;
+  height: 100vh;
+  background:
+    linear-gradient(
+      108deg,
+      rgb(11 24 16 / 74%) 0%,
+      rgb(11 24 16 / 40%) 56%,
+      rgb(11 24 16 / 24%) 100%
+    ),
+    url('/images/resorts/wyndham-grand-cancun.webp') center / cover no-repeat;
 }
 
 .login-layout {
@@ -132,8 +143,33 @@
   flex-shrink: 0;
 }
 
+.auth-card .banner {
+  margin: 1rem 0 0;
+}
+
 .password-login {
   margin-top: 1rem;
+}
+
+/* Unfolds smoothly. Older browsers open it at once */
+.password-login::details-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .password-login::details-content {
+    transition:
+      grid-template-rows var(--dur-slow) var(--ease-out),
+      opacity var(--dur-slow) var(--ease-out),
+      content-visibility var(--dur-slow) allow-discrete;
+  }
+}
+
+.password-login[open]::details-content {
+  grid-template-rows: 1fr;
+  opacity: 1;
 }
 
 .password-login summary {
@@ -144,10 +180,22 @@
   cursor: pointer;
 }
 
+/* Cuts off what hasn't unfolded yet. The space around it is for the focus rings */
 .password-login form {
   display: grid;
   gap: 0.85rem;
+  min-height: 0;
+  margin-inline: -0.5rem;
+  padding-inline: 0.5rem;
+  overflow: hidden;
+}
+
+.password-login form > :first-child {
   margin-top: 0.6rem;
+}
+
+.password-login form > :last-child {
+  margin-bottom: 0.5rem;
 }
 
 .password-login .banner {
@@ -160,6 +208,27 @@
   border-top: 1px solid var(--border-subtle);
   font-size: 0.85rem;
   color: var(--ink-muted);
+}
+
+/* Starts where the closed cards are centered, so that opening the password form only adds to the bottom */
+@media (min-width: 56.01rem) {
+  .login-hero:has(.password-login) {
+    --closed-height: 32.75rem;
+
+    align-items: flex-start;
+    padding-top: max(5.5rem, calc(50vh + 1.25rem - var(--closed-height) / 2));
+  }
+
+  .login-hero:has(.password-login) .login-layout {
+    align-items: start;
+  }
+
+  .login-hero:has(.password-login) .login-story {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: var(--closed-height);
+  }
 }
 
 @media (max-width: 56rem) {
