@@ -1,4 +1,4 @@
-import { getFirestore } from 'firebase-admin/firestore';
+import { getFirestore, type Query } from 'firebase-admin/firestore';
 import { onCall } from 'firebase-functions/v2/https';
 import type {
   ActivityEntry,
@@ -10,6 +10,8 @@ import { ACTIVITY_KEPT_MS, buildActivityEntry } from './activity';
 import { wakeable } from './wakeable';
 
 export const MAX_ACTIVITY_ENTRIES = 200;
+
+type TripField = keyof InternationalTripDoc;
 
 /** When a flight was first confirmed and last changed, going by the trip. */
 function readFlight(trip: InternationalTripDoc): ActivityEntry[] {
@@ -71,20 +73,21 @@ export const getActivity = onCall(
 
     const db = getFirestore();
     const sinceMs = Date.now() - ACTIVITY_KEPT_MS;
-    const [activitySnap, tripsSnap] = await Promise.all([
-      db
-        .collection('activity')
-        .where('atMs', '>', sinceMs)
-        .orderBy('atMs', 'desc')
-        .limit(MAX_ACTIVITY_ENTRIES)
-        .get(),
-      db.collectionGroup('trips').get(),
+    const readNewest = (query: Query, field: string) =>
+      query.where(field, '>', sinceMs).orderBy(field, 'desc').limit(MAX_ACTIVITY_ENTRIES).get();
+    // Any trip further back has nothing new enough to be among the newest entries
+    const [activitySnap, flightsSnap, declinedSnap] = await Promise.all([
+      readNewest(db.collection('activity'), 'atMs'),
+      readNewest(db.collectionGroup('trips'), 'flightLastUpdatedAtMs' satisfies TripField),
+      readNewest(db.collectionGroup('trips'), 'pickupDeclinedAtMs' satisfies TripField),
     ]);
     const logged = activitySnap.docs.map((doc) => {
       const { expiresAt, ...entry } = doc.data();
       return { id: doc.id, ...entry } as ActivityEntry;
     });
-    const trips = tripsSnap.docs.map((doc) => doc.data() as InternationalTripDoc);
+    const trips = [...flightsSnap.docs, ...declinedSnap.docs].map(
+      (doc) => doc.data() as InternationalTripDoc,
+    );
     return { entries: mergeActivity(logged, trips, sinceMs) };
   }),
 );

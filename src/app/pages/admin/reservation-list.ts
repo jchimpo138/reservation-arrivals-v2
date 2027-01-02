@@ -1,5 +1,5 @@
+import type { ReservationKind } from '../../../../shared/admin-filters';
 import type { Reservation, ReservationStatus } from '../../../../shared/flight-info.schema';
-import { applyFilters, type AdminFilters } from './admin-filters';
 
 /** In the order they are sorted by: whoever still has to do something comes first. */
 export const STATUS_LABELS: Record<ReservationStatus, string> = {
@@ -10,10 +10,8 @@ export const STATUS_LABELS: Record<ReservationStatus, string> = {
 };
 const STATUS_ORDER = Object.keys(STATUS_LABELS);
 
-type StatusChoice = ReservationStatus | 'unconfirmed';
-
 export const STATUS_CHOICES: ReadonlyArray<{
-  readonly value: StatusChoice;
+  readonly value: ReservationKind;
   readonly label: string;
 }> = [
   ...Object.entries(STATUS_LABELS).map(([value, label]) => ({
@@ -22,8 +20,6 @@ export const STATUS_CHOICES: ReadonlyArray<{
   })),
   { value: 'unconfirmed', label: 'Sent but Not Confirmed' },
 ];
-
-export type ReservationFilters = AdminFilters<StatusChoice>;
 
 export type SortColumn =
   'name' | 'resID' | 'legID' | 'resortName' | 'checkInDate' | 'numOfGuests' | 'status' | 'flight';
@@ -34,19 +30,6 @@ export interface ReservationSort {
 }
 
 export const DEFAULT_SORT: ReservationSort = { column: 'status', descending: false };
-
-export function filterReservations(
-  reservations: readonly Reservation[],
-  filters: ReservationFilters,
-): Reservation[] {
-  return applyFilters(
-    reservations,
-    filters,
-    ({ name, resID, legID, confirmationNumber }) => [name, resID, legID, confirmationNumber],
-    ({ hasUnconfirmedDetails, status }, kind) =>
-      kind === 'unconfirmed' ? hasUnconfirmedDetails : status === kind,
-  );
-}
 
 function sortValue(reservation: Reservation, column: SortColumn): string | number | null {
   switch (column) {

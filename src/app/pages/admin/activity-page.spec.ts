@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 import type { User } from 'firebase/auth';
 import type { ActivityEntry } from '../../../../shared/flight-info.schema';
 import { RESORTS } from '../../../../shared/resorts';
-import { AdminService, type AdminListResult } from '../../core/admin-service';
+import { AdminService, type ActivityLog, type AdminResult } from '../../core/admin-service';
 import { AuthService } from '../../core/auth-service';
 import { ActivityPage } from './activity-page';
 
@@ -44,7 +44,7 @@ describe('ActivityPage', () => {
     { ...other, id: '2', type: 'link_opened', ...created(10) },
     { ...other, id: '1', type: 'link_created', ...created(5), createdBy: 'resort' },
   ];
-  type Result = AdminListResult<ActivityEntry>;
+  type Result = AdminResult<ActivityLog>;
 
   async function setup(...results: Result[]) {
     const load = vi.fn<AdminService['loadActivity']>();

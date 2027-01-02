@@ -1,12 +1,10 @@
-import type { Reservation } from '../../../../shared/flight-info.schema';
-import { NO_FILTERS } from './admin-filters';
 import {
-  DEFAULT_SORT,
   filterReservations,
-  sortReservations,
+  NO_FILTERS,
   type ReservationFilters,
-  type ReservationSort,
-} from './reservation-list';
+} from '../../../../shared/admin-filters';
+import type { Reservation } from '../../../../shared/flight-info.schema';
+import { DEFAULT_SORT, sortReservations, type ReservationSort } from './reservation-list';
 
 describe('reservation list', () => {
   function reservation(legID: string, overrides: Partial<Reservation> = {}): Reservation {

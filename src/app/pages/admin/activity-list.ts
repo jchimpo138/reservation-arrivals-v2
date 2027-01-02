@@ -1,9 +1,9 @@
+import { applyFilters, type AdminFilters } from '../../../../shared/admin-filters';
 import {
   MAX_SENDS_PER_HOUR,
   type ActivityEntry,
   type ActivityType,
 } from '../../../../shared/flight-info.schema';
-import { applyFilters, type AdminFilters } from './admin-filters';
 
 interface ActivityLook {
   readonly label: string;

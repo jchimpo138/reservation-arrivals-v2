@@ -1,7 +1,7 @@
 import { Component, computed, input, model, type WritableSignal } from '@angular/core';
 import { form, FormField } from '@angular/forms/signals';
+import { isFiltering, NO_FILTERS, type AdminFilters } from '../../../../shared/admin-filters';
 import { RESORTS } from '../../../../shared/resorts';
-import { NO_FILTERS, type AdminFilters } from './admin-filters';
 
 /** The search box and drop-down lists above an Admin page's list. They apply while typing. */
 @Component({
@@ -22,7 +22,7 @@ export class AdminFilterBar<Kind extends string> {
   // The drop-down list only has the values of `kinds`
   protected readonly filterForm = form(this.filters as WritableSignal<AdminFilters<string>>);
   protected readonly resorts = RESORTS;
-  protected readonly isFiltering = computed(() => Object.values(this.filters()).some(Boolean));
+  protected readonly isFiltering = computed(() => isFiltering(this.filters()));
 
   protected clear(): void {
     this.filters.set(NO_FILTERS);

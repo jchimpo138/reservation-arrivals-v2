@@ -1,3 +1,5 @@
+import type { Reservation, ReservationStatus } from './flight-info.schema';
+
 /** An empty string leaves that filter out. */
 export interface AdminFilters<Kind extends string> {
   readonly search: string;
@@ -7,6 +9,10 @@ export interface AdminFilters<Kind extends string> {
 }
 
 export const NO_FILTERS = { search: '', resortName: '', kind: '' } as const;
+
+export function isFiltering(filters: AdminFilters<string>): boolean {
+  return Object.values(filters).some(Boolean);
+}
 
 /** Ignores case and accents, so "joaquin" finds "Joaquín". */
 function simplify(text: string): string {
@@ -29,4 +35,31 @@ export function applyFilters<T extends { readonly resortName: string }, Kind ext
       (!kind || isKind(item, kind))
     );
   });
+}
+
+/** What reservations can be filtered by besides their resort: a status, or details that got lost. */
+export const RESERVATION_KINDS = [
+  'needs-info',
+  'confirmed',
+  'no-pickup',
+  'past',
+  'unconfirmed',
+] as const satisfies ReadonlyArray<ReservationStatus | 'unconfirmed'>;
+
+export type ReservationKind = (typeof RESERVATION_KINDS)[number];
+
+export type ReservationFilters = AdminFilters<ReservationKind>;
+
+/** For the browser and the server, which looks through the trips that the browser hasn't loaded. */
+export function filterReservations(
+  reservations: readonly Reservation[],
+  filters: ReservationFilters,
+): Reservation[] {
+  return applyFilters(
+    reservations,
+    filters,
+    ({ name, resID, legID, confirmationNumber }) => [name, resID, legID, confirmationNumber],
+    ({ hasUnconfirmedDetails, status }, kind) =>
+      kind === 'unconfirmed' ? hasUnconfirmedDetails : status === kind,
+  );
 }

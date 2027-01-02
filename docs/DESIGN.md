@@ -104,7 +104,7 @@ Activity Log too. [Sending flight details](#sending-flight-details) has the reas
 | `ensureReviewerTrips` | Creates demo trips at sign-in: six for an authorized reviewer, none for resort staff, one for any other visitor |
 | `getResorts` | Says whether the signed-in account is a guest, resort staff or an admin, and which resorts it may open |
 | `getResortArrivals` | Returns one of those resorts' upcoming pickups, the guests still missing flight details and those who need no pickup |
-| `getReservations` | Returns every reservation at every resort for the Admin page, to admins only |
+| `getReservations` | Returns the reservations at every resort for the Admin page, in parts and by its filters, to admins only |
 | `getActivity` | Returns the Activity Log of the last 30 days for the Admin page, to admins only |
 | `refreshDemoGuests` | Runs every hour on the deployed site. Gives made-up guests a new stay once they have arrived |
 
@@ -182,9 +182,13 @@ Tests are next to the code they cover. The integration tests are in `scripts/`.
   the page at midnight.
 - **Admin lists every trip at every resort,** to search by name or number, filter by resort and status,
   and sort by any column except Magic Link. The browser does that itself, so it responds at once.
+- **Admin loads 100 trips at a time,** starting with the soonest check-out. Stays that are over come last. If
+  there are more, the server also looks through the rest for every search and filter. It reads at most 1,000
+  trips per request, so a rare match in a very long list can take another click on **Load More**. Sorting only
+  covers the trips that are loaded, and the page says so.
 - **The Activity Log in Admin shows what happened to each trip:** flights confirmed, changed, not confirmed
   or failed, with the reason, the hourly limit reached, pickups turned down or wanted again, and magic links
-  created and opened. It shows the newest 200 entries. A change has the time of what it changed as well.
+  created and opened. It shows the newest 200 entries, and never reads more trips than that takes. A change has the time of what it changed as well.
 - **The log never holds comments, email addresses or link codes.** An entry is saved in the same step as the
   change it describes, so neither exists without the other. Only an opened link is logged separately, so that
   the guest gets in even if that fails. Firestore deletes entries after 30 days.

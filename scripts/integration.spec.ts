@@ -52,6 +52,7 @@ import {
   type EnsureReviewerTripsResponse,
   type FlightInfoPayload,
   type GetActivityResponse,
+  type GetReservationsRequest,
   type GetReservationsResponse,
   type GetResortArrivalsRequest,
   type GetResortsResponse,
@@ -64,6 +65,7 @@ import {
   type SubmitFlightInfoRequest,
   type SubmitFlightInfoResponse,
 } from '../shared/flight-info.schema';
+import { NO_FILTERS, type ReservationFilters } from '../shared/admin-filters';
 import { moveDemoGuests } from '../functions/src/refreshDemoGuests';
 import { buildDemoGuestTrips, DEMO_GUEST_TRIP_PATHS } from '../shared/demo-guests';
 import { RESORTS } from '../shared/resorts';
@@ -180,12 +182,29 @@ async function ensureTrips(client: TestClient, clientLocalDate?: string): Promis
   return (await callable({ clientLocalDate })).data.provisioned;
 }
 
-async function getReservations(client: TestClient): Promise<GetReservationsResponse> {
-  const callable = httpsCallable<void, GetReservationsResponse>(
+async function getReservationsPage(
+  client: TestClient,
+  request: GetReservationsRequest = {},
+): Promise<GetReservationsResponse> {
+  const callable = httpsCallable<GetReservationsRequest, GetReservationsResponse>(
     client.functions,
     'getReservations',
   );
-  return (await callable()).data;
+  return (await callable(request)).data;
+}
+
+/** Every page of the list. */
+async function getReservations(
+  client: TestClient,
+  filters?: ReservationFilters,
+): Promise<Pick<GetReservationsResponse, 'reservations'>> {
+  let page = await getReservationsPage(client, { filters });
+  const { reservations } = page;
+  while (page.next) {
+    page = await getReservationsPage(client, { filters, after: page.next });
+    reservations.push(...page.reservations);
+  }
+  return { reservations };
 }
 
 async function getActivity(client: TestClient): Promise<GetActivityResponse> {
@@ -2318,6 +2337,105 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       const again = createTestClient('returning-tester-client');
       assert.equal(await signInWithGoogle(again, TESTER_EMAIL), uid);
       assert.equal((await getResortNames(again)).length, RESORTS.length);
+    });
+  });
+
+  describe('12. Admin pages with more trips than fit in one reply', () => {
+    const ADMIN_EMAIL = 'busy.admin@example.com';
+    const CURRENT = 130;
+    const PAST = 110;
+    const nowMs = Date.now();
+    const [seeded] = buildSeedTrips(todayIso).filter(({ flightDetails }) => flightDetails);
+    // Several share each check-out day, and so do the last of one page and the first of the next
+    const trips = Array.from({ length: CURRENT + PAST }, (_, index): InternationalTripDoc => {
+      const isPast = index >= CURRENT;
+      return {
+        ...seeded,
+        legID: `busy-${String(index).padStart(3, '0')}`,
+        name: index === CURRENT - 1 ? 'Zoë Last' : 'Busy Guest',
+        departureDate: addDaysToIsoDate(
+          todayIso,
+          isPast ? index - 400 : 30 + Math.floor(index / 7),
+        ),
+        // Newer than anything else in the Activity Log
+        flightFirstConfirmedAtMs: nowMs + 60_000 + index,
+        flightLastUpdatedAtMs: nowMs + 60_000 + index,
+      };
+    });
+    const tripRef = ({ legID }: InternationalTripDoc) =>
+      adminDb.doc(`users/uid-busy-guest/trips/${legID}`);
+    const busyLegs = ({ reservations }: Pick<GetReservationsResponse, 'reservations'>) =>
+      reservations.map(({ legID }) => legID).filter((legID) => legID.startsWith('busy-'));
+    let admin: TestClient;
+
+    before(async () => {
+      await adminDb.doc(`reviewerClaims/${sha256Hex(ADMIN_EMAIL)}`).set({ guestNumber: 94 });
+      admin = createTestClient('busy-admin-client');
+      await signInWithGoogle(admin, ADMIN_EMAIL);
+      const batch = adminDb.batch();
+      trips.forEach((trip) => batch.set(tripRef(trip), trip));
+      await batch.commit();
+    });
+    after(async () => {
+      const batch = adminDb.batch();
+      trips.forEach((trip) => batch.delete(tripRef(trip)));
+      await batch.commit();
+    });
+
+    it('lists every trip once, page by page, with the stays that are over last', async () => {
+      const first = await getReservationsPage(admin);
+      assert.equal(first.reservations.length, 100);
+      assert.ok(first.next);
+
+      const { reservations } = await getReservations(admin);
+      assert.equal(reservations.length, first.total);
+      assert.deepEqual(
+        busyLegs({ reservations }),
+        trips.map(({ legID }) => legID),
+      );
+    });
+
+    it('searches and filters the trips of every page at once', async () => {
+      const last = trips[CURRENT - 1];
+      const found = await getReservationsPage(admin, {
+        filters: { ...NO_FILTERS, search: 'zoe last' },
+      });
+      assert.deepEqual(busyLegs(found), [last.legID]);
+      assert.equal(found.next, null);
+
+      const past: ReservationFilters = {
+        search: 'busy',
+        resortName: seeded.resortName,
+        kind: 'past',
+      };
+      assert.deepEqual(
+        busyLegs(await getReservations(admin, past)),
+        trips.slice(CURRENT).map(({ legID }) => legID),
+      );
+      const [{ name: otherResort }] = RESORTS.filter(({ name }) => name !== seeded.resortName);
+      for (const nothing of [{ resortName: otherResort }, { kind: 'needs-info' as const }]) {
+        const filters = { ...NO_FILTERS, search: 'busy', ...nothing };
+        assert.deepEqual(busyLegs(await getReservations(admin, filters)), []);
+      }
+    });
+
+    it('refuses filters and places in the list that the page never sends', async () => {
+      const callable = httpsCallable(admin.functions, 'getReservations');
+      for (const request of [{ filters: { search: 'x' } }, { after: { section: 9 } }]) {
+        await assert.rejects(() => callable(request), { code: 'functions/invalid-argument' });
+      }
+    });
+
+    it('keeps the newest entries in the Activity Log', async () => {
+      const { entries } = await getActivity(admin);
+      assert.equal(entries.length, 200);
+      assert.deepEqual(
+        entries.map(({ legID }) => legID),
+        trips
+          .map(({ legID }) => legID)
+          .reverse()
+          .slice(0, 200),
+      );
     });
   });
 });

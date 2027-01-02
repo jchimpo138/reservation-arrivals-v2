@@ -1,0 +1,13 @@
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  margin-top: 1rem;
+}
+
+.more p {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.93rem;
+}

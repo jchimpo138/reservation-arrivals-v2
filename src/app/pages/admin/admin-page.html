@@ -15,9 +15,13 @@
 
     <p class="list-count" role="status">
       @if (shown().length > 0) {
-        Showing {{ shown().length }} of {{ data.items.length }} trips
-      } @else {
+        Showing {{ shown().length }} of {{ data.total }} trips
+      } @else if (pages.status() === 'loading') {
+        Searching…
+      } @else if (pages.status() === 'complete') {
         No trips match these filters.
+      } @else {
+        No trips match these filters so far.
       }
     </p>
     @if (shown().length > 0) {
@@ -26,6 +30,38 @@
         [(sort)]="sort"
         (linkRequested)="linkFor.set($event)"
       />
+    }
+    @if (pages.status() === 'failed') {
+      <div class="banner banner-warning" role="alert">
+        Couldn't load more trips. Please try again.
+      </div>
+    }
+    <!-- Stays once everything is loaded, so that keyboard focus isn't lost along with the button -->
+    @if (data.next) {
+      <div class="more">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [attr.aria-disabled]="pages.status() === 'loading' || pages.status() === 'complete'"
+          (click)="pages.loadMore()"
+        >
+          @switch (pages.status()) {
+            @case ('loading') {
+              Loading…
+            }
+            @case ('failed') {
+              Try Again
+            }
+            @case ('more') {
+              Load More
+            }
+            @case ('complete') {
+              All Loaded
+            }
+          }
+        </button>
+        <p>Search and filters look through every trip. Sorting only covers the ones listed here.</p>
+      </div>
     }
     @if (linkFor(); as reservation) {
       <app-magic-link-dialog [trip]="reservation" (closed)="linkFor.set(null)" />

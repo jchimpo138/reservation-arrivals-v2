@@ -2,7 +2,47 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { addDaysToIsoDate, type InternationalTripDoc } from '../../shared/flight-info.schema';
 import { buildSeedTrips } from '../../shared/trip-fixtures';
-import { buildReservation } from './getReservations';
+import { RESORTS } from '../../shared/resorts';
+import { buildReservation, parseCursor, parseFilters } from './getReservations';
+
+describe('what the Admin page can ask for', () => {
+  it('starts with every trip, and takes the filters of the page', () => {
+    for (const nothing of [undefined, null]) {
+      assert.deepEqual(parseFilters(nothing), { search: '', resortName: '', kind: '' });
+      assert.deepEqual(parseCursor(nothing), { section: 0 });
+    }
+    const filters = { search: 'ana', resortName: RESORTS[1].name, kind: 'unconfirmed' };
+    assert.deepEqual(parseFilters(filters), filters);
+    const last = { checkOutDate: '2027-01-15', legID: '904218' };
+    assert.deepEqual(parseCursor({ section: 1, last }), { section: 1, last });
+    assert.deepEqual(parseCursor({ section: 1, last: null }), { section: 1 });
+  });
+
+  it('refuses anything else, and cuts off an endless search', () => {
+    const all = { search: '', resortName: '', kind: '' };
+    for (const wrong of [
+      'ana',
+      {},
+      { ...all, search: 5 },
+      { ...all, resortName: 'Nowhere' },
+      { ...all, kind: 'missing' },
+    ]) {
+      assert.equal(parseFilters(wrong), null, JSON.stringify(wrong));
+    }
+    const last = { checkOutDate: '2027-01-15', legID: '904218' };
+    for (const wrong of [
+      'start',
+      {},
+      { section: 2 },
+      { section: 0, last: 'x' },
+      { section: 0, last: { ...last, checkOutDate: '2027-02-31' } },
+      { section: 0, last: { ...last, legID: '../x' } },
+    ]) {
+      assert.equal(parseCursor(wrong), null, JSON.stringify(wrong));
+    }
+    assert.equal(parseFilters({ ...all, search: 'x'.repeat(5_000) })?.search.length, 200);
+  });
+});
 
 describe('buildReservation', () => {
   const today = '2027-01-01';

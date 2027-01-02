@@ -1,10 +1,10 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { NO_FILTERS } from '../../../../shared/admin-filters';
 import { ACTIVITY_DAYS } from '../../../../shared/flight-info.schema';
 import { AdminService } from '../../core/admin-service';
 import { ACTIVITY_CHOICES, filterActivity, type ActivityFilters } from './activity-list';
 import { ActivityTable } from './activity-table';
 import { AdminFilterBar } from './admin-filter-bar';
-import { NO_FILTERS } from './admin-filters';
 import { AdminFrame } from './admin-frame';
 import { createAdminList } from './admin-list';
 

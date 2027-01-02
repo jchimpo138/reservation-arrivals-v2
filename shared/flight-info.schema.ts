@@ -1,3 +1,5 @@
+import type { ReservationFilters } from './admin-filters';
+
 export const APP_TITLE = 'Pre-Arrival International Flight Information';
 
 // Normalize flightNumber FIRST with normalizeFlightNumber ("aa 100" and "AA-100" -> "AA100").
@@ -249,8 +251,27 @@ interface ReservationFlight extends Pick<
   updatedAtMs: number | null;
 }
 
+/** Where the list goes on. Only fits the filters that it came with. */
+export interface ReservationCursor {
+  /** Which part of the list it is in: first the stays that aren't over, then those that are. */
+  section: number;
+  /** The last trip that was looked at, if any of that part were. */
+  last?: { checkOutDate: string; legID: string };
+}
+
+export interface GetReservationsRequest {
+  /** Left out for every trip. */
+  filters?: ReservationFilters;
+  /** Left out for the start of the list. */
+  after?: ReservationCursor;
+}
+
 export interface GetReservationsResponse {
   reservations: Reservation[];
+  /** How many trips there are altogether, whatever the filters. */
+  total: number;
+  /** `null` once every trip was looked at. */
+  next: ReservationCursor | null;
 }
 
 export type ActivityType =

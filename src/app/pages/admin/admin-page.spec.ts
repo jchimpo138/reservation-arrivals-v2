@@ -2,9 +2,10 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { User } from 'firebase/auth';
-import type { Reservation } from '../../../../shared/flight-info.schema';
+import { NO_FILTERS } from '../../../../shared/admin-filters';
+import type { Reservation, ReservationCursor } from '../../../../shared/flight-info.schema';
 import { RESORTS } from '../../../../shared/resorts';
-import { AdminService, type AdminListResult } from '../../core/admin-service';
+import { AdminService, type AdminResult, type ReservationsPage } from '../../core/admin-service';
 import { AuthService } from '../../core/auth-service';
 import { MagicLinkService } from '../../core/magic-link-service';
 import { AdminPage } from './admin-page';
@@ -44,8 +45,13 @@ describe('AdminPage', () => {
     },
     { ...base, name: 'Cai Test', legID: '905104', status: 'no-pickup' },
   ];
-  type Result = AdminListResult<Reservation>;
-  const ready: Result = { kind: 'ready', items: reservations };
+  type Result = AdminResult<ReservationsPage>;
+  const page = (
+    items: readonly Reservation[],
+    next: ReservationCursor | null = null,
+    total = items.length,
+  ): Result => ({ kind: 'ready', items, total, next });
+  const ready = page(reservations);
 
   async function setup(...results: Array<Result | Promise<Result>>) {
     const user = signal<User | null>({ uid: 'tester-1' } as User);
@@ -148,7 +154,7 @@ describe('AdminPage', () => {
     const { load, text, names, click, choose } = await setup(
       ready,
       { kind: 'error' },
-      { kind: 'ready', items: [...reservations, more] },
+      page([...reservations, more]),
     );
     await click('Name');
     await click('Name');
@@ -161,6 +167,107 @@ describe('AdminPage', () => {
     expect(load).toHaveBeenCalledTimes(3);
     expect(names()).toEqual(['Dee Test', 'Ana Test']);
     expect(text()).not.toContain("Couldn't refresh the list");
+  });
+
+  describe('with more trips than fit on a page', () => {
+    const at = (legID: string): ReservationCursor => ({
+      section: 0,
+      last: { checkOutDate: '2027-01-15', legID },
+    });
+    const dee: Reservation = { ...base, name: 'Dee Test', legID: '905200' };
+    const eli: Reservation = { ...base, name: 'Eli Test', legID: '905300' };
+    const first = page(reservations, at('905104'), 5);
+
+    it('loads the next page on request, until there are no more', async () => {
+      const { load, text, names, button, click } = await setup(
+        first,
+        page([{ ...reservations[2], name: 'Cai New' }, dee], at('905200'), 5),
+        page([eli], null, 5),
+      );
+      expect(text()).toContain('Showing 3 of 5 trips');
+      await click('Name');
+      await click('Load More');
+      expect(load).toHaveBeenLastCalledWith({ filters: undefined, after: at('905104') });
+      expect(names()).toEqual(['Ana Test', 'Ben Test', 'Cai New', 'Dee Test']);
+
+      await click('Load More');
+      expect(load).toHaveBeenLastCalledWith({ filters: undefined, after: at('905200') });
+      expect(text()).toContain('Showing 5 of 5 trips');
+      expect(button('All Loaded').getAttribute('aria-disabled')).toBe('true');
+      await click('All Loaded');
+      expect(load).toHaveBeenCalledTimes(3);
+    });
+
+    it('has the server look for what is not loaded, once per search and not per letter', async () => {
+      const { fixture, el, load, text, names, click } = await setup(
+        first,
+        page([reservations[2]], at('905200'), 5),
+        page([eli], null, 5),
+      );
+      const search = el.querySelector<HTMLInputElement>('#filter-search')!;
+      for (const typed of ['9', '90', '905']) {
+        search.value = typed;
+        search.dispatchEvent(new Event('input'));
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      expect(names()).toEqual(['Cai Test']); // At once, as this one is loaded already
+      await fixture.whenStable();
+      const filters = { ...NO_FILTERS, search: '905' };
+      expect(load).toHaveBeenCalledTimes(2);
+      expect(load).toHaveBeenLastCalledWith({ filters });
+      await click('Load More');
+      expect(load).toHaveBeenLastCalledWith({ filters, after: at('905200') });
+      expect(names()).toEqual(['Eli Test', 'Cai Test']);
+      expect(text()).toContain('Showing 2 of 5 trips');
+
+      // What was found stays, and the whole list still goes on where it was
+      await click('Clear Filters');
+      expect(names()).toHaveLength(4);
+      load.mockResolvedValueOnce(page([dee, eli], null, 5));
+      await click('Load More');
+      expect(load).toHaveBeenLastCalledWith({ filters: undefined, after: at('905104') });
+      expect(names()).toHaveLength(5);
+    });
+
+    it('only says that nothing matches after looking everywhere', async () => {
+      const { text, click, choose } = await setup(
+        first,
+        page([], at('905200'), 5),
+        { kind: 'error' },
+        page([], null, 5),
+      );
+      await choose('#filter-search', 'nobody');
+      expect(text()).toContain('No trips match these filters so far.');
+      await click('Load More');
+      expect(text()).toContain("Couldn't load more trips");
+      await click('Try Again');
+      expect(text()).not.toContain("Couldn't load more trips");
+      expect(text()).toContain('No trips match these filters. ');
+    });
+
+    it('starts over after a refresh, but not after one that fails', async () => {
+      const { text, names, click } = await setup(
+        first,
+        page([dee], at('905200'), 5),
+        { kind: 'error' },
+        page([...reservations], at('905104'), 5),
+      );
+      await click('Load More');
+      await click('Refresh');
+      expect(text()).toContain("Couldn't refresh the list");
+      expect(names()).toHaveLength(4);
+      await click('Refresh');
+      expect(names()).toHaveLength(3);
+      expect(text()).toContain('Load More');
+    });
+
+    it('asks for nothing more if the first page is the whole list', async () => {
+      const { load, text, choose } = await setup(ready);
+      await choose('#filter-search', 'nobody');
+      expect(text()).toContain('No trips match these filters.');
+      expect(text()).not.toMatch(/Load More|All Loaded/);
+      expect(load).toHaveBeenCalledOnce();
+    });
   });
 
   describe('magic links', () => {
@@ -182,10 +289,7 @@ describe('AdminPage', () => {
 
     it('offers one only where the server says so', async () => {
       const past: Reservation = { ...base, name: 'Dee Test', legID: '905200', status: 'past' };
-      const { el } = await setup({
-        kind: 'ready',
-        items: [...reservations, { ...past, canCreateMagicLink: false }],
-      });
+      const { el } = await setup(page([...reservations, { ...past, canCreateMagicLink: false }]));
       const cells = [...el.querySelectorAll('tbody tr td:last-child')].map((cell) =>
         cell.textContent!.replace(/\s+/g, ' ').trim(),
       );
