@@ -2448,7 +2448,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
     const ADMIN_EMAIL = 'busy.admin@example.com';
     const CURRENT = 130;
     const PAST = 110;
-    const nowMs = Date.now();
+    const soonMs = Date.now() + 60 * 60_000; // After everything that the other tests do
     const [seeded] = buildSeedTrips(todayIso).filter(({ flightDetails }) => flightDetails);
     // Several share each check-out day, and so do the last of one page and the first of the next
     const trips = Array.from({ length: CURRENT + PAST }, (_, index): InternationalTripDoc => {
@@ -2461,9 +2461,8 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
           todayIso,
           isPast ? index - 400 : 30 + Math.floor(index / 7),
         ),
-        // Newer than anything else in the Activity Log
-        flightFirstConfirmedAtMs: nowMs + 60_000 + index,
-        flightLastUpdatedAtMs: nowMs + 60_000 + index,
+        flightFirstConfirmedAtMs: soonMs + index,
+        flightLastUpdatedAtMs: soonMs + index,
       };
     });
     const tripRef = ({ legID }: InternationalTripDoc) =>
