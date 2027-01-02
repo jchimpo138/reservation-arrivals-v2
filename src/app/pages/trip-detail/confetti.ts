@@ -78,7 +78,8 @@ const COUNT = 36;
 
     @media (min-width: 60rem) {
       :host {
-        inset-inline: -8rem;
+        /* As far as 8rem past the card, but never past the window and its scrollbar */
+        inset-inline: max(-8rem, (100% - 100vw) / 2 + 0.75rem);
       }
     }
 

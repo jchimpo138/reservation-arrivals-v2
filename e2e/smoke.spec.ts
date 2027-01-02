@@ -66,6 +66,13 @@ test('confirms a flight, and shows it under My Flights', async ({ page }) => {
   await expect(page.getByTestId('flight-confirmation')).toContainText('Flight details confirmed');
   await expect(page.getByText(/^FLT-/)).toBeVisible();
 
+  // The confetti reaches past the card, but doesn't make the page scroll sideways
+  await expect(page.locator('app-confetti')).toBeAttached();
+  for (const width of [1200, 1024]) {
+    await page.setViewportSize({ width, height: 720 });
+    expect(await page.evaluate(() => (scrollTo(500, 0), scrollX)), `${width} px`).toBe(0);
+  }
+
   await menu(page).getByText('My Flights').click();
   const card = page.getByRole('article').filter({ hasText: 'Grand Sirenis Punta Cana Resort' });
   await expect(card).toContainText('DL1482');
