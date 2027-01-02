@@ -46,6 +46,8 @@ import {
   formatUtcIsoDate,
   getUtcMinus12hToday,
   MAX_SENDS_PER_HOUR,
+  type CancelMagicLinksRequest,
+  type CancelMagicLinksResponse,
   type CreateMagicLinkRequest,
   type CreateMagicLinkResponse,
   type EnsureReviewerTripsRequest,
@@ -155,6 +157,7 @@ async function expectGuestOnly(client: TestClient, ownLegID: string): Promise<vo
   const demoGuestLegIDs = DEMO_GUEST_TRIP_PATHS.map((path) => path.split('/').at(-1)!);
   for (const legID of [ownLegID, demoGuestLegIDs[0]]) {
     await expectPermissionDenied(() => createMagicLink(client, legID));
+    await expectPermissionDenied(() => cancelMagicLinks(client, legID));
   }
 }
 
@@ -172,6 +175,15 @@ async function createMagicLink(client: TestClient, legID: string): Promise<strin
     'createMagicLink',
   );
   return (await callable({ legID })).data.code;
+}
+
+/** Returns how many there were. */
+async function cancelMagicLinks(client: TestClient, legID: string): Promise<number> {
+  const callable = httpsCallable<CancelMagicLinksRequest, CancelMagicLinksResponse>(
+    client.functions,
+    'cancelMagicLinks',
+  );
+  return (await callable({ legID })).data.cancelled;
 }
 
 async function ensureTrips(client: TestClient, clientLocalDate?: string): Promise<boolean> {
@@ -2258,6 +2270,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       const choice = { legID, pickupDeclined: true };
       assert.equal(await wake(travelerClient, 'setPickupDeclined', choice), null);
       assert.equal(await wake(travelerClient, 'createMagicLink', { legID }), null);
+      assert.equal(await wake(travelerClient, 'cancelMagicLinks', { legID }), null);
       assert.deepEqual((await tripRef.get()).data(), before);
 
       // Everything else is still refused
@@ -2269,6 +2282,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
   describe('11. logins that ended', () => {
     const TESTER_EMAIL = 'ended.tester@example.com';
     const FUNCTIONS_WITH_LOGIN = [
+      'cancelMagicLinks',
       'createMagicLink',
       'ensureReviewerTrips',
       'getActivity',
@@ -2337,6 +2351,96 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       const again = createTestClient('returning-tester-client');
       assert.equal(await signInWithGoogle(again, TESTER_EMAIL), uid);
       assert.equal((await getResortNames(again)).length, RESORTS.length);
+    });
+
+    it("cancels a trip's magic links and the logins they gave, but not the guest's own", async () => {
+      const guestEmail = 'ended.guest@example.com';
+      const staffEmail = 'ended.staff@example.com';
+      const own = createTestClient('ended-guest-client');
+      const uid = await signInWithGoogle(own, guestEmail);
+      const [seeded] = buildSeedTrips(todayIso);
+      const trip = { ...seeded, legID: 'ended-leg', flightDetails: null };
+      const tripRef = adminDb.doc(`users/${uid}/trips/${trip.legID}`);
+      await tripRef.set(trip);
+      await adminDb
+        .doc(`resortStaff/${sha256Hex(staffEmail)}`)
+        .set({ resortName: trip.resortName });
+      const admin = createTestClient('ended-admin-client');
+      await signInWithGoogle(admin, TESTER_EMAIL);
+      const staff = createTestClient('ended-staff-client');
+      await signInWithGoogle(staff, staffEmail);
+
+      const redeem = async (code: string, client: TestClient) =>
+        (
+          await httpsCallable<RedeemMagicLinkRequest, RedeemMagicLinkResponse>(
+            client.functions,
+            'redeemMagicLink',
+          )({ code, confirmSwitch: true })
+        ).data;
+      const open = async (code: string, client: TestClient) => {
+        const reply = await redeem(code, client);
+        assert.ok(reply.status === 'redeemed');
+        await signInWithCustomToken(client.auth, reply.customToken);
+        return client;
+      };
+      const readOwnTrips = async (client: TestClient) =>
+        (await getDocs(collection(client.db, 'users', uid, 'trips'))).size;
+      const hasMagicLink = async () => {
+        const { reservations } = await getReservations(admin, {
+          ...NO_FILTERS,
+          search: trip.legID,
+        });
+        return reservations.map((reservation) => reservation.hasMagicLink);
+      };
+
+      assert.deepEqual(await hasMagicLink(), [false]);
+      const codes = [
+        await createMagicLink(admin, trip.legID),
+        await createMagicLink(staff, trip.legID),
+      ];
+      assert.deepEqual(await hasMagicLink(), [true]);
+      const opened = await open(codes[0], createTestClient('ended-link-client'));
+      const openedElsewhere = await open(codes[1], createTestClient('ended-link-client-2'));
+      const ownThroughLink = await open(codes[0], own);
+      for (const client of [opened, openedElsewhere, ownThroughLink]) {
+        assert.equal(await readOwnTrips(client), 1);
+        assert.ok(!(await answersTo(client)).includes('functions/unauthenticated'));
+      }
+
+      // Only admins can, and also once the flight is confirmed, as links go on working then
+      await tripRef.update({ flightDetails: seeded.flightDetails ?? { flightNumber: 'DL1482' } });
+      for (const client of [opened, staff]) {
+        await expectPermissionDenied(() => cancelMagicLinks(client, trip.legID));
+      }
+      assert.equal(await cancelMagicLinks(admin, trip.legID), 2);
+      assert.deepEqual(await hasMagicLink(), [false]);
+
+      for (const code of codes) {
+        assert.deepEqual(await redeem(code, unauthClient), { status: 'invalid_or_expired' });
+      }
+      for (const client of [opened, openedElsewhere]) {
+        assert.deepEqual(await answersTo(client), allRefused);
+        await expectPermissionDenied(() => readOwnTrips(client));
+        await client.auth.currentUser!.getIdToken(true); // A renewed login doesn't get in either
+        assert.deepEqual(await answersTo(client), allRefused);
+        await expectPermissionDenied(() => readOwnTrips(client));
+      }
+      // The guest was signed in with Google before opening the link, so that login is their own
+      assert.equal(await readOwnTrips(ownThroughLink), 1);
+      assert.ok(!(await answersTo(ownThroughLink)).includes('functions/unauthenticated'));
+
+      // Cancelling nothing isn't logged, and a new link works like any other
+      assert.equal(await cancelMagicLinks(admin, trip.legID), 0);
+      const { entries } = await getActivity(admin);
+      const cancelled = entries.filter(({ type }) => type === 'links_cancelled');
+      assert.deepEqual(
+        cancelled.map(({ legID }) => legID),
+        [trip.legID],
+      );
+      await tripRef.update({ flightDetails: null });
+      const again = await open(await createMagicLink(admin, trip.legID), opened);
+      assert.equal(await readOwnTrips(again), 1);
+      await tripRef.delete();
     });
   });
 

@@ -10,7 +10,7 @@ import {
 import { isOwnSignIn, OWN_LINK_CLAIM } from './accessibleResorts';
 import { isStayOver } from './activeTrip';
 import { newActivity } from './activity';
-import { isSessionActive } from './session';
+import { isSessionActive, LINK_CLAIM } from './session';
 
 interface MagicLinkDoc {
   uid: string;
@@ -56,7 +56,11 @@ export const redeemMagicLink = onCall(async (request): Promise<RedeemMagicLinkRe
   const { auth } = request;
   const isOwnLink = auth?.uid === uid && isOwnSignIn(auth) && (await isSessionActive(auth));
 
-  const customToken = await getAuth().createCustomToken(uid, { [OWN_LINK_CLAIM]: isOwnLink });
+  // Cancelling the link also ends the logins it gave, but not one that the owner had already
+  const customToken = await getAuth().createCustomToken(
+    uid,
+    isOwnLink ? { [OWN_LINK_CLAIM]: true } : { [LINK_CLAIM]: tokenHash },
+  );
 
   // The guest gets in even if this can't be logged
   const [entryRef, entry] = newActivity(db, trip, { type: 'link_opened', atMs: Date.now() });

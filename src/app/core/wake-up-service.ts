@@ -6,7 +6,7 @@ import { FIREBASE_SERVICES } from './firebase-client';
 
 const GUEST_FUNCTIONS = ['submitFlightInfo', 'setPickupDeclined'] as const;
 const RESORT_FUNCTIONS = ['getResortArrivals', 'createMagicLink'] as const;
-const ADMIN_FUNCTIONS = ['getReservations', 'getActivity'] as const;
+const ADMIN_FUNCTIONS = ['getReservations', 'getActivity', 'cancelMagicLinks'] as const;
 
 type WakeableFunction =
   | 'getResorts'

@@ -64,6 +64,7 @@ describe('buildReservation', () => {
       status: 'confirmed',
       hasUnconfirmedDetails: false,
       canCreateMagicLink: false,
+      hasMagicLink: false,
       flight: {
         flightNumber,
         arrivalDate,

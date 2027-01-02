@@ -21,6 +21,15 @@ export type TripsLoadStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'error';
 
 export const TRIPS_LOAD_ERROR_MESSAGE = "Couldn't load your reservations — Try Again";
 
+/**
+ * How the server refuses a login that ended, such as when its magic link was cancelled. Everyone else
+ * may read their own trips. Only signing in again helps, not trying again.
+ */
+const LOGIN_ENDED_CODES: ReadonlySet<unknown> = new Set([
+  'permission-denied',
+  'functions/unauthenticated',
+]);
+
 interface TripsState {
   readonly status: TripsLoadStatus;
   readonly trips: InternationalTripDoc[];
@@ -115,7 +124,11 @@ export class TripsService {
     this.state.set({ status: trips.length > 0 ? 'ready' : 'empty', trips, errorMessage: null });
   }
 
-  private showLoadError(): void {
+  private showLoadError(error: unknown): void {
+    if (LOGIN_ENDED_CODES.has((error as { code?: unknown } | null)?.code)) {
+      this.teardownListener(); // Otherwise it would start again if the browser can't sign out
+      this.authService.signOut().catch(() => undefined);
+    }
     this.state.update((state) => ({
       ...state,
       status: 'error',
@@ -184,11 +197,11 @@ export class TripsService {
           void this.runJustInTimeProvisioning(uid, today);
         }
       },
-      () => {
+      (error) => {
         if (!this.isSignedInAs(uid)) {
           return;
         }
-        this.showLoadError();
+        this.showLoadError(error);
       },
     );
   }
@@ -218,11 +231,11 @@ export class TripsService {
       }
 
       await this.runJustInTimeProvisioningInner(uid, localToday);
-    } catch {
+    } catch (error: unknown) {
       if (!this.isSignedInAs(uid)) {
         return;
       }
-      this.showLoadError();
+      this.showLoadError(error);
     } finally {
       if (this.serverCheckInFlightUid === uid) {
         this.serverCheckInFlightUid = null;
@@ -237,11 +250,11 @@ export class TripsService {
     this.teardownListener();
     try {
       await this.runJustInTimeProvisioningInner(uid, clientLocalDate);
-    } catch {
+    } catch (error: unknown) {
       if (!this.isSignedInAs(uid)) {
         return;
       }
-      this.showLoadError();
+      this.showLoadError(error);
     } finally {
       if (this.serverCheckInFlightUid === uid) {
         this.serverCheckInFlightUid = null;

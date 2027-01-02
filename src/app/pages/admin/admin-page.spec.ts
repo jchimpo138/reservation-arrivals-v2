@@ -23,6 +23,7 @@ describe('AdminPage', () => {
     status: 'needs-info',
     hasUnconfirmedDetails: false,
     canCreateMagicLink: true,
+    hasMagicLink: false,
     flight: null,
   };
   const reservations: Reservation[] = [
@@ -60,9 +61,10 @@ describe('AdminPage', () => {
       load.mockReturnValueOnce(Promise.resolve(result));
     }
     const createMagicLink = vi.fn<MagicLinkService['createMagicLink']>();
+    const cancelMagicLinks = vi.fn<MagicLinkService['cancelMagicLinks']>();
     TestBed.configureTestingModule({
       providers: [
-        { provide: MagicLinkService, useValue: { createMagicLink } },
+        { provide: MagicLinkService, useValue: { createMagicLink, cancelMagicLinks } },
         provideRouter([]),
         { provide: AdminService, useValue: { loadReservations: load } },
         { provide: AuthService, useValue: { user } },
@@ -85,7 +87,19 @@ describe('AdminPage', () => {
       field.dispatchEvent(new Event('input'));
       await fixture.whenStable();
     };
-    return { fixture, el, user, load, createMagicLink, text, names, button, click, choose };
+    return {
+      fixture,
+      el,
+      user,
+      load,
+      createMagicLink,
+      cancelMagicLinks,
+      text,
+      names,
+      button,
+      click,
+      choose,
+    };
   }
 
   it('lists what matters about each trip', async () => {
@@ -336,6 +350,51 @@ describe('AdminPage', () => {
       await fixture.whenStable();
       expect(el.querySelector('#magic-link-url')).not.toBeNull();
       expect(el.querySelector('dialog .btn-secondary')).toBe(close);
+    });
+
+    it('asks before cancelling the links of a trip, whether or not its flight is confirmed', async () => {
+      const [ana, ben, cai] = reservations;
+      const { fixture, el, cancelMagicLinks, click, text } = await setup(
+        page([ana, { ...ben, hasMagicLink: true }, cai]),
+      );
+      document.body.append(fixture.nativeElement); // Only then can something in it have the focus
+      const inDialog = async (label: string) => {
+        [...el.querySelectorAll<HTMLElement>('dialog button')]
+          .find((b) => b.textContent!.trim() === label)!
+          .click();
+        await fixture.whenStable();
+      };
+
+      await click('Cancel Links');
+      expect(text()).toContain('Cancel Magic Links for Ben Test');
+      await inDialog('Keep Links');
+      expect(el.querySelector('dialog')).toBeNull();
+      expect(cancelMagicLinks).not.toHaveBeenCalled();
+
+      await click('Cancel Links');
+      cancelMagicLinks.mockRejectedValueOnce(new Error('Offline'));
+      await inDialog('Cancel Links');
+      expect(text()).toContain("Couldn't cancel the links");
+      expect(el.querySelector('.cancel-links')).not.toBeNull();
+
+      cancelMagicLinks.mockResolvedValueOnce(undefined);
+      await inDialog('Cancel Links');
+      expect(cancelMagicLinks).toHaveBeenLastCalledWith('904295');
+      expect(text()).toContain('The links are cancelled.');
+      expect(text()).not.toContain("Couldn't cancel the links");
+      expect(document.activeElement?.textContent?.trim()).toBe('Close');
+      await inDialog('Close');
+      expect(el.querySelector('.cancel-links')).toBeNull();
+      expect(document.activeElement).toBe(el.querySelector('[role=region]'));
+    });
+
+    it('offers to cancel a link that was just created', async () => {
+      const { el, createMagicLink, click } = await setup(ready);
+      createMagicLink.mockResolvedValue({ code: 'abc', url });
+      expect(el.querySelector('.cancel-links')).toBeNull();
+      await click('Create Link');
+      await click('Close');
+      expect(el.querySelector('.cancel-links')!.textContent).toContain('for Ana Test, leg 904218');
     });
 
     it('offers another try when the link could not be created', async () => {

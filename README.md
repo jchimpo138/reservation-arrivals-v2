@@ -56,6 +56,7 @@ guest's trips, magic links, the resort's arrivals and the Admin pages.
 
 - Search, filter and sort every reservation at every resort
 - Follow what happened to each trip in the **Activity Log**
+- Cancel the magic links of a trip, which also signs out whoever opened one
 
 **When something goes wrong**
 
@@ -158,7 +159,6 @@ the design, the validation rules and all test flight numbers.
 ## Future plans
 
 - Email magic links to guests, so staff never see them. The demo shows the link on screen instead
-- Add a way for admins to cancel a magic link. They can't yet, and it opens the guest's whole account
 - Connect to a real reservation system, which could also confirm that a flight arrived there
 - Offer the guest pages in Spanish, starting in the browser's language
 - Add Firebase App Check to keep out automated traffic

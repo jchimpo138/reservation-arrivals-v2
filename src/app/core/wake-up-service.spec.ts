@@ -60,8 +60,8 @@ describe('WakeUpService', () => {
 
     vi.setSystemTime(Date.now() + 60 * 60_000);
     service.wakeFor('admin');
-    expect(await takeWoken(6)).toEqual(
-      [...guest, ...resort, 'getActivity', 'getReservations'].sort(),
+    expect(await takeWoken(7)).toEqual(
+      [...guest, ...resort, 'cancelMagicLinks', 'getActivity', 'getReservations'].sort(),
     );
   });
 

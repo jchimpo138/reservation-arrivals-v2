@@ -61,6 +61,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: 'Create Link' }).first().click();
       await expect(page.getByRole('textbox', { name: 'Magic link' })).toBeVisible();
       await check(page, 'Magic Link for');
+      await page.getByRole('button', { name: 'Close' }).click();
+      await page.getByRole('button', { name: 'Cancel Links' }).first().click();
+      await check(page, 'Cancel Magic Links for');
     });
   });
 }

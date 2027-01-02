@@ -21,6 +21,7 @@ describe('TripsService (real state machine)', () => {
     let snapshotError: ((err: unknown) => void) | null = null;
     const unsubscribeSpy = vi.fn();
     let pauseForSignOut: () => () => void = () => () => undefined;
+    const signOut = vi.fn<AuthService['signOut']>().mockResolvedValue(undefined);
 
     const dataSource: {
       subscribeActiveTrips: ReturnType<typeof vi.fn>;
@@ -50,6 +51,7 @@ describe('TripsService (real state machine)', () => {
           provide: AuthService,
           useValue: {
             user: userSignal.asReadonly(),
+            signOut,
             registerBeforeSignOut: (pause: () => () => void) => {
               pauseForSignOut = pause;
               return () => undefined;
@@ -69,6 +71,7 @@ describe('TripsService (real state machine)', () => {
       userSignal,
       dataSource,
       unsubscribeSpy,
+      signOut,
       emitSnapshot: (payload: TripsSnapshotPayload) => snapshotNext?.(payload),
       emitError: (err: unknown) => snapshotError?.(err),
       pauseForSignOut: () => pauseForSignOut(),
@@ -98,6 +101,35 @@ describe('TripsService (real state machine)', () => {
     emitSnapshot({ trips: sampleTrips, fromCache: false });
     expect(service.status()).toBe('ready');
     expect(service.trips().length).toBe(6);
+  });
+
+  it('signs out once the server no longer accepts the login, but not for any other failure', async () => {
+    const { service, userSignal, dataSource, signOut, pauseForSignOut, ...emit } = setup();
+    userSignal.set({ uid: 'u-cancelled-link' } as User);
+    TestBed.tick();
+    emit.emitError({ code: 'unavailable' });
+    expect(service.status()).toBe('error');
+    expect(signOut).not.toHaveBeenCalled();
+
+    // The browser can't clear the saved login, which must not start the same thing over and over
+    signOut.mockImplementation(async () => {
+      pauseForSignOut()();
+      throw new Error('storage is blocked');
+    });
+    service.retry();
+    expect(dataSource.subscribeActiveTrips).toHaveBeenCalledTimes(2);
+    emit.emitError({ code: 'permission-denied' });
+    await Promise.resolve();
+    expect(signOut).toHaveBeenCalledOnce();
+    expect(service.status()).toBe('error');
+    expect(dataSource.subscribeActiveTrips).toHaveBeenCalledTimes(2);
+
+    // Someone without trips only finds out when asking for some
+    signOut.mockResolvedValue(undefined);
+    dataSource.ensureReviewerTrips.mockRejectedValueOnce({ code: 'functions/unauthenticated' });
+    service.retry();
+    emit.emitSnapshot({ trips: [], fromCache: false });
+    await vi.waitFor(() => expect(signOut).toHaveBeenCalledTimes(2));
   });
 
   it('puts every trip in exactly one group', () => {

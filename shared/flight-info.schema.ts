@@ -147,6 +147,15 @@ export interface CreateMagicLinkResponse {
   code: string;
 }
 
+export interface CancelMagicLinksRequest {
+  legID: string;
+}
+
+export interface CancelMagicLinksResponse {
+  /** How many links there were. */
+  cancelled: number;
+}
+
 export interface RedeemMagicLinkRequest {
   code: string;
   confirmSwitch?: boolean;
@@ -238,6 +247,8 @@ export interface Reservation {
   hasUnconfirmedDetails: boolean;
   /** There is no confirmed flight yet, so an admin may make a magic link to ask for it. */
   canCreateMagicLink: boolean;
+  /** At least one link was made for it that wasn't cancelled, even if it no longer opens. */
+  hasMagicLink: boolean;
   flight: ReservationFlight | null;
 }
 
@@ -283,7 +294,8 @@ export type ActivityType =
   | 'pickup_declined'
   | 'pickup_requested'
   | 'link_created'
-  | 'link_opened';
+  | 'link_opened'
+  | 'links_cancelled';
 
 /** Something that happened to a trip. Has no comments, email addresses, account IDs or link codes. */
 export interface ActivityEntry {

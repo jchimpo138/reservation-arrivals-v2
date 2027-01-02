@@ -24,6 +24,8 @@ export interface ReservationPages {
   readonly status: Signal<'loading' | 'failed' | 'more' | 'complete'>;
   /** Loads the next page, or tries again if that failed. */
   loadMore(): void;
+  /** Shows what this page itself changed, without loading the list again. */
+  update(legID: string, changes: Partial<Reservation>): void;
 }
 
 /**
@@ -94,6 +96,15 @@ export function createReservationPages(
         reply.reload();
       } else if (status() === 'more' && after) {
         request.set({ filters: search(), after });
+      }
+    },
+    update: (legID, changes) => {
+      const trip = known().trips.get(legID);
+      if (trip) {
+        known.update((list) => ({
+          ...list,
+          trips: addTrips(list.trips, [{ ...trip, ...changes }]),
+        }));
       }
     },
   };

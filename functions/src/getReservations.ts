@@ -59,6 +59,7 @@ export function buildReservation(trip: InternationalTripDoc, today: string): Res
       (status === 'needs-info' || status === 'confirmed') &&
       trip.lastAttemptedFlightDetails !== null,
     canCreateMagicLink: !trip.flightDetails && status !== 'past',
+    hasMagicLink: false, // The trip itself doesn't say, so addMagicLinks fills this in
     flight: flight && {
       flightNumber: flight.flightNumber,
       arrivalDate: flight.arrivalDate,
@@ -113,6 +114,21 @@ function listSections(trips: Query, { kind }: ReservationFilters, now: Date): Qu
   }
 }
 
+/** Firestore takes at most 30 values to look for at once. */
+const MAX_VALUES = 30;
+
+/** Adds which of the trips have magic links. */
+async function addMagicLinks(reservations: readonly Reservation[]): Promise<Reservation[]> {
+  const legIDs = reservations.map(({ legID }) => legID);
+  const parts = Array.from({ length: Math.ceil(legIDs.length / MAX_VALUES) }, (_, index) =>
+    legIDs.slice(index * MAX_VALUES, (index + 1) * MAX_VALUES),
+  );
+  const links = getFirestore().collection('magicLinks').select('legID');
+  const snaps = await Promise.all(parts.map((part) => links.where('legID', 'in', part).get()));
+  const linked = new Set(snaps.flatMap(({ docs }) => docs.map((doc) => doc.get('legID'))));
+  return reservations.map((trip) => ({ ...trip, hasMagicLink: linked.has(trip.legID) }));
+}
+
 /** The next trips that match the filters, one entry per leg, and where to go on after them. */
 async function readPage(
   filters: ReservationFilters,
@@ -151,7 +167,7 @@ async function readPage(
       next = section + 1 < sections.length ? { section: section + 1 } : null;
     }
   }
-  return { reservations, next };
+  return { reservations: await addMagicLinks(reservations), next };
 }
 
 /** The reservations at every resort, in parts. */

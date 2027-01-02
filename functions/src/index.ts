@@ -5,6 +5,7 @@ if (getApps().length === 0) {
   initializeApp();
 }
 
+export { cancelMagicLinks } from './cancelMagicLinks';
 export { createMagicLink } from './createMagicLink';
 export { ensureReviewerTrips } from './ensureReviewerTrips';
 export { getActivity } from './getActivity';

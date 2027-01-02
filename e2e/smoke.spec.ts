@@ -53,7 +53,7 @@ test('never calls a lost reply confirmed, and keeps what the guest typed', async
   await expect(page.getByTestId('flight-confirmation')).toHaveCount(0);
 });
 
-test("opens a guest's trip with the magic link that an admin created", async ({
+test("opens a guest's trip with the magic link that an admin created, until it is cancelled", async ({
   page,
   browser,
 }) => {
@@ -67,6 +67,18 @@ test("opens a guest's trip with the magic link that an admin created", async ({
   await expect(guest.getByText(GUEST_WITHOUT_FLIGHT)).toBeVisible();
   await expect(heading(guest, 'Submit Flight Arrival Details')).toBeVisible();
   await expect(menu(guest)).toHaveText(['My Flights']);
+
+  // Cancelling the link signs out whoever opened it, and nobody can open it again
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: `Cancel Links for ${GUEST_WITHOUT_FLIGHT}` }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel Links' }).click();
+  await expect(page.getByText('The links are cancelled.')).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('region', { name: 'Reservations' })).toBeFocused();
+  await guest.reload();
+  await expect(heading(guest, 'Submit your arrival flight details')).toBeVisible();
+  await guest.goto(link);
+  await expect(heading(guest, 'Link unavailable')).toBeVisible();
   await guest.close();
 });
 

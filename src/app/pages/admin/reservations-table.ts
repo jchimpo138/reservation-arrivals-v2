@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, input, model, output } from '@angular/core';
+import { Component, ElementRef, input, model, output, viewChild } from '@angular/core';
 import type { Reservation } from '../../../../shared/flight-info.schema';
 import { LocalDateTimePipe } from '../../core/local-date-time-pipe';
 import { LocalTimePipe } from '../../core/local-time-pipe';
@@ -17,6 +17,9 @@ export class ReservationsTable {
   readonly reservations = input.required<readonly Reservation[]>();
   readonly sort = model.required<ReservationSort>();
   readonly linkRequested = output<Reservation>();
+  readonly cancelRequested = output<Reservation>();
+
+  private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
 
   protected readonly statusLabels = STATUS_LABELS;
   protected readonly columns: ReadonlyArray<{ readonly id: SortColumn; readonly label: string }> = [
@@ -29,6 +32,10 @@ export class ReservationsTable {
     { id: 'status', label: 'Status' },
     { id: 'flight', label: 'Flight' },
   ];
+
+  focus(): void {
+    this.scroller().nativeElement.focus();
+  }
 
   protected directionOf(column: SortColumn): 'ascending' | 'descending' | null {
     const sort = this.sort();

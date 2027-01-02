@@ -68,7 +68,8 @@ rules_version = '2';
 //   - legID: string (required, immutable) - target trip leg identifier
 //   - createdBy: string (required, immutable) - UID of the admin or staff member who made it
 //   - createdAt: timestamp (required, immutable) - creation timestamp
-// A link can be opened again through its trip's departureDate
+// A link can be opened again through its trip's departureDate. Cancelling it deletes the document, which
+// also ends the logins that it gave, as their tokens name it in the claim 'link'
 //
 // Collection: reviewerClaims (server-only)
 // Document ID: {emailHash} (64-char hex SHA-256 hash of normalized reviewer email)
@@ -117,8 +118,14 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // A login from a magic link only counts for as long as that link isn't cancelled
+    function isLinkActive() {
+      return !('link' in request.auth.token)
+        || exists(/databases/$(database)/documents/magicLinks/$(request.auth.token.link));
+    }
+
     function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
+      return isAuthenticated() && request.auth.uid == userId && isLinkActive();
     }
 
     // ===============================================================

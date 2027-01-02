@@ -101,6 +101,7 @@ Activity Log too. [Sending flight details](#sending-flight-details) has the reas
 | `submitFlightInfo` | Checks ownership, input and the hourly limit, locks the trip, sends the details and records the result |
 | `setPickupDeclined` | Records that a guest doesn't need a pickup, or changed their mind |
 | `createMagicLink`, `redeemMagicLink` | Create and open sign-in links that work through check-out day |
+| `cancelMagicLinks` | Cancels every link of a trip and ends the logins they gave, for admins only |
 | `ensureReviewerTrips` | Creates demo trips at sign-in: six for an authorized reviewer, none for resort staff, one for any other visitor |
 | `getResorts` | Says whether the signed-in account is a guest, resort staff or an admin, and which resorts it may open |
 | `getResortArrivals` | Returns one of those resorts' upcoming pickups, the guests still missing flight details and those who need no pickup |
@@ -188,7 +189,8 @@ Tests are next to the code they cover. The integration tests are in `scripts/`.
   covers the trips that are loaded, and the page says so.
 - **The Activity Log in Admin shows what happened to each trip:** flights confirmed, changed, not confirmed
   or failed, with the reason, the hourly limit reached, pickups turned down or wanted again, and magic links
-  created and opened. It shows the newest 200 entries, and never reads more trips than that takes. A change has the time of what it changed as well.
+  created, opened and cancelled. It shows the newest 200 entries, and only reads the trips that changed last.
+  A change has the time of what it changed as well.
 - **The log never holds comments, email addresses or link codes.** An entry is saved in the same step as the
   change it describes, so neither exists without the other. Only an opened link is logged separately, so that
   the guest gets in even if that fails. Firestore deletes entries after 30 days.
@@ -201,8 +203,15 @@ Tests are next to the code they cover. The integration tests are in `scripts/`.
   it, because it opens the guest's whole account.
 - **A magic link goes straight to its trip,** and only asks first if another account is signed in.
 - **A magic link opens the guest's whole account on purpose,** so that they can see all their upcoming trips,
-  just like with Google sign-in. The tradeoff is that anyone they share it with gets the same access, and a
-  link can't be cancelled yet.
+  just like with Google sign-in. The tradeoff is that anyone they share it with gets the same access, so an
+  admin can cancel a trip's links.
+- **Cancelling a link also ends the logins it gave.** Each of them names its link, and the functions and the
+  security rules check that the link still exists. Renewing the login doesn't help. A page that is open already
+  can show the trips until it is reloaded, but nothing can be sent from it. The guest's own Google sign-in goes
+  on working, also in a browser where they opened the link while signed in.
+- **Cancelling covers all links of a trip,** because nobody can tell them apart: only their hashes are stored.
+  Admins can still do it once the flight is confirmed, as links go on working then. They can make a new one
+  while it isn't.
 - **A magic link can be opened again through check-out day,** so a guest who closes the page or has a
   delayed flight can get back in for as long as the trip is listed.
 

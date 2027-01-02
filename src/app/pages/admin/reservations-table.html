@@ -1,5 +1,5 @@
 <!-- Can be scrolled with the keyboard on screens too narrow for every column -->
-<div class="scroller" role="region" aria-label="Reservations" tabindex="0">
+<div #scroller class="scroller" role="region" aria-label="Reservations" tabindex="0">
   <table>
     <caption class="sr-only">
       Reservations. The buttons in the column headers sort the list.
@@ -78,6 +78,16 @@
                 (click)="linkRequested.emit(reservation)"
               >
                 Create Link
+                <span class="sr-only">for {{ reservation.name }}, leg {{ reservation.legID }}</span>
+              </button>
+            }
+            @if (reservation.hasMagicLink) {
+              <button
+                type="button"
+                class="btn btn-secondary cancel-links"
+                (click)="cancelRequested.emit(reservation)"
+              >
+                Cancel Links
                 <span class="sr-only">for {{ reservation.name }}, leg {{ reservation.legID }}</span>
               </button>
             }
