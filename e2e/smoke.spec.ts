@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { signIn } from './sign-in';
 import { environment as emulator } from '../src/environments/environment.emulator';
 
@@ -11,6 +11,11 @@ const TWO_LEGS_OF_ONE_GUEST = ['904432', '906454']; // The admin's own, which ha
 
 const heading = (page: Page, name: string) => page.getByRole('heading', { name });
 const menu = (page: Page) => page.getByRole('navigation', { name: 'Main' }).locator('.nav-item');
+
+const rightEdge = async (element: Locator) => {
+  const { x, width } = (await element.boundingBox())!;
+  return x + width;
+};
 
 const review = (page: Page) => page.getByRole('dialog', { name: 'Review Your Flight Details' });
 
@@ -95,7 +100,22 @@ test("opens a guest's trip with the magic link that an admin created, until it i
 }) => {
   await signIn(page, 'admin@example.com');
   await page.goto('/admin');
-  await page.getByRole('button', { name: `Create Link for ${GUEST_WITHOUT_FLIGHT}` }).click();
+  const createLink = page.getByRole('button', { name: `Create Link for ${GUEST_WITHOUT_FLIGHT}` });
+  await expect(createLink).toBeVisible();
+  // The buttons are never cut off, although the table is wider than some windows
+  for (const width of [390, 1024, 768]) {
+    await page.setViewportSize({ width, height: 800 });
+    const table = page.getByRole('region', { name: 'Reservations' });
+    expect(await rightEdge(createLink)).toBeLessThan(await rightEdge(table));
+  }
+  // Their column covers others, but moves off a header that gets keyboard focus
+  const statusHeader = page.getByRole('button', { name: 'Status', exact: true });
+  await page.getByRole('button', { name: 'Guests', exact: true }).focus();
+  await page.keyboard.press('Tab');
+  await expect(statusHeader).toBeFocused();
+  const actions = await page.getByRole('columnheader', { name: 'Actions' }).boundingBox();
+  expect(await rightEdge(statusHeader)).toBeLessThanOrEqual(actions!.x);
+  await createLink.click();
   const link = await page.getByRole('textbox', { name: 'Magic link' }).inputValue();
 
   const guest = await browser.newPage();

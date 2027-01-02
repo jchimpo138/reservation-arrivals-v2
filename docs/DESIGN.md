@@ -214,7 +214,8 @@ Tests are next to the code they cover. The integration tests are in `scripts/`.
   the day after check-in. Nobody is listed after check-out day, so a flight that lands late that day leaves
   the page at midnight.
 - **Admin lists every trip at every resort,** to search by name or number, filter by resort and status,
-  and sort by any column except Actions. The browser does that itself, so it responds at once.
+  and sort by any column except Actions. The browser does that itself, so it responds at once. In a window too
+  narrow for the whole table, the Actions column stays in view while the others scroll.
 - **Admin loads 100 trips at a time,** starting with the soonest check-out. Stays that are over come last. If
   there are more, the server also looks through the rest for every search and filter. It reads at most 1,000
   trips per request, so a rare match in a very long list can take another click on **Load More**. Sorting only

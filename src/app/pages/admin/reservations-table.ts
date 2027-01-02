@@ -47,6 +47,15 @@ export class ReservationsTable {
     return sort.descending ? 'descending' : 'ascending';
   }
 
+  /** Brings a column header out from behind the pinned column when it gets keyboard focus. */
+  protected reveal({ target }: FocusEvent): void {
+    const button = target as HTMLElement;
+    // Not during a click, which would miss a button that moves
+    if (button.matches(':focus-visible')) {
+      button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+
   /** Choosing the column that the list is already sorted by turns the order around. */
   protected sortBy(column: SortColumn): void {
     this.sort.update((sort) => ({

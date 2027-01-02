@@ -8,7 +8,7 @@
       <tr>
         @for (column of columns; track column.id) {
           <th scope="col" [attr.aria-sort]="directionOf(column.id)">
-            <button type="button" (click)="sortBy(column.id)">
+            <button type="button" (click)="sortBy(column.id)" (focus)="reveal($event)">
               {{ column.label }}
               <span class="arrow" aria-hidden="true">
                 @switch (directionOf(column.id)) {
@@ -26,7 +26,7 @@
             </button>
           </th>
         }
-        <th scope="col" class="plain">Actions</th>
+        <th scope="col" class="plain actions">Actions</th>
       </tr>
     </thead>
     <tbody>
@@ -64,16 +64,20 @@
                 {{ flight.arrivalDate | date: 'MMM d' }}, {{ flight.arrivalTime | localTime }}
               </span>
               @if (flight.createdAtMs; as createdAtMs) {
-                <span class="sub saved">Created {{ createdAtMs | localDateTime }}</span>
+                <span class="sub saved"
+                  >Created <span class="moment">{{ createdAtMs | localDateTime }}</span></span
+                >
               }
               @if (flight.updatedAtMs; as updatedAtMs) {
-                <span class="sub saved">Updated {{ updatedAtMs | localDateTime }}</span>
+                <span class="sub saved"
+                  >Updated <span class="moment">{{ updatedAtMs | localDateTime }}</span></span
+                >
               }
             } @else {
               <span class="sub">None</span>
             }
           </td>
-          <td>
+          <td class="actions">
             @if (reservation.canCreateMagicLink && reservation.account !== 'disabled') {
               <button
                 type="button"

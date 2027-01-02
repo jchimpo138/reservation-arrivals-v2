@@ -1,5 +1,39 @@
+/* The room that the pinned column takes up */
+.scroller {
+  scroll-padding-right: 8rem;
+}
+
 thead th {
   padding: 0;
+}
+
+/* Stays in view while the other columns scroll past behind it, so no button is ever cut off */
+.actions {
+  position: sticky;
+  right: -1px; /* Nothing shows past it if the browser rounds its edge down */
+}
+
+/* Its shadow. Cells can't have a box-shadow in a table with collapsed borders. */
+.actions::before {
+  content: '';
+  position: absolute;
+  inset: 0 100% 0 auto;
+  width: 0.5rem;
+  background: linear-gradient(
+    to left,
+    light-dark(rgb(24 42 29 / 10%), rgb(0 0 0 / 35%)),
+    transparent
+  );
+  pointer-events: none;
+}
+
+tbody .actions {
+  background: var(--surface-card);
+  transition: background-color 110ms ease;
+}
+
+tbody tr:hover .actions {
+  background: var(--surface-subtle);
 }
 
 thead button {
@@ -41,8 +75,14 @@ thead .plain {
   white-space: normal;
 }
 
+/* Goes on two lines if there is no room for one */
 .saved {
   display: block;
+  white-space: normal;
+}
+
+.moment {
+  white-space: nowrap;
 }
 
 .create-link,
