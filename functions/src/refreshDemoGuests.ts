@@ -15,7 +15,9 @@ export async function moveDemoGuests(db: Firestore, now: Date): Promise<number> 
       moved += 1;
     }
   }
-  await batch.commit();
+  if (moved > 0) {
+    await batch.commit();
+  }
   return moved;
 }
 
