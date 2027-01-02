@@ -37,6 +37,12 @@ test('asks visitors to sign in, and remembers that they picked dark mode', async
 test('confirms a flight, and shows it under My Flights', async ({ page }) => {
   await signIn(page, 'traveler@example.com');
   await page.goto(TRIP_TO_CONFIRM);
+
+  // A press as long as a person's counts, although leaving the empty field shows an error meanwhile
+  await page.getByRole('combobox', { name: 'Airline' }).focus();
+  await page.getByRole('button', { name: 'Submit Flight Details' }).click({ delay: 150 });
+  await expect(page.getByTestId('form-error-summary')).toBeVisible();
+
   await sendFlight(page, 'DL1482');
   await expect(page.getByTestId('flight-confirmation')).toContainText('Flight details confirmed');
   await expect(page.getByText(/^FLT-/)).toBeVisible();

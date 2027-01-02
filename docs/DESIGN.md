@@ -149,6 +149,8 @@ Tests are next to the code they cover. The integration tests are in `scripts/`.
 
 ### The guest's trip
 
+- **A field shows its problem when the guest leaves it,** but never while the mouse button is down. Pressing
+  **Submit** leaves the field too, and the new message would push the button away before the click counts.
 - **A confirmed flight is shown once.** The trip page then has the details and an **Edit Flight Details**
   button instead of the form. The form opens by itself only while there is something to send.
 - **Every confirmed flight has a number,** such as `FLT-7K3M-9QXC`. A confirmed change gets a new one, so a

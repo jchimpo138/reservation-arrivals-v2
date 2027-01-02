@@ -542,6 +542,31 @@ describe('TripDetailPage', () => {
     expect(time.getAttribute('aria-invalid')).toBe('true');
   });
 
+  it('waits with a new problem until the mouse button is up, so that no button moves away', async () => {
+    const { fixture } = setup({ legID: '904218', status: 'ready' });
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const messages = () => [...el.querySelectorAll('.field-error')].map((e) => e.id);
+    const pressAndLeave = async (field: string) => {
+      document.dispatchEvent(new MouseEvent('pointerdown'));
+      el.querySelector(field)?.dispatchEvent(new Event('blur'));
+      await fixture.whenStable();
+    };
+
+    await pressAndLeave('#field-airline');
+    expect(messages()).toEqual([]);
+    document.dispatchEvent(new MouseEvent('pointerup'));
+    await fixture.whenStable();
+    expect(messages()).toEqual(['err-airline']);
+
+    // Nor does one that is there already go away. Scrolling by touch ends without 'pointerup'
+    await pressAndLeave('#field-flight-number');
+    expect(messages()).toEqual(['err-airline']);
+    document.dispatchEvent(new MouseEvent('pointercancel'));
+    await fixture.whenStable();
+    expect(messages()).toEqual(['err-airline', 'err-flight-number']);
+  });
+
   it('shows a problem on leaving a field, and lists missing fields on submit', async () => {
     const { fixture } = setup({ legID: '904218', status: 'ready' });
     await fixture.whenStable();

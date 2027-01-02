@@ -8,6 +8,7 @@ import {
   inject,
   Injector,
   input,
+  linkedSignal,
   model,
   type OnInit,
   output,
@@ -116,6 +117,11 @@ function joinIds(...ids: Array<string | false>): string | null {
     OutcomeBanner,
     RouterLink,
   ],
+  host: {
+    '(document:pointerdown)': 'isPressing.set($event.button === 0)',
+    '(document:pointerup)': 'isPressing.set(false)',
+    '(document:pointercancel)': 'isPressing.set(false)',
+  },
   templateUrl: './flight-form.html',
   styleUrl: './flight-form.css',
 })
@@ -198,6 +204,23 @@ export class FlightForm implements OnInit {
     },
   );
 
+  protected readonly isPressing = signal(false);
+  /**
+   * The fields that the guest has left. Waits while the mouse button is down: pressing a button leaves
+   * the field before, whose error would push that button away from the pointer, and the click is lost.
+   */
+  private readonly leftFields = linkedSignal<
+    { isPressing: boolean; names: ReadonlyArray<keyof FlightFormValue> },
+    ReadonlyArray<keyof FlightFormValue>
+  >({
+    source: () => ({
+      isPressing: this.isPressing(),
+      names: FIELD_NAMES.filter((name) => this.flightForm[name]().touched()),
+    }),
+    computation: ({ isPressing, names }, previous) =>
+      isPressing && previous ? previous.value : names,
+  });
+
   /**
    * Fields show their error once the guest leaves them or tries to submit. `dirty()` would be too
    * early: Angular sets it on date and time fields as soon as they appear.
@@ -211,9 +234,8 @@ export class FlightForm implements OnInit {
       messages.legID = formError;
     }
     for (const name of FIELD_NAMES) {
-      const field = this.flightForm[name]();
-      if (forceAll || field.touched()) {
-        const error = field.errors()[0];
+      if (forceAll || this.leftFields().includes(name)) {
+        const error = this.flightForm[name]().errors()[0];
         messages[name] = error && (error.message ?? INCOMPLETE_MESSAGES[name]);
       }
     }
