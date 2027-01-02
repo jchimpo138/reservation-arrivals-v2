@@ -206,6 +206,10 @@ Tests are next to the code they cover. The integration tests are in `scripts/`.
 
 - **The browser never writes to Firestore.** Security rules let users read only their own trips. Every
   write goes through a function that checks the input again.
+- **A disabled account or a revoked login is refused at once.** A login token is good for an hour, whatever
+  happens to its account, so every function also asks Firebase Auth whether the login still counts. If there is
+  no answer, nobody gets in. Security rules can't ask that, so such an account can still read its own trips
+  until the hour is over.
 - **Firestore holds magic links and email addresses only as SHA-256 hashes.** Firebase Auth keeps the address
   of everyone who has signed in, as it does for any app. A link's code comes after the `#`, which browsers
   never send, so it can't end up in a server's logs either.

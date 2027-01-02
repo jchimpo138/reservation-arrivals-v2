@@ -23,6 +23,7 @@ import { logFailedSave } from './logFailedSave';
 import { logSend } from './logSend';
 import { checkSendLimit } from './sendLimit';
 import { sendWithRetry } from './sendWithRetry';
+import { requireSession } from './session';
 import { postFlightInfoUpstream, shouldUseDryRun, simulateDryRunUpstream } from './upstreamClient';
 import { wakeable } from './wakeable';
 
@@ -41,11 +42,7 @@ export const submitFlightInfo = onCall(
     timeoutSeconds: 60,
   },
   wakeable(async (request): Promise<SubmitFlightInfoResponse> => {
-    if (!request.auth) {
-      throw new HttpsError('unauthenticated', 'Sign-in required.');
-    }
-
-    const uid = request.auth.uid;
+    const { uid } = await requireSession(request);
     const rawData =
       typeof request.data === 'object' && request.data !== null
         ? (request.data as Record<string, unknown>)

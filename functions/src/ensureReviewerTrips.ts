@@ -1,11 +1,12 @@
 import { FieldValue, getFirestore, type Timestamp } from 'firebase-admin/firestore';
-import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { onCall } from 'firebase-functions/v2/https';
 import {
   resolveClientLocalDate,
   type EnsureReviewerTripsResponse,
 } from '../../shared/flight-info.schema';
 import { buildSeedTrips } from '../../shared/trip-fixtures';
 import { hashEmail } from './emailHash';
+import { requireSession } from './session';
 import { createVisitorTrip } from './visitorTrip';
 import { wakeable } from './wakeable';
 
@@ -22,13 +23,9 @@ interface ReviewerClaimDoc {
  */
 export const ensureReviewerTrips = onCall(
   wakeable(async (request): Promise<EnsureReviewerTripsResponse> => {
-    if (!request.auth) {
-      throw new HttpsError('unauthenticated', 'Sign-in required.');
-    }
-
-    const uid = request.auth.uid;
-    const rawEmail = request.auth.token.email;
-    const emailVerified = request.auth.token.email_verified === true;
+    const { uid, token } = await requireSession(request);
+    const rawEmail = token.email;
+    const emailVerified = token.email_verified === true;
 
     if (typeof rawEmail !== 'string' || rawEmail.trim().length === 0 || !emailVerified) {
       return { provisioned: false };
@@ -42,7 +39,7 @@ export const ensureReviewerTrips = onCall(
     const now = new Date();
     const baseIsoDate = resolveClientLocalDate(rawData['clientLocalDate'], now);
     const emailHash = hashEmail(rawEmail);
-    const { name } = request.auth.token;
+    const { name } = token;
 
     const db = getFirestore();
     const claimRef = db.collection('reviewerClaims').doc(emailHash);

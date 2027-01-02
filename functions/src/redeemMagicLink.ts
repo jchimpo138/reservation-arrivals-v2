@@ -10,6 +10,7 @@ import {
 import { isOwnSignIn, OWN_LINK_CLAIM } from './accessibleResorts';
 import { isStayOver } from './activeTrip';
 import { newActivity } from './activity';
+import { isSessionActive } from './session';
 
 interface MagicLinkDoc {
   uid: string;
@@ -52,7 +53,8 @@ export const redeemMagicLink = onCall(async (request): Promise<RedeemMagicLinkRe
 
   // Anyone can hold a link, even one that an admin made for their own trip, so it only opens guest
   // pages. An owner who is already signed in keeps the pages they have
-  const isOwnLink = request.auth?.uid === uid && isOwnSignIn(request.auth);
+  const { auth } = request;
+  const isOwnLink = auth?.uid === uid && isOwnSignIn(auth) && (await isSessionActive(auth));
 
   const customToken = await getAuth().createCustomToken(uid, { [OWN_LINK_CLAIM]: isOwnLink });
 

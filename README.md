@@ -69,6 +69,7 @@ guest's trips, magic links, the resort's arrivals and the Admin pages.
 - The browser can't write to the database. Every change goes through a function that checks the input again
 - The service token stays in Secret Manager, and the browser never sees it
 - Guests, resort staff and admins each see only their part, checked on the server at every request
+- A disabled account or a revoked login is refused at the next request, not when its login token runs out
 - Firestore holds magic links and email addresses only as hashes
 - Each trip allows at most 10 submissions an hour, which protects the reservation service from being flooded
 - A restrictive Content Security Policy and other security headers protect the live site

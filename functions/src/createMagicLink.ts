@@ -1,12 +1,12 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { getFirestore, Timestamp, type DocumentReference } from 'firebase-admin/firestore';
-import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
+import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import {
   validateLegId,
   type CreateMagicLinkResponse,
   type InternationalTripDoc,
 } from '../../shared/flight-info.schema';
-import { readAccess } from './accessibleResorts';
+import { readAccess, type Access } from './accessibleResorts';
 import { isStayOver } from './activeTrip';
 import { newActivity } from './activity';
 import { wakeable } from './wakeable';
@@ -23,10 +23,9 @@ interface LinkableTrip {
  * and can't make any.
  */
 async function readLinkableTrip(
-  request: CallableRequest,
+  { role, resorts }: Access,
   legID: string,
 ): Promise<LinkableTrip | null> {
-  const { role, resorts } = await readAccess(request);
   if (role === 'guest') {
     return null;
   }
@@ -50,9 +49,7 @@ async function readLinkableTrip(
 
 export const createMagicLink = onCall(
   wakeable(async (request): Promise<CreateMagicLinkResponse> => {
-    if (!request.auth) {
-      throw new HttpsError('unauthenticated', 'Sign-in required.');
-    }
+    const access = await readAccess(request);
 
     const rawData =
       typeof request.data === 'object' && request.data !== null
@@ -67,7 +64,7 @@ export const createMagicLink = onCall(
     }
 
     const { legID } = legCheck;
-    const linkable = await readLinkableTrip(request, legID);
+    const linkable = await readLinkableTrip(access, legID);
     if (!linkable) {
       throw new HttpsError('permission-denied', 'No matching trip found.');
     }
@@ -83,7 +80,7 @@ export const createMagicLink = onCall(
       .set(db.collection('magicLinks').doc(tokenHash), {
         uid: ref.parent.parent!.id,
         legID,
-        createdBy: request.auth.uid,
+        createdBy: access.uid,
         createdAt,
       })
       .set(

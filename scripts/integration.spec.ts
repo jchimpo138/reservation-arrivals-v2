@@ -2246,4 +2246,78 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       await expectPermissionDenied(() => getActivity(travelerClient));
     });
   });
+
+  describe('11. logins that ended', () => {
+    const TESTER_EMAIL = 'ended.tester@example.com';
+    const FUNCTIONS_WITH_LOGIN = [
+      'createMagicLink',
+      'ensureReviewerTrips',
+      'getActivity',
+      'getReservations',
+      'getResortArrivals',
+      'getResorts',
+      'setPickupDeclined',
+      'submitFlightInfo',
+    ];
+
+    /** The code that each function answers with. Nothing that is sent along is valid. */
+    const answersTo = (client: TestClient) =>
+      Promise.all(
+        FUNCTIONS_WITH_LOGIN.map((name) =>
+          httpsCallable(
+            client.functions,
+            name,
+          )({ resortId: 'nowhere' }).then(
+            () => 'ok',
+            (error: { code: string }) => error.code,
+          ),
+        ),
+      );
+    const allRefused = FUNCTIONS_WITH_LOGIN.map(() => 'functions/unauthenticated');
+
+    before(async () => {
+      await adminDb.doc(`reviewerClaims/${sha256Hex(TESTER_EMAIL)}`).set({ guestNumber: 93 });
+    });
+
+    it('refuses an account from the moment it is disabled, and lets it back in after that', async () => {
+      const tester = createTestClient('disabled-tester-client');
+      const uid = await signInWithGoogle(tester, TESTER_EMAIL);
+      assert.ok(!(await answersTo(tester)).includes('functions/unauthenticated'));
+
+      await adminAuth.updateUser(uid, { disabled: true });
+      assert.deepEqual(await answersTo(tester), allRefused);
+      await adminAuth.updateUser(uid, { disabled: false });
+      assert.ok(!(await answersTo(tester)).includes('functions/unauthenticated'));
+    });
+
+    it("refuses a login that was revoked, also when it opens the account's own magic link", async () => {
+      const tester = createTestClient('revoked-tester-client');
+      const uid = await signInWithGoogle(tester, TESTER_EMAIL);
+      await ensureTrips(tester);
+      const [trip] = buildSeedTrips(todayIso, undefined, 93);
+      const code = await createMagicLink(tester, trip.legID);
+      assert.equal((await getResortNames(tester)).length, RESORTS.length);
+
+      // Logins count in whole seconds, so the next one has to start in a later second
+      await new Promise((resolve) => setTimeout(resolve, 1_100));
+      await adminAuth.revokeRefreshTokens(uid);
+      assert.deepEqual(await answersTo(tester), allRefused);
+
+      // It still holds a login token, but only gets in as anyone with the link would
+      const redeem = httpsCallable<RedeemMagicLinkRequest, RedeemMagicLinkResponse>(
+        tester.functions,
+        'redeemMagicLink',
+      );
+      const reply = (await redeem({ code })).data;
+      assert.ok(reply.status === 'redeemed');
+      const opened = createTestClient('revoked-tester-link-client');
+      await signInWithCustomToken(opened.auth, reply.customToken);
+      await expectGuestOnly(opened, trip.legID);
+
+      // Signing in again opens everything again
+      const again = createTestClient('returning-tester-client');
+      assert.equal(await signInWithGoogle(again, TESTER_EMAIL), uid);
+      assert.equal((await getResortNames(again)).length, RESORTS.length);
+    });
+  });
 });

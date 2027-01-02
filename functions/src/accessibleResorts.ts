@@ -3,14 +3,14 @@ import { HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import type { AccountRole } from '../../shared/flight-info.schema';
 import { RESORTS } from '../../shared/resorts';
 import { hashEmail } from './emailHash';
+import { requireSession } from './session';
 
-interface Access {
+export interface Access {
+  readonly uid: string;
   readonly role: AccountRole;
   /** Whose arrivals the caller may see: all for an admin, their own for staff, none for a guest. */
   readonly resorts: ReadonlyArray<(typeof RESORTS)[number]>;
 }
-
-const GUEST: Access = { role: 'guest', resorts: [] };
 
 /** Marks the login token of a magic link that its owner opened while they were already signed in. */
 export const OWN_LINK_CLAIM = 'ownLink';
@@ -29,13 +29,13 @@ export function isOwnSignIn({ token }: NonNullable<CallableRequest['auth']>): bo
  * sign-in, because a guest's magic link must never open other guests' arrivals. A reviewer who opens
  * a link to their own trip while signed in keeps every page.
  */
-export async function readAccess({ auth }: CallableRequest): Promise<Access> {
-  if (!auth) {
-    throw new HttpsError('unauthenticated', 'Sign-in required.');
-  }
+export async function readAccess(request: CallableRequest): Promise<Access> {
+  const auth = await requireSession(request);
+  const { uid } = auth;
   const { email, email_verified: emailVerified, firebase } = auth.token;
+  const guest: Access = { uid, role: 'guest', resorts: [] };
   if (!email || emailVerified !== true) {
-    return GUEST;
+    return guest;
   }
 
   const db = getFirestore();
@@ -45,12 +45,12 @@ export async function readAccess({ auth }: CallableRequest): Promise<Access> {
     db.collection('resortStaff').doc(id),
   );
   if (reviewer.exists && isOwnSignIn(auth)) {
-    return { role: 'admin', resorts: RESORTS };
+    return { uid, role: 'admin', resorts: RESORTS };
   }
   const resort = RESORTS.find(({ name }) => name === staff.data()?.['resortName']);
   return resort && firebase.sign_in_provider === 'google.com'
-    ? { role: 'resort', resorts: [resort] }
-    : GUEST;
+    ? { uid, role: 'resort', resorts: [resort] }
+    : guest;
 }
 
 /** Refuses everyone but reviewers, the only ones who may see all reservations. */
