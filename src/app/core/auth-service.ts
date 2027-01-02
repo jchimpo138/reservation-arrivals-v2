@@ -35,10 +35,6 @@ function keepConfirmed(user: User | null): User | null {
   return isUnconfirmed ? null : user;
 }
 
-function readCode(error: unknown): string | undefined {
-  return (error as { code?: string } | null)?.code;
-}
-
 @Service()
 export class AuthService {
   private readonly firebase = inject(FIREBASE_SERVICES);
@@ -117,20 +113,12 @@ export class AuthService {
 
   /**
    * Creates an account and emails a link to confirm the address, as the password doesn't count before.
-   * If the address has an account already, such as with Google, its owner gets a link to choose a
-   * password for that one instead. Whoever filled in the form doesn't learn of it.
+   * Fails with `auth/email-already-in-use` if the address has an account, such as with Google.
    */
   async createPasswordAccount(email: string, password: string): Promise<void> {
     const { auth } = this.firebase;
-    try {
-      const { user } = await createUserWithEmailAndPassword(auth, email, password);
-      await this.emailConfirmationLink(user);
-    } catch (error: unknown) {
-      if (readCode(error) !== 'auth/email-already-in-use') {
-        throw error;
-      }
-      await this.emailPasswordLink(email);
-    }
+    const { user } = await createUserWithEmailAndPassword(auth, email, password);
+    await this.emailConfirmationLink(user);
   }
 
   /** Firebase only sends the link for someone who knows the password. */
@@ -157,7 +145,7 @@ export class AuthService {
       await sendPasswordResetEmail(this.firebase.auth, email, this.emailSettings());
     } catch (error: unknown) {
       // Firebase only says so if the project lets it, and the site never does
-      if (readCode(error) !== 'auth/user-not-found') {
+      if ((error as { code?: string } | null)?.code !== 'auth/user-not-found') {
         throw error;
       }
     }

@@ -23,6 +23,7 @@ interface Problem {
 
 const MIN_PASSWORD_LENGTH = 8;
 const UNCONFIRMED = 'auth/unverified-email';
+const HAS_ACCOUNT = 'auth/email-already-in-use';
 
 const CANCELLED = 'Sign-in was cancelled. Click "Sign in with Google" to try again.';
 const NO_MATCH =
@@ -38,6 +39,9 @@ const ERROR_MESSAGES: Readonly<Partial<Record<string, string>>> = {
   'auth/invalid-credential': NO_MATCH,
   'auth/user-not-found': NO_MATCH,
   'auth/wrong-password': NO_MATCH,
+  [HAS_ACCOUNT]:
+    'You already have an account with this email address. Sign in with Google or your password, as ' +
+    'you did before. If you have no password or forgot it, choose "Forgot password?".',
   [UNCONFIRMED]:
     'Please confirm your email address first. Open the link that we sent you, then sign in.',
 };
@@ -163,17 +167,23 @@ export class LoginPage {
         case 'create':
           await this.authService.createPasswordAccount(email, password);
           this.announceConfirmationLink(email);
-          break;
+          this.step.set('signIn');
+          return;
         case 'forgot':
           await this.authService.emailPasswordLink(email);
-          this.passwordForm.password().value.set('');
           this.notice.set(
             `If there is an account for ${email}, we sent it a link. Open it to choose your ` +
               `password, then sign in here. ${CHECK_SPAM}`,
           );
+          this.returnToSignIn();
       }
-      this.step.set('signIn');
     });
+  }
+
+  /** Without the password from the form, which isn't the one of their account. */
+  private returnToSignIn(): void {
+    this.step.set('signIn');
+    this.passwordForm.password().value.set('');
   }
 
   protected resendConfirmationLink(): Promise<void> {
@@ -185,10 +195,9 @@ export class LoginPage {
     });
   }
 
-  /** Reads the same if the address had an account already, and the link is to choose a password. */
   private announceConfirmationLink(email: string): void {
     this.notice.set(
-      `We sent a link to ${email}. Open it to finish your account, then sign in here. ${CHECK_SPAM}`,
+      `We sent a link to ${email}. Open it to confirm your address, then sign in here. ${CHECK_SPAM}`,
     );
   }
 
@@ -216,6 +225,9 @@ export class LoginPage {
         text: ERROR_MESSAGES[code] ?? otherError,
       });
       this.canResend.update((canResend) => canResend || code === UNCONFIRMED);
+      if (code === HAS_ACCOUNT) {
+        this.returnToSignIn();
+      }
       this.notice.set(null);
     } finally {
       this.running.set(null);

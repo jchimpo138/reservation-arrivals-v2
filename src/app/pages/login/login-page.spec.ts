@@ -243,6 +243,23 @@ describe('LoginPage', () => {
     expect(signInWithPassword).not.toHaveBeenCalled();
   });
 
+  it('takes a guest who already has an account to the sign-in, and says so', async () => {
+    const { fixture, createPasswordAccount } = setup(() => Promise.resolve());
+    await fixture.whenStable();
+    const { details, email, password, enter, press, read } = findPasswordForm(fixture);
+    await press('Create an Account');
+    enter(email, 'guest@example.com');
+    enter(password, 'a good password');
+    await fixture.whenStable(); // Firebase never answers before the page has caught up
+    createPasswordAccount.mockRejectedValueOnce({ code: 'auth/email-already-in-use' });
+    await press('Create Account');
+    expect(read('[role="alert"]')).toContain('You already have an account');
+    expect(read('[type="submit"]')).toBe('Sign In');
+    expect(details.querySelector('h3')).toBeNull();
+    expect(email.value).toBe('guest@example.com');
+    expect(password.value).toBe(''); // Their account has another one, or none
+  });
+
   it('sends the link to confirm the address again to a guest who signs in too soon', async () => {
     const { fixture, resendConfirmationLink, signInWithPassword, navigateSpy } = setup(() =>
       Promise.reject({ code: 'auth/unverified-email' }),

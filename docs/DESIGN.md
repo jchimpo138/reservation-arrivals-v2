@@ -202,11 +202,11 @@ Tests are next to the code they cover. The integration tests are in `scripts/`.
   functions give it nothing. Who signs in too soon is told so, and can have the link sent again.
 - **A password only opens guest pages,** also for resort staff and admins. Someone who registered their address
   would only need them to click the link to confirm it once. With Google, there is no such email.
-- **Both ways lead to the same account.** A guest who used Google before keeps their trips when they choose a
-  password, and can go on using Google.
-- **The form never says whether an address has an account.** The answer is the same for a wrong password and an
-  unknown address, and for a new and an existing account. Creating an account that exists already sends its
-  owner a link to choose a password for that one.
+- **Both ways lead to the same account.** A guest who used Google before can add a password with **Forgot
+  password?**. They keep their trips, and can go on using Google.
+- **Only creating an account says whether an address has one,** and sends the guest to the sign-in. Hiding that
+  would confuse them and protect little, as Firebase's public API tells anyone. Signing in gives the same answer
+  for a wrong password and an unknown address, and so does asking for a new password.
 
 ### The resort and Admin pages
 

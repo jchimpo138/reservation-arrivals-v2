@@ -263,7 +263,7 @@ test('creates an account without Google, which opens once its address is confirm
   await expect(page.getByRole('article')).toHaveCount(1);
 });
 
-test('lets only the owner of an address choose its password, and never says who has an account', async ({
+test('tells a guest who has an account already, and lets only its owner choose a new password', async ({
   page,
   request,
 }) => {
@@ -284,21 +284,22 @@ test('lets only the owner of an address choose its password, and never says who 
   await signInWithPassword(page, email, 'not the guest');
   await expect(page.getByRole('alert')).toContainText('Please confirm your email address first.');
 
-  // The owner finds out by email only, both here and when creating the account
-  await askForLink('nobody@example.com');
-  expect(await readEmail(request, 'nobody@example.com')).toBeUndefined();
-  await askForLink(email);
-  const firstEmail = await readEmail(request, email);
-  expect(firstEmail?.requestType).toBe('PASSWORD_RESET');
+  // The owner can't create it again, and gets no email about that
   await page.getByRole('button', { name: 'Create an Account' }).click();
   await enterLogin(page, email, 'not their password yet');
   await page.getByRole('button', { name: 'Create Account' }).click();
-  await expect(page.getByRole('status')).toContainText(`We sent a link to ${email}.`);
-  const secondEmail = await readEmail(request, email);
-  expect(secondEmail?.requestType).toBe('PASSWORD_RESET');
-  expect(secondEmail).not.toEqual(firstEmail);
+  await expect(page.getByRole('alert')).toContainText('You already have an account');
+  await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
+  expect(await readEmail(request, email)).toBeUndefined();
 
-  await page.goto(`${secondEmail!.oobLink}&newPassword=chosen-by-the-owner`);
+  // Asking for a new password doesn't say who has an account
+  await askForLink('nobody@example.com');
+  expect(await readEmail(request, 'nobody@example.com')).toBeUndefined();
+  await askForLink(email);
+  const link = await readEmail(request, email);
+  expect(link?.requestType).toBe('PASSWORD_RESET');
+
+  await page.goto(`${link!.oobLink}&newPassword=chosen-by-the-owner`);
   await expect(page).toHaveURL(/\/login\?with=password$/);
   await signInWithPassword(page, email, 'not the guest');
   await expect(page.getByRole('alert')).toContainText("don't match");
