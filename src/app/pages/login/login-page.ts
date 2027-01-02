@@ -53,6 +53,8 @@ export class LoginPage {
       const code = (error as { code?: string })?.code ?? '';
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         this.errorMessage.set('Sign-in was cancelled. Click "Sign in with Google" to try again.');
+      } else if (code === 'auth/user-disabled') {
+        this.errorMessage.set('This account is disabled. Please contact your resort.');
       } else {
         this.errorMessage.set('Unable to complete Google sign-in right now. Please try again.');
       }

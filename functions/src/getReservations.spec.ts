@@ -65,6 +65,7 @@ describe('buildReservation', () => {
       hasUnconfirmedDetails: false,
       canCreateMagicLink: false,
       hasMagicLink: false,
+      account: 'active',
       flight: {
         flightNumber,
         arrivalDate,

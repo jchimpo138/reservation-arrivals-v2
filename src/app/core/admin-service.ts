@@ -6,6 +6,8 @@ import type {
   GetReservationsRequest,
   GetReservationsResponse,
   Reservation,
+  SetAccountDisabledRequest,
+  SetAccountDisabledResponse,
 } from '../../../shared/flight-info.schema';
 import { FIREBASE_SERVICES } from './firebase-client';
 
@@ -21,7 +23,7 @@ export type ReservationsPage = Readonly<Omit<GetReservationsResponse, 'reservati
   readonly items: readonly Reservation[];
 };
 
-/** What the Admin pages list. The server only answers to admins. */
+/** What the Admin pages list and change. The server only answers to admins. */
 @Service()
 export class AdminService {
   private readonly firebase = inject(FIREBASE_SERVICES);
@@ -38,6 +40,15 @@ export class AdminService {
   /** What happened lately to every guest's trips, newest first. */
   loadActivity(): Promise<AdminResult<ActivityLog>> {
     return this.load('getActivity', ({ entries }: GetActivityResponse) => ({ items: entries }));
+  }
+
+  /** Shuts the account that has this trip out, or lets it back in. Returns the legs of all its trips. */
+  async setAccountDisabled(legID: string, disabled: boolean): Promise<readonly string[]> {
+    const callable = httpsCallable<SetAccountDisabledRequest, SetAccountDisabledResponse>(
+      this.firebase.functions,
+      'setAccountDisabled',
+    );
+    return (await callable({ legID, disabled })).data.legIDs;
   }
 
   private async load<Response, Data>(

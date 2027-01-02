@@ -156,6 +156,17 @@ export interface CancelMagicLinksResponse {
   cancelled: number;
 }
 
+export interface SetAccountDisabledRequest {
+  /** Any trip of the account. */
+  legID: string;
+  disabled: boolean;
+}
+
+export interface SetAccountDisabledResponse {
+  /** Every trip of the account. */
+  legIDs: string[];
+}
+
 export interface RedeemMagicLinkRequest {
   code: string;
   confirmSwitch?: boolean;
@@ -232,6 +243,9 @@ export interface ResortArrivals {
 
 export type ReservationStatus = 'needs-info' | 'confirmed' | 'no-pickup' | 'past';
 
+/** What can be done with a guest's account. An admin's can't be disabled, so that nobody is locked out. */
+export type AccountState = 'active' | 'disabled' | 'admin';
+
 /** One leg of a guest's reservation, as the Admin page lists it. */
 export interface Reservation {
   name: string;
@@ -249,6 +263,7 @@ export interface Reservation {
   canCreateMagicLink: boolean;
   /** At least one link was made for it that wasn't cancelled, even if it no longer opens. */
   hasMagicLink: boolean;
+  account: AccountState;
   flight: ReservationFlight | null;
 }
 
@@ -295,7 +310,9 @@ export type ActivityType =
   | 'pickup_requested'
   | 'link_created'
   | 'link_opened'
-  | 'links_cancelled';
+  | 'links_cancelled'
+  | 'account_disabled'
+  | 'account_enabled';
 
 /** Something that happened to a trip. Has no comments, email addresses, account IDs or link codes. */
 export interface ActivityEntry {

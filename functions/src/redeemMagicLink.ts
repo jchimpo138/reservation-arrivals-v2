@@ -10,7 +10,7 @@ import {
 import { isOwnSignIn, OWN_LINK_CLAIM } from './accessibleResorts';
 import { isStayOver } from './activeTrip';
 import { newActivity } from './activity';
-import { isSessionActive, LINK_CLAIM } from './session';
+import { disabledAccountRef, isSessionActive, LINK_CLAIM } from './session';
 
 interface MagicLinkDoc {
   uid: string;
@@ -39,9 +39,12 @@ export const redeemMagicLink = onCall(async (request): Promise<RedeemMagicLinkRe
   const { uid, legID } = linkSnap.data() as MagicLinkDoc;
 
   // Uses the trip's current check-out date, so the link still fits if the stay is moved
-  const tripSnap = await db.collection('users').doc(uid).collection('trips').doc(legID).get();
+  const [tripSnap, disabledSnap] = await db.getAll(
+    db.collection('users').doc(uid).collection('trips').doc(legID),
+    disabledAccountRef(uid),
+  );
   const trip = tripSnap.data() as InternationalTripDoc | undefined;
-  if (!trip || isStayOver(trip)) {
+  if (!trip || isStayOver(trip) || disabledSnap.exists) {
     return { status: 'invalid_or_expired' };
   }
 

@@ -5,6 +5,7 @@ import { signIn } from './sign-in';
 const TRIP_TO_CONFIRM = '/trips/904295';
 const TRIP_WITH_LOST_REPLY = '/trips/906317';
 const GUEST_WITHOUT_FLIGHT = 'Naomi Adeyemi';
+const GUEST_TO_DISABLE = 'Dominic Fairley';
 
 const heading = (page: Page, name: string) => page.getByRole('heading', { name });
 const menu = (page: Page) => page.getByRole('navigation', { name: 'Main' }).locator('.nav-item');
@@ -79,6 +80,42 @@ test("opens a guest's trip with the magic link that an admin created, until it i
   await expect(heading(guest, 'Submit your arrival flight details')).toBeVisible();
   await guest.goto(link);
   await expect(heading(guest, 'Link unavailable')).toBeVisible();
+  await guest.close();
+});
+
+test('shuts out an account that an admin disabled, until it is enabled again', async ({
+  page,
+  browser,
+}) => {
+  await signIn(page, 'admin@example.com');
+  await page.goto('/admin');
+  await page.getByRole('button', { name: `Create Link for ${GUEST_TO_DISABLE}` }).click();
+  const link = await page.getByRole('textbox', { name: 'Magic link' }).inputValue();
+  await page.getByRole('button', { name: 'Close' }).click();
+  const guest = await browser.newPage();
+  await guest.goto(link);
+  await expect(heading(guest, 'Submit Flight Arrival Details')).toBeVisible();
+
+  const change = async (action: string, result: string) => {
+    const button = page.getByRole('button', { name: `${action} of ${GUEST_TO_DISABLE}` });
+    await button.click();
+    await page.getByRole('dialog').getByRole('button', { name: action }).click();
+    await expect(page.getByText(result)).toBeVisible();
+    await page.getByRole('button', { name: 'Close' }).click();
+  };
+  await change('Disable Account', 'The account is disabled.');
+  const row = page.getByRole('row').filter({ hasText: GUEST_TO_DISABLE });
+  await expect(row).toContainText('Account Disabled');
+  await expect(row.getByRole('button', { name: 'Enable Account' })).toBeFocused();
+  await guest.reload();
+  await expect(heading(guest, 'Submit your arrival flight details')).toBeVisible();
+  await guest.goto(link);
+  await expect(heading(guest, 'Link unavailable')).toBeVisible();
+
+  await change('Enable Account', 'The account is enabled.');
+  await guest.goto('/login');
+  await guest.goto(link);
+  await expect(heading(guest, 'Submit Flight Arrival Details')).toBeVisible();
   await guest.close();
 });
 

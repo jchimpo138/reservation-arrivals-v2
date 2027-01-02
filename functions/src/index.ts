@@ -14,5 +14,6 @@ export { getResortArrivals } from './getResortArrivals';
 export { getResorts } from './getResorts';
 export { redeemMagicLink } from './redeemMagicLink';
 export { refreshDemoGuests } from './refreshDemoGuests';
+export { setAccountDisabled } from './setAccountDisabled';
 export { setPickupDeclined } from './setPickupDeclined';
 export { submitFlightInfo } from './submitFlightInfo';

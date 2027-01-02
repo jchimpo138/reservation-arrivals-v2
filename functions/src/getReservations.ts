@@ -1,4 +1,10 @@
-import { getFirestore, type Query, type QuerySnapshot } from 'firebase-admin/firestore';
+import {
+  FieldPath,
+  getFirestore,
+  type Query,
+  type QueryDocumentSnapshot,
+  type QuerySnapshot,
+} from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import {
   filterReservations,
@@ -59,7 +65,8 @@ export function buildReservation(trip: InternationalTripDoc, today: string): Res
       (status === 'needs-info' || status === 'confirmed') &&
       trip.lastAttemptedFlightDetails !== null,
     canCreateMagicLink: !trip.flightDetails && status !== 'past',
-    hasMagicLink: false, // The trip itself doesn't say, so addMagicLinks fills this in
+    hasMagicLink: false, // The trip itself doesn't say, so addAccessInfo fills in these two
+    account: 'active',
     flight: flight && {
       flightNumber: flight.flightNumber,
       arrivalDate: flight.arrivalDate,
@@ -117,16 +124,42 @@ function listSections(trips: Query, { kind }: ReservationFilters, now: Date): Qu
 /** Firestore takes at most 30 values to look for at once. */
 const MAX_VALUES = 30;
 
-/** Adds which of the trips have magic links. */
-async function addMagicLinks(reservations: readonly Reservation[]): Promise<Reservation[]> {
-  const legIDs = reservations.map(({ legID }) => legID);
-  const parts = Array.from({ length: Math.ceil(legIDs.length / MAX_VALUES) }, (_, index) =>
-    legIDs.slice(index * MAX_VALUES, (index + 1) * MAX_VALUES),
+async function findByValues(
+  query: Query,
+  field: string | FieldPath,
+  values: readonly string[],
+): Promise<QueryDocumentSnapshot[]> {
+  const parts = Array.from({ length: Math.ceil(values.length / MAX_VALUES) }, (_, index) =>
+    values.slice(index * MAX_VALUES, (index + 1) * MAX_VALUES),
   );
-  const links = getFirestore().collection('magicLinks').select('legID');
-  const snaps = await Promise.all(parts.map((part) => links.where('legID', 'in', part).get()));
-  const linked = new Set(snaps.flatMap(({ docs }) => docs.map((doc) => doc.get('legID'))));
-  return reservations.map((trip) => ({ ...trip, hasMagicLink: linked.has(trip.legID) }));
+  const snaps = await Promise.all(parts.map((part) => query.where(field, 'in', part).get()));
+  return snaps.flatMap(({ docs }) => docs);
+}
+
+/** Adds which trips have magic links, and what can be done with the accounts that they belong to. */
+async function addAccessInfo(
+  reservations: readonly Reservation[],
+  uidOf: ReadonlyMap<string, string>,
+): Promise<Reservation[]> {
+  const db = getFirestore();
+  const legIDs = reservations.map(({ legID }) => legID);
+  const uids = [...new Set(legIDs.map((legID) => uidOf.get(legID)!))];
+  const [links, disabled, reviewers] = await Promise.all([
+    findByValues(db.collection('magicLinks').select('legID'), 'legID', legIDs),
+    findByValues(db.collection('disabledAccounts').select(), FieldPath.documentId(), uids),
+    findByValues(db.collection('reviewerClaims').select('claimedUid'), 'claimedUid', uids),
+  ]);
+  const linkedLegs = new Set(links.map((link) => link.get('legID')));
+  const disabledUids = new Set(disabled.map(({ id }) => id));
+  const reviewerUids = new Set(reviewers.map((reviewer) => reviewer.get('claimedUid')));
+  return reservations.map((reservation) => {
+    const uid = uidOf.get(reservation.legID)!;
+    return {
+      ...reservation,
+      hasMagicLink: linkedLegs.has(reservation.legID),
+      account: disabledUids.has(uid) ? 'disabled' : reviewerUids.has(uid) ? 'admin' : 'active',
+    };
+  });
 }
 
 /** The next trips that match the filters, one entry per leg, and where to go on after them. */
@@ -146,6 +179,7 @@ async function readPage(
   const sections = listSections(trips, filters, now);
 
   const reservations: Reservation[] = [];
+  const uidOf = new Map<string, string>(); // Only for here. The Admin page never gets account IDs
   let next = after.section < sections.length ? after : null;
   let tripsRead = 0;
   while (next && reservations.length < PAGE_SIZE && tripsRead < MAX_TRIPS_READ) {
@@ -156,6 +190,7 @@ async function readPage(
     const { docs }: QuerySnapshot = await rest.limit(PAGE_SIZE).get();
     const batch = docs.map((doc) => {
       const trip = doc.data() as InternationalTripDoc;
+      uidOf.set(trip.legID, doc.ref.parent.parent!.id);
       return buildReservation(trip, todayAt.get(trip.resortName)!);
     });
     reservations.push(...filterReservations(batch, filters));
@@ -167,7 +202,7 @@ async function readPage(
       next = section + 1 < sections.length ? { section: section + 1 } : null;
     }
   }
-  return { reservations: await addMagicLinks(reservations), next };
+  return { reservations: await addAccessInfo(reservations, uidOf), next };
 }
 
 /** The reservations at every resort, in parts. */

@@ -64,6 +64,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: 'Close' }).click();
       await page.getByRole('button', { name: 'Cancel Links' }).first().click();
       await check(page, 'Cancel Magic Links for');
+      await page.getByRole('button', { name: 'Keep Links' }).click();
+      await page.getByRole('button', { name: 'Disable Account' }).first().click();
+      await check(page, 'Disable Account of');
     });
   });
 }

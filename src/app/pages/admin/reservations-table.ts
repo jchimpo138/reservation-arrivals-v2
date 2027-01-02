@@ -18,6 +18,8 @@ export class ReservationsTable {
   readonly sort = model.required<ReservationSort>();
   readonly linkRequested = output<Reservation>();
   readonly cancelRequested = output<Reservation>();
+  /** To disable the guest's account, or enable it again. */
+  readonly accountRequested = output<Reservation>();
 
   private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
 

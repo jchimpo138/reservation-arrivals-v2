@@ -24,6 +24,7 @@ describe('AdminPage', () => {
     hasUnconfirmedDetails: false,
     canCreateMagicLink: true,
     hasMagicLink: false,
+    account: 'active',
     flight: null,
   };
   const reservations: Reservation[] = [
@@ -60,13 +61,14 @@ describe('AdminPage', () => {
     for (const result of results) {
       load.mockReturnValueOnce(Promise.resolve(result));
     }
+    const setAccountDisabled = vi.fn<AdminService['setAccountDisabled']>();
     const createMagicLink = vi.fn<MagicLinkService['createMagicLink']>();
     const cancelMagicLinks = vi.fn<MagicLinkService['cancelMagicLinks']>();
     TestBed.configureTestingModule({
       providers: [
         { provide: MagicLinkService, useValue: { createMagicLink, cancelMagicLinks } },
         provideRouter([]),
-        { provide: AdminService, useValue: { loadReservations: load } },
+        { provide: AdminService, useValue: { loadReservations: load, setAccountDisabled } },
         { provide: AuthService, useValue: { user } },
       ],
     });
@@ -94,6 +96,7 @@ describe('AdminPage', () => {
       load,
       createMagicLink,
       cancelMagicLinks,
+      setAccountDisabled,
       text,
       names,
       button,
@@ -305,7 +308,7 @@ describe('AdminPage', () => {
       const past: Reservation = { ...base, name: 'Dee Test', legID: '905200', status: 'past' };
       const { el } = await setup(page([...reservations, { ...past, canCreateMagicLink: false }]));
       const cells = [...el.querySelectorAll('tbody tr td:last-child')].map((cell) =>
-        cell.textContent!.replace(/\s+/g, ' ').trim(),
+        (cell.querySelector('.create-link')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
       );
       expect(cells).toEqual([
         'Create Link for Ana Test, leg 904218',
@@ -386,6 +389,60 @@ describe('AdminPage', () => {
       await inDialog('Close');
       expect(el.querySelector('.cancel-links')).toBeNull();
       expect(document.activeElement).toBe(el.querySelector('[role=region]'));
+    });
+
+    it('disables and enables the account behind all of its trips, except for an admin', async () => {
+      const [ana, ben, cai] = reservations;
+      const { fixture, el, setAccountDisabled, click, text } = await setup(
+        page([{ ...ana, hasMagicLink: true }, ben, { ...cai, account: 'admin' }]),
+      );
+      const rows = () =>
+        [...el.querySelectorAll('tbody tr')].map((row) =>
+          [
+            ...(row.textContent!.includes('Account Disabled') ? ['(disabled)'] : []),
+            ...[...row.querySelectorAll('button')].map((b) => b.firstChild!.textContent!.trim()),
+          ].join(', '),
+        );
+      const confirm = async () => {
+        el.querySelector<HTMLElement>('dialog .btn-primary')!.click();
+        await fixture.whenStable();
+      };
+      const before = [
+        'Create Link, Cancel Links, Disable Account',
+        'Disable Account',
+        'Create Link', // An admin's, which the server wouldn't disable
+      ];
+      expect(rows()).toEqual(before);
+
+      await click('Disable Account');
+      expect(text()).toContain('Disable Account of Ana Test');
+      await click('Go Back');
+      expect(setAccountDisabled).not.toHaveBeenCalled();
+
+      await click('Disable Account');
+      setAccountDisabled.mockRejectedValueOnce(new Error('Offline'));
+      await confirm();
+      expect(text()).toContain("Couldn't disable the account");
+      expect(rows()).toEqual(before);
+
+      // Ben's trip belongs to the same account
+      setAccountDisabled.mockResolvedValue(['904218', '904295', 'not-loaded']);
+      await confirm();
+      expect(setAccountDisabled).toHaveBeenLastCalledWith('904218', true);
+      expect(text()).toContain('The account is disabled.');
+      await click('Close');
+      expect(rows()).toEqual([
+        '(disabled), Cancel Links, Enable Account',
+        '(disabled), Enable Account',
+        'Create Link',
+      ]);
+
+      await click('Enable Account');
+      expect(text()).toContain('Enable Account of Ana Test');
+      await confirm();
+      expect(setAccountDisabled).toHaveBeenLastCalledWith('904218', false);
+      await click('Close');
+      expect(rows()).toEqual(before);
     });
 
     it('offers to cancel a link that was just created', async () => {

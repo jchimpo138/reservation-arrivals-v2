@@ -62,6 +62,8 @@ import {
   type RedeemMagicLinkRequest,
   type RedeemMagicLinkResponse,
   type ResortArrivals,
+  type SetAccountDisabledRequest,
+  type SetAccountDisabledResponse,
   type SetPickupDeclinedRequest,
   type SetPickupDeclinedResponse,
   type SubmitFlightInfoRequest,
@@ -158,6 +160,7 @@ async function expectGuestOnly(client: TestClient, ownLegID: string): Promise<vo
   for (const legID of [ownLegID, demoGuestLegIDs[0]]) {
     await expectPermissionDenied(() => createMagicLink(client, legID));
     await expectPermissionDenied(() => cancelMagicLinks(client, legID));
+    await expectPermissionDenied(() => setAccountDisabled(client, legID, true));
   }
 }
 
@@ -184,6 +187,19 @@ async function cancelMagicLinks(client: TestClient, legID: string): Promise<numb
     'cancelMagicLinks',
   );
   return (await callable({ legID })).data.cancelled;
+}
+
+/** Returns the legs of every trip of that account. */
+async function setAccountDisabled(
+  client: TestClient,
+  legID: string,
+  disabled: boolean,
+): Promise<string[]> {
+  const callable = httpsCallable<SetAccountDisabledRequest, SetAccountDisabledResponse>(
+    client.functions,
+    'setAccountDisabled',
+  );
+  return (await callable({ legID, disabled })).data.legIDs;
 }
 
 async function ensureTrips(client: TestClient, clientLocalDate?: string): Promise<boolean> {
@@ -2271,6 +2287,8 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       assert.equal(await wake(travelerClient, 'setPickupDeclined', choice), null);
       assert.equal(await wake(travelerClient, 'createMagicLink', { legID }), null);
       assert.equal(await wake(travelerClient, 'cancelMagicLinks', { legID }), null);
+      const disabling = { legID, disabled: true };
+      assert.equal(await wake(travelerClient, 'setAccountDisabled', disabling), null);
       assert.deepEqual((await tripRef.get()).data(), before);
 
       // Everything else is still refused
@@ -2289,6 +2307,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       'getReservations',
       'getResortArrivals',
       'getResorts',
+      'setAccountDisabled',
       'setPickupDeclined',
       'submitFlightInfo',
     ];
@@ -2441,6 +2460,150 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       const again = await open(await createMagicLink(admin, trip.legID), opened);
       assert.equal(await readOwnTrips(again), 1);
       await tripRef.delete();
+    });
+
+    describe('with the button on the Admin page', () => {
+      const [seeded] = buildSeedTrips(todayIso);
+      const LEGS = ['disabled-leg-1', 'disabled-leg-2'];
+      const GUEST_EMAIL = 'disabled.guest@example.com';
+      let admin: TestClient;
+
+      const addTrips = (uid: string, legIDs: string[]) =>
+        Promise.all(
+          legIDs.map((legID) =>
+            adminDb
+              .doc(`users/${uid}/trips/${legID}`)
+              .set({ ...seeded, legID, flightDetails: null }),
+          ),
+        );
+      const redeem = async (code: string) =>
+        (
+          await httpsCallable<RedeemMagicLinkRequest, RedeemMagicLinkResponse>(
+            unauthClient.functions,
+            'redeemMagicLink',
+          )({ code })
+        ).data;
+      const open = async (code: string, name: string) => {
+        const reply = await redeem(code);
+        assert.ok(reply.status === 'redeemed');
+        const client = createTestClient(name);
+        await signInWithCustomToken(client.auth, reply.customToken);
+        return client;
+      };
+      const readOwnTrips = async (client: TestClient) =>
+        (await getDocs(collection(client.db, 'users', client.auth.currentUser!.uid, 'trips'))).size;
+      const accountOf = async (legID: string) => {
+        const { reservations } = await getReservations(admin, { ...NO_FILTERS, search: legID });
+        return reservations.find((reservation) => reservation.legID === legID)?.account;
+      };
+
+      before(async () => {
+        admin = createTestClient('disabling-admin-client');
+        await signInWithGoogle(admin, TESTER_EMAIL);
+      });
+
+      it('shuts an account out of everything at once, until it is enabled again', async () => {
+        const guest = createTestClient('disabled-guest-client');
+        const uid = await signInWithGoogle(guest, GUEST_EMAIL);
+        await addTrips(uid, LEGS);
+        const code = await createMagicLink(admin, LEGS[0]);
+        const opened = await open(code, 'disabled-guest-link-client');
+        assert.equal(await accountOf(LEGS[1]), 'active');
+
+        // Logins count in whole seconds, so disabling has to happen in a later one
+        await new Promise((resolve) => setTimeout(resolve, 1_100));
+        assert.deepEqual((await setAccountDisabled(admin, LEGS[0], true)).sort(), LEGS);
+        for (const client of [guest, opened]) {
+          assert.deepEqual(await answersTo(client), allRefused);
+          // With the login token that they still have, which is good for an hour
+          await expectPermissionDenied(() => readOwnTrips(client));
+        }
+        await assert.rejects(
+          () => signInWithGoogle(createTestClient('disabled-guest-again'), GUEST_EMAIL),
+          { code: 'auth/user-disabled' },
+        );
+        assert.deepEqual(await redeem(code), { status: 'invalid_or_expired' });
+        await expectPermissionDenied(() => createMagicLink(admin, LEGS[1]));
+        assert.deepEqual(
+          [await accountOf(LEGS[0]), await accountOf(LEGS[1])],
+          ['disabled', 'disabled'],
+        );
+
+        // From any of its trips. Doing it twice changes nothing more
+        await setAccountDisabled(admin, LEGS[1], true);
+        await setAccountDisabled(admin, LEGS[1], false);
+        await setAccountDisabled(admin, LEGS[0], false);
+        assert.equal(await accountOf(LEGS[0]), 'active');
+        assert.deepEqual(await answersTo(guest), allRefused); // Has to sign in again
+        const back = createTestClient('enabled-guest-client');
+        assert.equal(await signInWithGoogle(back, GUEST_EMAIL), uid);
+        assert.equal(await readOwnTrips(back), 2);
+        assert.ok(!(await answersTo(back)).includes('functions/unauthenticated'));
+        assert.equal(await readOwnTrips(await open(code, 'enabled-guest-link-client')), 2);
+
+        const { entries } = await getActivity(admin);
+        assert.deepEqual(
+          entries
+            .filter(({ type, legID }) => type.startsWith('account_') && LEGS.includes(legID))
+            .map(({ type, legID }) => [type, legID]),
+          [
+            ['account_enabled', LEGS[1]],
+            ['account_disabled', LEGS[0]],
+          ],
+        );
+      });
+
+      it('also works for a guest who never signed in, and so has no login to disable', async () => {
+        const legID = 'never-signed-in-leg';
+        await addTrips('uid-never-signed-in', [legID]);
+        const code = await createMagicLink(admin, legID);
+        const openedBefore = await redeem(code);
+        assert.ok(openedBefore.status === 'redeemed');
+        assert.deepEqual(await setAccountDisabled(admin, legID, true), [legID]);
+        assert.equal(await accountOf(legID), 'disabled');
+        assert.deepEqual(await redeem(code), { status: 'invalid_or_expired' });
+
+        // Firebase Auth didn't know this account yet, so it still accepts the login
+        const late = createTestClient('late-sign-in-client');
+        await signInWithCustomToken(late.auth, openedBefore.customToken);
+        assert.deepEqual(await answersTo(late), allRefused);
+        await expectPermissionDenied(() => readOwnTrips(late));
+
+        await setAccountDisabled(admin, legID, false);
+        assert.equal(await readOwnTrips(await open(code, 'first-sign-in-client')), 1);
+      });
+
+      it("refuses guests, staff, bad input and every admin's account, so no admin is locked out", async () => {
+        const staffEmail = 'disabling.staff@example.com';
+        await adminDb
+          .doc(`resortStaff/${sha256Hex(staffEmail)}`)
+          .set({ resortName: seeded.resortName });
+        const staff = createTestClient('disabling-staff-client');
+        await signInWithGoogle(staff, staffEmail);
+        for (const client of [staff, travelerClient]) {
+          await expectPermissionDenied(() => setAccountDisabled(client, LEGS[0], true));
+        }
+        await expectPermissionDenied(() => setAccountDisabled(admin, 'no-such-leg', true));
+        const callable = httpsCallable(admin.functions, 'setAccountDisabled');
+        for (const request of [{ legID: LEGS[0] }, { legID: '../x', disabled: true }]) {
+          await assert.rejects(() => callable(request), { code: 'functions/invalid-argument' });
+        }
+
+        // The tester's own trips, and someone who was put on the list after getting a trip
+        await ensureTrips(admin);
+        const [own] = buildSeedTrips(todayIso, undefined, 93);
+        assert.equal(await accountOf(own.legID), 'admin');
+        const late = createTestClient('late-admin-client');
+        const lateEmail = 'late.admin@example.com';
+        await addTrips(await signInWithGoogle(late, lateEmail), ['late-admin-leg']);
+        await adminDb.doc(`reviewerClaims/${sha256Hex(lateEmail)}`).set({ guestNumber: 95 });
+        for (const legID of [own.legID, 'late-admin-leg']) {
+          await assert.rejects(() => setAccountDisabled(admin, legID, true), {
+            code: 'functions/failed-precondition',
+          });
+        }
+        assert.equal((await getResortNames(admin)).length, RESORTS.length);
+      });
     });
   });
 

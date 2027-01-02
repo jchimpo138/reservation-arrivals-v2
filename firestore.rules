@@ -71,6 +71,13 @@ rules_version = '2';
 // A link can be opened again through its trip's departureDate. Cancelling it deletes the document, which
 // also ends the logins that it gave, as their tokens name it in the claim 'link'
 //
+// Collection: disabledAccounts (server-only)
+// Document ID: {uid} (Firebase Authentication UID)
+// Exists for as long as an admin has an account disabled, which the rules below and the functions check
+// Fields:
+//   - disabledBy: string (required) - UID of the admin who did it
+//   - disabledAt: timestamp (required) - when they did
+//
 // Collection: reviewerClaims (server-only)
 // Document ID: {emailHash} (64-char hex SHA-256 hash of normalized reviewer email)
 // A reviewer is an admin: the functions also give them every resort's arrivals and reservations
@@ -124,8 +131,14 @@ service cloud.firestore {
         || exists(/databases/$(database)/documents/magicLinks/$(request.auth.token.link));
     }
 
+    // A login token is good for an hour, also after its account was disabled
+    function isAccountDisabled() {
+      return exists(/databases/$(database)/documents/disabledAccounts/$(request.auth.uid));
+    }
+
     function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId && isLinkActive();
+      return isAuthenticated() && request.auth.uid == userId
+        && isLinkActive() && !isAccountDisabled();
     }
 
     // ===============================================================
@@ -155,6 +168,10 @@ service cloud.firestore {
     // ===============================================================
 
     match /magicLinks/{tokenHash} {
+      allow read, write: if false;
+    }
+
+    match /disabledAccounts/{uid} {
       allow read, write: if false;
     }
 

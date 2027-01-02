@@ -161,6 +161,18 @@ describe('LoginPage', () => {
     expect(navigateSpy).not.toHaveBeenCalled();
   });
 
+  it('says so when the account is disabled, as trying again would not help', async () => {
+    const { fixture, navigateSpy } = setup(() => Promise.reject({ code: 'auth/user-disabled' }));
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelector('button')!.click();
+    await fixture.whenStable();
+
+    expect(el.textContent).toContain('This account is disabled.');
+    expect(el.textContent).not.toContain('Please try again');
+    expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
   it('displays generic sign-in error and re-enables button on failure', async () => {
     const { fixture } = setup(() => Promise.reject(new Error('network')));
     await fixture.whenStable();

@@ -24,7 +24,7 @@ describe('waking up functions', () => {
 
   it('works for every function that the website wakes, without signing in', async () => {
     const { redeemMagicLink, refreshDemoGuests, ...woken } = functions;
-    assert.equal(Object.keys(woken).length, 9);
+    assert.equal(Object.keys(woken).length, 10);
     for (const [name, { run }] of Object.entries(woken)) {
       assert.equal(await run(requestWith({ wakeUp: true })), null, name);
     }

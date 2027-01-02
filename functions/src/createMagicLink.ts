@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { getFirestore, Timestamp, type DocumentReference } from 'firebase-admin/firestore';
+import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import {
   validateLegId,
@@ -9,10 +9,12 @@ import {
 import { readAccess, type Access } from './accessibleResorts';
 import { isStayOver } from './activeTrip';
 import { newActivity } from './activity';
+import { findTrip } from './findTrip';
+import { disabledAccountRef } from './session';
 import { wakeable } from './wakeable';
 
 interface LinkableTrip {
-  readonly ref: DocumentReference;
+  readonly uid: string;
   readonly trip: InternationalTripDoc;
   readonly createdBy: 'admin' | 'resort';
 }
@@ -20,7 +22,7 @@ interface LinkableTrip {
 /**
  * The trip, if the caller may make a link to ask for its flight: an admin for any guest without a
  * confirmed one, and staff for those that their resort is waiting for. Guests are sent their links
- * and can't make any.
+ * and can't make any. A disabled account couldn't open it.
  */
 async function readLinkableTrip(
   { role, resorts }: Access,
@@ -29,22 +31,17 @@ async function readLinkableTrip(
   if (role === 'guest') {
     return null;
   }
-  const { docs } = await getFirestore()
-    .collectionGroup('trips')
-    .where('legID', '==', legID)
-    .limit(2)
-    .get();
-  // A leg belongs to one guest. If two ever shared one, the link could open the wrong account
-  if (docs.length !== 1) {
+  const found = await findTrip(legID);
+  if (!found || (await disabledAccountRef(found.uid).get()).exists) {
     return null;
   }
-  const trip = docs[0].data() as InternationalTripDoc;
+  const { trip, uid } = found;
   const mayAsk =
     !trip.flightDetails &&
     !isStayOver(trip) &&
     resorts.some(({ name }) => name === trip.resortName) &&
     (role === 'admin' || !trip.pickupDeclined);
-  return mayAsk ? { ref: docs[0].ref, trip, createdBy: role } : null;
+  return mayAsk ? { uid, trip, createdBy: role } : null;
 }
 
 export const createMagicLink = onCall(
@@ -72,13 +69,13 @@ export const createMagicLink = onCall(
     const rawCode = randomBytes(32).toString('base64url');
     const tokenHash = createHash('sha256').update(rawCode, 'utf8').digest('hex');
 
-    const { ref, trip, createdBy } = linkable;
+    const { uid, trip, createdBy } = linkable;
     const db = getFirestore();
     const createdAt = Timestamp.now();
     await db
       .batch()
       .set(db.collection('magicLinks').doc(tokenHash), {
-        uid: ref.parent.parent!.id,
+        uid,
         legID,
         createdBy: access.uid,
         createdAt,

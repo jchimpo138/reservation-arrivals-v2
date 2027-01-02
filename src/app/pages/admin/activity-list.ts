@@ -21,6 +21,8 @@ export const ACTIVITY_LOOKS: Record<ActivityType, ActivityLook> = {
   link_created: { label: 'Magic Link Created', badge: 'badge-pending' },
   link_opened: { label: 'Magic Link Opened', badge: 'badge-pending' },
   links_cancelled: { label: 'Magic Links Cancelled', badge: 'badge-pending' },
+  account_disabled: { label: 'Account Disabled', badge: 'badge-danger' },
+  account_enabled: { label: 'Account Enabled', badge: 'badge-confirmed' },
 };
 
 export const ACTIVITY_CHOICES = Object.entries(ACTIVITY_LOOKS).map(([value, { label }]) => ({

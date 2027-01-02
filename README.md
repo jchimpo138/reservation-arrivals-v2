@@ -57,6 +57,7 @@ guest's trips, magic links, the resort's arrivals and the Admin pages.
 - Search, filter and sort every reservation at every resort
 - Follow what happened to each trip in the **Activity Log**
 - Cancel the magic links of a trip, which also signs out whoever opened one
+- Disable a guest's account, which shuts it out of the whole site, and enable it again
 
 **When something goes wrong**
 
@@ -70,7 +71,8 @@ guest's trips, magic links, the resort's arrivals and the Admin pages.
 - The browser can't write to the database. Every change goes through a function that checks the input again
 - The service token stays in Secret Manager, and the browser never sees it
 - Guests, resort staff and admins each see only their part, checked on the server at every request
-- A disabled account or a revoked login is refused at the next request, not when its login token runs out
+- A disabled account or a revoked login is refused at the next request, not when its login token runs out.
+  An admin's account can't be disabled on the site, so no admin can lock out another
 - Firestore holds magic links and email addresses only as hashes
 - Each trip allows at most 10 submissions an hour, which protects the reservation service from being flooded
 - A restrictive Content Security Policy and other security headers protect the live site

@@ -29,7 +29,8 @@
         [reservations]="shown()"
         [(sort)]="sort"
         (linkRequested)="linkFor.set($event)"
-        (cancelRequested)="cancelFor.set($event)"
+        (cancelRequested)="askToCancelLinks($event)"
+        (accountRequested)="askAboutAccount($event)"
       />
     }
     @if (pages.status() === 'failed') {
@@ -67,11 +68,11 @@
     @if (linkFor(); as reservation) {
       <app-magic-link-dialog [trip]="reservation" (closed)="closeLink(reservation)" />
     }
-    @if (cancelFor(); as reservation) {
-      <app-cancel-links-dialog
-        [trip]="reservation"
-        (cancelled)="pages.update(reservation.legID, { hasMagicLink: false })"
-        (closed)="closeCancel()"
+    @if (toConfirm(); as asked) {
+      <app-confirm-dialog
+        [trip]="asked.reservation"
+        [confirmation]="asked.confirmation"
+        (closed)="closeConfirm()"
       />
     }
   }

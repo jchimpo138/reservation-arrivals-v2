@@ -1,0 +1,26 @@
+@let guest = trip();
+@let texts = confirmation();
+<dialog #dialog aria-labelledby="confirm-heading" (close)="closed.emit()">
+  <h2 id="confirm-heading">{{ texts.heading }} {{ guest.name }}</h2>
+  <p class="sub">
+    {{ guest.resortName }}, {{ guest.checkInDate | date: 'MMM d, y' }} –
+    {{ guest.checkOutDate | date: 'MMM d, y' }}
+  </p>
+  @if (state() !== 'done') {
+    <p>{{ texts.question }}</p>
+  }
+  <p class="result" role="status">{{ state() === 'done' ? texts.done : '' }}</p>
+  @if (state() === 'failed') {
+    <p class="banner banner-danger" role="alert">{{ texts.failed }}</p>
+  }
+  <div class="actions">
+    @if (state() !== 'done') {
+      <button type="button" class="btn btn-primary" (click)="confirm()">
+        {{ state() === 'busy' ? texts.busy : texts.confirm }}
+      </button>
+    }
+    <button #closeButton type="button" class="btn btn-secondary" autofocus (click)="close()">
+      {{ state() === 'done' ? 'Close' : texts.keep }}
+    </button>
+  </div>
+</dialog>

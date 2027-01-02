@@ -60,9 +60,8 @@ describe('WakeUpService', () => {
 
     vi.setSystemTime(Date.now() + 60 * 60_000);
     service.wakeFor('admin');
-    expect(await takeWoken(7)).toEqual(
-      [...guest, ...resort, 'cancelMagicLinks', 'getActivity', 'getReservations'].sort(),
-    );
+    const admin = ['cancelMagicLinks', 'getActivity', 'getReservations', 'setAccountDisabled'];
+    expect(await takeWoken(8)).toEqual([...guest, ...resort, ...admin].sort());
   });
 
   it('wakes a function again only after five minutes', async () => {

@@ -54,8 +54,10 @@ export async function readAccess(request: CallableRequest): Promise<Access> {
 }
 
 /** Refuses everyone but reviewers, the only ones who may see all reservations. */
-export async function requireReviewer(request: CallableRequest): Promise<void> {
-  if ((await readAccess(request)).role !== 'admin') {
+export async function requireReviewer(request: CallableRequest): Promise<Access> {
+  const access = await readAccess(request);
+  if (access.role !== 'admin') {
     throw new HttpsError('permission-denied', 'This account has no access to all reservations.');
   }
+  return access;
 }

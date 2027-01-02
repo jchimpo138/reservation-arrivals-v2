@@ -25,7 +25,7 @@ export interface ReservationPages {
   /** Loads the next page, or tries again if that failed. */
   loadMore(): void;
   /** Shows what this page itself changed, without loading the list again. */
-  update(legID: string, changes: Partial<Reservation>): void;
+  update(legIDs: readonly string[], changes: Partial<Reservation>): void;
 }
 
 /**
@@ -98,14 +98,17 @@ export function createReservationPages(
         request.set({ filters: search(), after });
       }
     },
-    update: (legID, changes) => {
-      const trip = known().trips.get(legID);
-      if (trip) {
-        known.update((list) => ({
-          ...list,
-          trips: addTrips(list.trips, [{ ...trip, ...changes }]),
-        }));
-      }
+    update: (legIDs, changes) => {
+      known.update(({ trips, next }) => {
+        const changed = [...trips.values()].filter(({ legID }) => legIDs.includes(legID));
+        return {
+          trips: addTrips(
+            trips,
+            changed.map((trip) => ({ ...trip, ...changes })),
+          ),
+          next,
+        };
+      });
     },
   };
 }

@@ -102,6 +102,7 @@ Activity Log too. [Sending flight details](#sending-flight-details) has the reas
 | `setPickupDeclined` | Records that a guest doesn't need a pickup, or changed their mind |
 | `createMagicLink`, `redeemMagicLink` | Create and open sign-in links that work through check-out day |
 | `cancelMagicLinks` | Cancels every link of a trip and ends the logins they gave, for admins only |
+| `setAccountDisabled` | Shuts a guest's account out of the site or lets it back in, for admins only |
 | `ensureReviewerTrips` | Creates demo trips at sign-in: six for an authorized reviewer, none for resort staff, one for any other visitor |
 | `getResorts` | Says whether the signed-in account is a guest, resort staff or an admin, and which resorts it may open |
 | `getResortArrivals` | Returns one of those resorts' upcoming pickups, the guests still missing flight details and those who need no pickup |
@@ -182,14 +183,15 @@ Tests are next to the code they cover. The integration tests are in `scripts/`.
   the day after check-in. Nobody is listed after check-out day, so a flight that lands late that day leaves
   the page at midnight.
 - **Admin lists every trip at every resort,** to search by name or number, filter by resort and status,
-  and sort by any column except Magic Link. The browser does that itself, so it responds at once.
+  and sort by any column except Actions. The browser does that itself, so it responds at once.
 - **Admin loads 100 trips at a time,** starting with the soonest check-out. Stays that are over come last. If
   there are more, the server also looks through the rest for every search and filter. It reads at most 1,000
   trips per request, so a rare match in a very long list can take another click on **Load More**. Sorting only
   covers the trips that are loaded, and the page says so.
 - **The Activity Log in Admin shows what happened to each trip:** flights confirmed, changed, not confirmed
-  or failed, with the reason, the hourly limit reached, pickups turned down or wanted again, and magic links
-  created, opened and cancelled. It shows the newest 200 entries, and only reads the trips that changed last.
+  or failed, with the reason, the hourly limit reached, pickups turned down or wanted again, magic links
+  created, opened and cancelled, and accounts disabled and enabled. It shows the newest 200 entries, and only
+  reads the trips that changed last.
   A change has the time of what it changed as well.
 - **The log never holds comments, email addresses or link codes.** An entry is saved in the same step as the
   change it describes, so neither exists without the other. Only an opened link is logged separately, so that
@@ -221,8 +223,15 @@ Tests are next to the code they cover. The integration tests are in `scripts/`.
   write goes through a function that checks the input again.
 - **A disabled account or a revoked login is refused at once.** A login token is good for an hour, whatever
   happens to its account, so every function also asks Firebase Auth whether the login still counts. If there is
-  no answer, nobody gets in. Security rules can't ask that, so such an account can still read its own trips
-  until the hour is over.
+  no answer, nobody gets in. Security rules can't ask that, so **Disable Account** in Admin also saves a record
+  that they check. An account that was disabled in the Firebase console instead has no such record, and can
+  still read its own trips until the hour is over.
+- **Disabling an account covers all its trips** and every way in: Google, magic links and logins that are open
+  already. The trips and their pickups stay as they are, and enabling the account lets the guest sign in again.
+  Only the links that were cancelled stay that way. A page that is open already can show the trips until it is
+  reloaded.
+- **An admin's account can't be disabled on the site,** so admins can't lock out each other or themselves.
+  Resort staff have no trips, so they aren't in the list either. That takes the Firebase console.
 - **Firestore holds magic links and email addresses only as SHA-256 hashes.** Firebase Auth keeps the address
   of everyone who has signed in, as it does for any app. A link's code comes after the `#`, which browsers
   never send, so it can't end up in a server's logs either.

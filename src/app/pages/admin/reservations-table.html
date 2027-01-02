@@ -26,7 +26,7 @@
             </button>
           </th>
         }
-        <th scope="col" class="plain">Magic Link</th>
+        <th scope="col" class="plain">Actions</th>
       </tr>
     </thead>
     <tbody>
@@ -53,6 +53,9 @@
                 {{ reservation.flight ? 'Change sent' : 'Sent' }} but not confirmed
               </span>
             }
+            @if (reservation.account === 'disabled') {
+              <span class="badge badge-danger disabled">Account Disabled</span>
+            }
           </td>
           <td class="date">
             @if (reservation.flight; as flight) {
@@ -71,7 +74,7 @@
             }
           </td>
           <td>
-            @if (reservation.canCreateMagicLink) {
+            @if (reservation.canCreateMagicLink && reservation.account !== 'disabled') {
               <button
                 type="button"
                 class="btn btn-secondary create-link"
@@ -89,6 +92,17 @@
               >
                 Cancel Links
                 <span class="sr-only">for {{ reservation.name }}, leg {{ reservation.legID }}</span>
+              </button>
+            }
+            <!-- One button for both, so that keyboard focus stays on it when the account changes -->
+            @if (reservation.account !== 'admin') {
+              <button
+                type="button"
+                class="account-button"
+                (click)="accountRequested.emit(reservation)"
+              >
+                {{ reservation.account === 'disabled' ? 'Enable Account' : 'Disable Account' }}
+                <span class="sr-only">of {{ reservation.name }}, leg {{ reservation.legID }}</span>
               </button>
             }
           </td>

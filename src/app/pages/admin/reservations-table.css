@@ -59,6 +59,30 @@ thead .plain {
   margin-top: 0.35rem;
 }
 
+/* Quieter than the others, as it is on nearly every row and seldom needed */
+.account-button {
+  display: block;
+  width: 100%;
+  min-height: 1.75rem;
+  margin-top: 0.2rem;
+  padding: 0.2rem 0.4rem;
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+  font-size: 0.82rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  white-space: nowrap;
+}
+
+.account-button:hover {
+  color: var(--ink-strong);
+}
+
+.disabled {
+  margin-top: 0.3rem;
+}
+
 .status-needs-info {
   background: var(--status-action-bg);
   color: var(--status-action-ink);
