@@ -254,6 +254,22 @@ describe('TripsService (real state machine)', () => {
     expect(service.trips()).toEqual([]);
   });
 
+  it('starts over when the same guest opens a link to another of their trips', () => {
+    const { service, userSignal, dataSource, unsubscribeSpy, emitSnapshot } = setup();
+    userSignal.set({ uid: 'u-two-links' } as User);
+    TestBed.tick();
+    emitSnapshot({ trips: [sampleTrips[0]], fromCache: false });
+    expect(service.status()).toBe('ready');
+
+    userSignal.set({ uid: 'u-two-links' } as User);
+    expect(service.status()).toBe('loading'); // Or the page of the new trip would find it missing
+    TestBed.tick();
+    expect(unsubscribeSpy).toHaveBeenCalledOnce();
+    expect(dataSource.subscribeActiveTrips).toHaveBeenCalledTimes(2);
+    emitSnapshot({ trips: [sampleTrips[1]], fromCache: false });
+    expect(service.trips().map(({ legID }) => legID)).toEqual([sampleTrips[1].legID]);
+  });
+
   it('carries on with live updates when signing out fails', () => {
     const { service, userSignal, dataSource, unsubscribeSpy, emitSnapshot, pauseForSignOut } =
       setup();

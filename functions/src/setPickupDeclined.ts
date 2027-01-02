@@ -3,7 +3,7 @@ import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { validateLegId, type SetPickupDeclinedResponse } from '../../shared/flight-info.schema';
 import { isSubmissionRunning, readActiveTrip } from './activeTrip';
 import { newActivity } from './activity';
-import { requireSession } from './session';
+import { ownTripRef, requireSession } from './session';
 import { SITE_ORIGINS } from './siteOrigins';
 import { wakeable } from './wakeable';
 
@@ -14,7 +14,7 @@ import { wakeable } from './wakeable';
 export const setPickupDeclined = onCall(
   { cors: SITE_ORIGINS },
   wakeable(async (request): Promise<SetPickupDeclinedResponse> => {
-    const { uid } = await requireSession(request);
+    const session = await requireSession(request);
 
     const rawData =
       typeof request.data === 'object' && request.data !== null
@@ -27,7 +27,7 @@ export const setPickupDeclined = onCall(
     }
 
     const db = getFirestore();
-    const tripRef = db.doc(`users/${uid}/trips/${legCheck.legID}`);
+    const tripRef = ownTripRef(session, legCheck.legID);
     return db.runTransaction<SetPickupDeclinedResponse>(async (tx) => {
       const trip = await readActiveTrip(tx, tripRef);
       const nowMs = Date.now();

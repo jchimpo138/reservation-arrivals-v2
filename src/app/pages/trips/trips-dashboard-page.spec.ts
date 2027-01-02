@@ -21,6 +21,7 @@ describe('TripsDashboardPage', () => {
     initialStatus: TripsLoadStatus,
     initialTrips: InternationalTripDoc[],
     displayName: string | null = null,
+    linkedLegID: string | null = null,
   ) {
     const status = signal<TripsLoadStatus>(initialStatus);
     const trips = signal<InternationalTripDoc[]>(initialTrips);
@@ -34,7 +35,13 @@ describe('TripsDashboardPage', () => {
       imports: [TripsDashboardPage],
       providers: [
         provideRouter([]),
-        { provide: AuthService, useValue: { user: signal({ displayName } as User) } },
+        {
+          provide: AuthService,
+          useValue: {
+            user: signal({ displayName } as User),
+            readLinkedLegID: async () => linkedLegID,
+          },
+        },
         {
           provide: TripsService,
           useValue: {
@@ -61,6 +68,19 @@ describe('TripsDashboardPage', () => {
     const fixture = TestBed.createComponent(TripsDashboardPage);
     return { fixture, retry, navigateSpy };
   }
+
+  it('says why a magic link only shows one trip, and nothing of the sort after Google sign-in', async () => {
+    const [trip] = buildSeedTrips(localToday);
+    for (const linkedLegID of [trip.legID, null]) {
+      const { fixture } = setup('ready', [trip], null, linkedLegID);
+      await fixture.whenStable();
+      const hint = (fixture.nativeElement as HTMLElement).querySelector('.banner-info');
+      expect(hint?.textContent?.includes('only shows the trip it was made for') ?? false).toBe(
+        linkedLegID !== null,
+      );
+      TestBed.resetTestingModule();
+    }
+  });
 
   it('renders Group 1 above Group 2, preserves confirmed summary on draft edits, and displays sticky uncertainty pill', async () => {
     const [trip1, trip2, trip3] = buildSeedTrips(localToday);

@@ -201,14 +201,16 @@ Tests are next to the code they cover. The integration tests are in `scripts/`.
 
 - **Staff can ask a guest for their flight with a magic link,** as long as none is confirmed: admins for
   every guest, and resort staff for those their resort is waiting for. The demo shows the link instead of
-  sending it. In production the button would email it to the address on file, and staff would never see
-  it, because it opens the guest's whole account.
+  sending it. In production the button would email it to the address on file, and staff would never see it.
 - **A magic link goes straight to its trip,** and only asks first if another account is signed in.
-- **A magic link opens the guest's whole account on purpose,** so that they can see all their upcoming trips,
-  just like with Google sign-in. The tradeoff is that anyone they share it with gets the same access, so an
-  admin can cancel a trip's links.
-- **Cancelling a link also ends the logins it gave.** Each of them names its link, and the functions and the
-  security rules check that the link still exists. Renewing the login doesn't help. A page that is open already
+- **A magic link only opens the trip it was made for.** Whoever made it or was sent it can't use it to see the
+  guest's stays at other resorts. Its login names that trip, and the functions and the security rules refuse
+  every other one. The tradeoff is that a guest with several trips needs Google sign-in to see them together,
+  and **My Flights** says so. A guest who had signed in with Google already keeps all their trips.
+- **Opening another link switches to its trip,** also in the tabs that are open already.
+- **Logins from before links were tied to a trip count no more.** Opening the same link again gives a new one.
+- **Cancelling a link also ends the logins it gave.** Each of them names its link as well, and the functions and
+  the security rules check that it still exists. Renewing the login doesn't help. A page that is open already
   can show the trips until it is reloaded, but nothing can be sent from it. The guest's own Google sign-in goes
   on working, also in a browser where they opened the link while signed in.
 - **Cancelling covers all links of a trip,** because nobody can tell them apart: only their hashes are stored.

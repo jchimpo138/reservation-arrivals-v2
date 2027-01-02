@@ -141,6 +141,11 @@ async function signInWithGoogle(client: TestClient, email: string, name?: string
   return (await signInWithCredential(client.auth, credential)).user.uid;
 }
 
+/** Whether the signed-in account has that trip. Fails if it may not know. */
+async function readTrip({ auth, db }: TestClient, legID: string): Promise<boolean> {
+  return (await getDoc(doc(db, 'users', auth.currentUser!.uid, 'trips', legID))).exists();
+}
+
 /** The names of the resorts that the signed-in account may open. */
 async function getResortNames(client: TestClient): Promise<string[]> {
   const callable = httpsCallable<void, GetResortsResponse>(client.functions, 'getResorts');
@@ -1167,6 +1172,15 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         assert.equal(cred.user.uid, TRAVELER_UID);
       }
 
+      // A login from before links were tied to a trip doesn't say which one it is for
+      const oldLogin = createTestClient('old-link-login-client');
+      await signInWithCustomToken(
+        oldLogin.auth,
+        await adminAuth.createCustomToken(TRAVELER_UID, { ownLink: false }),
+      );
+      await expectPermissionDenied(() => readTrip(oldLogin, '904218'));
+      await assert.rejects(() => getResortNames(oldLogin), { code: 'functions/unauthenticated' });
+
       // The same link opens again through check-out day, and follows a stay that is moved
       const statusWithCheckOut = async (daysFromToday: number) => {
         await tripRef.update({
@@ -1192,6 +1206,89 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       } finally {
         await tripRef.update({ departureDate, flightDetails });
       }
+    });
+
+    it('opens only the trip that a link was made for, unless the guest had signed in already', async () => {
+      const LEGS = ['linked-leg-1', 'linked-leg-2'];
+      const admin = createTestClient('linked-admin-client');
+      await adminDb.doc(`reviewerClaims/${sha256Hex(LINK_ADMIN_EMAIL)}`).set({ guestNumber: 91 });
+      await signInWithGoogle(admin, LINK_ADMIN_EMAIL);
+      const guest = createTestClient('linked-guest-client');
+      const uid = await signInWithGoogle(guest, 'linked.guest@example.com');
+      const [seeded] = buildSeedTrips(todayIso);
+      const tripRefs = LEGS.map((legID) => adminDb.doc(`users/${uid}/trips/${legID}`));
+      await Promise.all(
+        tripRefs.map((ref, index) =>
+          ref.set({ ...seeded, legID: LEGS[index], flightDetails: null }),
+        ),
+      );
+      const codes = [await createMagicLink(admin, LEGS[0]), await createMagicLink(admin, LEGS[1])];
+
+      const open = async (code: string, client: TestClient) => {
+        const redeem = httpsCallable<RedeemMagicLinkRequest, RedeemMagicLinkResponse>(
+          client.functions,
+          'redeemMagicLink',
+        );
+        const reply = (await redeem({ code })).data;
+        assert.ok(reply.status === 'redeemed');
+        await signInWithCustomToken(client.auth, reply.customToken);
+      };
+      const listTrips = (client: TestClient) =>
+        getDocs(
+          query(
+            collection(client.db, 'users', uid, 'trips'),
+            where('departureDate', '>=', todayIso),
+          ),
+        );
+      const choosePickup = (client: TestClient, legID: string) =>
+        httpsCallable<SetPickupDeclinedRequest, SetPickupDeclinedResponse>(
+          client.functions,
+          'setPickupDeclined',
+        )({ legID, pickupDeclined: true });
+      const sendFlight = (client: TestClient, legID: string) =>
+        httpsCallable<SubmitFlightInfoRequest, SubmitFlightInfoResponse>(
+          client.functions,
+          'submitFlightInfo',
+        )({
+          legID,
+          flightDetails: {
+            airline: 'Delta Air Lines',
+            arrivalDate: seeded.arrivalDate,
+            arrivalTime: '14:30',
+            flightNumber: 'DL1482',
+            numOfGuests: 1,
+          },
+        });
+      const expectOnly = async (client: TestClient, own: string, other: string) => {
+        assert.equal(await readTrip(client, own), true);
+        await expectPermissionDenied(() => readTrip(client, other));
+        await expectPermissionDenied(() => listTrips(client));
+        await expectPermissionDenied(() => getDoc(doc(client.db, 'users', uid)));
+        await expectPermissionDenied(() => sendFlight(client, other));
+        await expectPermissionDenied(() => choosePickup(client, other));
+      };
+
+      const opened = createTestClient('linked-opened-client');
+      await open(codes[0], opened);
+      await expectOnly(opened, LEGS[0], LEGS[1]);
+      await opened.auth.currentUser!.getIdToken(true); // Renewing the login doesn't widen it
+      await expectOnly(opened, LEGS[0], LEGS[1]);
+      assert.equal((await sendFlight(opened, LEGS[0])).data.outcome, 'submitted');
+      assert.equal((await choosePickup(opened, LEGS[0])).data.outcome, 'saved');
+      const other = (await tripRefs[1].get()).data() as InternationalTripDoc;
+      assert.deepEqual([other.flightDetails, other.pickupDeclined], [null, false]);
+
+      // The link to the other trip opens that one instead
+      await open(codes[1], opened);
+      await expectOnly(opened, LEGS[1], LEGS[0]);
+
+      // Once the trips are gone, a link doesn't give its holder new demo trips, but Google sign-in does
+      await open(codes[0], guest);
+      assert.equal((await listTrips(guest)).size, 2);
+      await Promise.all(tripRefs.map((ref) => ref.delete()));
+      assert.equal(await ensureTrips(opened), false);
+      assert.equal((await listTrips(guest)).size, 0);
+      assert.equal(await ensureTrips(guest), true);
     });
   });
 
@@ -2402,8 +2499,6 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         await signInWithCustomToken(client.auth, reply.customToken);
         return client;
       };
-      const readOwnTrips = async (client: TestClient) =>
-        (await getDocs(collection(client.db, 'users', uid, 'trips'))).size;
       const hasMagicLink = async () => {
         const { reservations } = await getReservations(admin, {
           ...NO_FILTERS,
@@ -2422,7 +2517,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       const openedElsewhere = await open(codes[1], createTestClient('ended-link-client-2'));
       const ownThroughLink = await open(codes[0], own);
       for (const client of [opened, openedElsewhere, ownThroughLink]) {
-        assert.equal(await readOwnTrips(client), 1);
+        assert.equal(await readTrip(client, trip.legID), true);
         assert.ok(!(await answersTo(client)).includes('functions/unauthenticated'));
       }
 
@@ -2439,13 +2534,13 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       }
       for (const client of [opened, openedElsewhere]) {
         assert.deepEqual(await answersTo(client), allRefused);
-        await expectPermissionDenied(() => readOwnTrips(client));
+        await expectPermissionDenied(() => readTrip(client, trip.legID));
         await client.auth.currentUser!.getIdToken(true); // A renewed login doesn't get in either
         assert.deepEqual(await answersTo(client), allRefused);
-        await expectPermissionDenied(() => readOwnTrips(client));
+        await expectPermissionDenied(() => readTrip(client, trip.legID));
       }
       // The guest was signed in with Google before opening the link, so that login is their own
-      assert.equal(await readOwnTrips(ownThroughLink), 1);
+      assert.equal(await readTrip(ownThroughLink, trip.legID), true);
       assert.ok(!(await answersTo(ownThroughLink)).includes('functions/unauthenticated'));
 
       // Cancelling nothing isn't logged, and a new link works like any other
@@ -2458,7 +2553,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
       );
       await tripRef.update({ flightDetails: null });
       const again = await open(await createMagicLink(admin, trip.legID), opened);
-      assert.equal(await readOwnTrips(again), 1);
+      assert.equal(await readTrip(again, trip.legID), true);
       await tripRef.delete();
     });
 
@@ -2490,8 +2585,6 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         await signInWithCustomToken(client.auth, reply.customToken);
         return client;
       };
-      const readOwnTrips = async (client: TestClient) =>
-        (await getDocs(collection(client.db, 'users', client.auth.currentUser!.uid, 'trips'))).size;
       const accountOf = async (legID: string) => {
         const { reservations } = await getReservations(admin, { ...NO_FILTERS, search: legID });
         return reservations.find((reservation) => reservation.legID === legID)?.account;
@@ -2516,7 +2609,7 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         for (const client of [guest, opened]) {
           assert.deepEqual(await answersTo(client), allRefused);
           // With the login token that they still have, which is good for an hour
-          await expectPermissionDenied(() => readOwnTrips(client));
+          await expectPermissionDenied(() => readTrip(client, LEGS[0]));
         }
         await assert.rejects(
           () => signInWithGoogle(createTestClient('disabled-guest-again'), GUEST_EMAIL),
@@ -2537,9 +2630,9 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         assert.deepEqual(await answersTo(guest), allRefused); // Has to sign in again
         const back = createTestClient('enabled-guest-client');
         assert.equal(await signInWithGoogle(back, GUEST_EMAIL), uid);
-        assert.equal(await readOwnTrips(back), 2);
+        assert.equal(await readTrip(back, LEGS[1]), true);
         assert.ok(!(await answersTo(back)).includes('functions/unauthenticated'));
-        assert.equal(await readOwnTrips(await open(code, 'enabled-guest-link-client')), 2);
+        assert.equal(await readTrip(await open(code, 'enabled-guest-link-client'), LEGS[0]), true);
 
         const { entries } = await getActivity(admin);
         assert.deepEqual(
@@ -2567,10 +2660,10 @@ describe('Firebase Emulator Integration Suite (Rules + Cloud Functions v2)', () 
         const late = createTestClient('late-sign-in-client');
         await signInWithCustomToken(late.auth, openedBefore.customToken);
         assert.deepEqual(await answersTo(late), allRefused);
-        await expectPermissionDenied(() => readOwnTrips(late));
+        await expectPermissionDenied(() => readTrip(late, legID));
 
         await setAccountDisabled(admin, legID, false);
-        assert.equal(await readOwnTrips(await open(code, 'first-sign-in-client')), 1);
+        assert.equal(await readTrip(await open(code, 'first-sign-in-client'), legID), true);
       });
 
       it("refuses guests, staff, bad input and every admin's account, so no admin is locked out", async () => {

@@ -7,6 +7,7 @@ import {
   signOut as firebaseSignOut,
   type User,
 } from 'firebase/auth';
+import { LINK_CLAIM, type LinkClaim } from '../../../shared/flight-info.schema';
 import { FIREBASE_SERVICES } from './firebase-client';
 
 @Service()
@@ -55,6 +56,12 @@ export class AuthService {
     this.userSignal.set(current);
     this.readySignal.set(true);
     return current;
+  }
+
+  /** The only trip that this login may open, if it came from a magic link. */
+  async readLinkedLegID(): Promise<string | null> {
+    const login = await this.firebase.auth.currentUser?.getIdTokenResult();
+    return (login?.claims[LINK_CLAIM] as LinkClaim | undefined)?.legID ?? null;
   }
 
   async signInWithGoogle(): Promise<User> {

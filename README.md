@@ -38,7 +38,7 @@ guest's trips, magic links, the resort's arrivals and the Admin pages.
 
 **Guests**
 
-- Sign in with Google, or open a magic link that goes straight to their trip
+- Sign in with Google, or open a magic link that goes straight to their trip and opens no other
 - See the trips that still need flight details first, and edit a confirmed flight until check-out
 - Pick an airline from suggestions, which fills in the start of the flight number. Typing the whole number
   works too
@@ -73,6 +73,7 @@ guest's trips, magic links, the resort's arrivals and the Admin pages.
 - Guests, resort staff and admins each see only their part, checked on the server at every request
 - A disabled account or a revoked login is refused at the next request, not when its login token runs out.
   An admin's account can't be disabled on the site, so no admin can lock out another
+- A magic link only opens the trip it was made for
 - Only our own site's pages can call the functions from a browser
 - Firestore holds magic links and email addresses only as hashes
 - Each trip allows at most 10 submissions an hour, which protects the reservation service from being flooded

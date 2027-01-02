@@ -1,11 +1,21 @@
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, type DocumentReference } from 'firebase-admin/firestore';
 import { HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
+import { LINK_CLAIM, type LinkClaim } from '../../shared/flight-info.schema';
 
 type Session = NonNullable<CallableRequest['auth']>;
 
-/** Names the magic link that gave a login, by its document. firestore.rules reads it as well. */
-export const LINK_CLAIM = 'link';
+/** Marks the login token of a magic link that its owner opened while they were already signed in. */
+export const OWN_LINK_CLAIM = 'ownLink';
+
+function readLinkClaim({ token }: Session): LinkClaim | undefined {
+  return token[LINK_CLAIM] as LinkClaim | undefined;
+}
+
+/** Whether a magic link gave this login, and not the account's owner by signing in. */
+export function isFromLink(session: Session): boolean {
+  return readLinkClaim(session) !== undefined;
+}
 
 /**
  * Exists while an account is disabled. Firebase Auth knows that as well, but firestore.rules can only
@@ -29,15 +39,18 @@ const ENDED_CODES: ReadonlySet<unknown> = new Set([
  * revoked. One that came from a magic link ends with that link. Fails if there is no clear answer, so
  * that nobody gets in by mistake.
  */
-export async function isSessionActive({ uid, rawToken, token }: Session): Promise<boolean> {
-  if (!(await isTokenActive(rawToken))) {
+export async function isSessionActive(session: Session): Promise<boolean> {
+  if (!(await isTokenActive(session.rawToken))) {
     return false;
   }
+  const claim = readLinkClaim(session);
+  if (!claim && session.token[OWN_LINK_CLAIM] === false) {
+    return false; // From before each link was tied to its trip. Opening the link again helps
+  }
   const db = getFirestore();
-  const linkId: unknown = token[LINK_CLAIM];
   const [disabled, link] = await db.getAll(
-    disabledAccountRef(uid),
-    ...(typeof linkId === 'string' ? [db.collection('magicLinks').doc(linkId)] : []),
+    disabledAccountRef(session.uid),
+    ...(claim ? [db.collection('magicLinks').doc(claim.id)] : []),
   );
   return !disabled.exists && link?.exists !== false;
 }
@@ -52,6 +65,15 @@ async function isTokenActive(rawToken: string): Promise<boolean> {
     }
     throw error;
   }
+}
+
+/** One of the caller's own trips. A login from a magic link only has the one that the link is for. */
+export function ownTripRef(session: Session, legID: string): DocumentReference {
+  const claim = readLinkClaim(session);
+  if (claim && claim.legID !== legID) {
+    throw new HttpsError('permission-denied', 'No matching active international trip.');
+  }
+  return getFirestore().doc(`users/${session.uid}/trips/${legID}`);
 }
 
 /** The caller's login. Every function that needs one starts with this. */

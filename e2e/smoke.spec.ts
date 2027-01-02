@@ -6,6 +6,7 @@ const TRIP_TO_CONFIRM = '/trips/904295';
 const TRIP_WITH_LOST_REPLY = '/trips/906317';
 const GUEST_WITHOUT_FLIGHT = 'Naomi Adeyemi';
 const GUEST_TO_DISABLE = 'Dominic Fairley';
+const TWO_LEGS_OF_ONE_GUEST = ['904432', '906454']; // The admin's own, which have no flight yet
 
 const heading = (page: Page, name: string) => page.getByRole('heading', { name });
 const menu = (page: Page) => page.getByRole('navigation', { name: 'Main' }).locator('.nav-item');
@@ -81,6 +82,53 @@ test("opens a guest's trip with the magic link that an admin created, until it i
   await guest.goto(link);
   await expect(heading(guest, 'Link unavailable')).toBeVisible();
   await guest.close();
+});
+
+test('shows only the trip of a magic link, and follows the guest to their next link', async ({
+  page,
+  browser,
+}) => {
+  await signIn(page, 'admin@example.com');
+  await expect(page.getByRole('article')).toHaveCount(6);
+  await page.goto('/admin');
+  const links: string[] = [];
+  for (const legID of TWO_LEGS_OF_ONE_GUEST) {
+    await page
+      .getByRole('button', { name: new RegExp(`^Create Link for .*, leg ${legID}$`) })
+      .click();
+    links.push(await page.getByRole('textbox', { name: 'Magic link' }).inputValue());
+    await page.getByRole('button', { name: 'Close' }).click();
+  }
+
+  const context = await browser.newContext();
+  const guest = await context.newPage();
+  const cards = (tab: Page) => tab.locator('article.trip-card');
+  const expectOnlyTrip = async (tab: Page, legID: string) => {
+    await expect(cards(tab)).toHaveCount(1);
+    await expect(cards(tab)).toHaveAttribute('data-leg-id', legID);
+    await expect(tab.getByText('only shows the trip it was made for')).toBeVisible();
+  };
+  const [first, second] = TWO_LEGS_OF_ONE_GUEST;
+  await guest.goto(links[0]);
+  await expect(heading(guest, 'Submit Flight Arrival Details')).toBeVisible();
+  await menu(guest).getByText('My Flights').click();
+  await expectOnlyTrip(guest, first);
+
+  // The next link in the same tab, while the site still has the first one's login
+  await guest.goto(links[1]);
+  await expect(guest).toHaveURL(new RegExp(`/trips/${second}$`));
+  await expect(heading(guest, 'Submit Flight Arrival Details')).toBeVisible();
+  await menu(guest).getByText('My Flights').click();
+  await expectOnlyTrip(guest, second);
+
+  // And in another tab. This one follows, and nobody is signed out
+  const otherTab = await context.newPage();
+  await otherTab.goto(links[0]);
+  await expect(heading(otherTab, 'Submit Flight Arrival Details')).toBeVisible();
+  await expectOnlyTrip(guest, first);
+  await otherTab.reload();
+  await expect(heading(otherTab, 'Submit Flight Arrival Details')).toBeVisible();
+  await context.close();
 });
 
 test('shuts out an account that an admin disabled, until it is enabled again', async ({

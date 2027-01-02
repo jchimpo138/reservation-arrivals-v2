@@ -68,8 +68,9 @@ rules_version = '2';
 //   - legID: string (required, immutable) - target trip leg identifier
 //   - createdBy: string (required, immutable) - UID of the admin or staff member who made it
 //   - createdAt: timestamp (required, immutable) - creation timestamp
-// A link can be opened again through its trip's departureDate. Cancelling it deletes the document, which
-// also ends the logins that it gave, as their tokens name it in the claim 'link'
+// A link can be opened again through its trip's departureDate. The logins that it gives name it in the
+// claim 'link': { id: {tokenHash}, legID }. They can only read that trip, and end when cancelling the link
+// deletes this document
 //
 // Collection: disabledAccounts (server-only)
 // Document ID: {uid} (Firebase Authentication UID)
@@ -125,10 +126,16 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // A login from a magic link only counts for as long as that link isn't cancelled
+    // Whether a magic link gave this login, and not the account's owner by signing in. 'ownLink' is false
+    // in the logins from before each link was tied to its trip. Those name no link, so they count no more
+    function isFromLink() {
+      return 'link' in request.auth.token || request.auth.token.get('ownLink', true) == false;
+    }
+
+    // Such a login only counts for as long as its link isn't cancelled
     function isLinkActive() {
-      return !('link' in request.auth.token)
-        || exists(/databases/$(database)/documents/magicLinks/$(request.auth.token.link));
+      return !isFromLink()
+        || exists(/databases/$(database)/documents/magicLinks/$(request.auth.token.link.id));
     }
 
     // A login token is good for an hour, also after its account was disabled
@@ -154,11 +161,14 @@ service cloud.firestore {
     // ===============================================================
 
     match /users/{uid} {
-      allow read: if isOwner(uid);
+      allow read: if isOwner(uid) && !isFromLink();
       allow write: if false;
 
+      // A magic link only opens the trip that it was made for, so its login can't list the others
       match /trips/{legId} {
-        allow read: if isOwner(uid);
+        allow get: if isOwner(uid)
+          && (!isFromLink() || request.auth.token.link.legID == legId);
+        allow list: if isOwner(uid) && !isFromLink();
         allow write: if false;
       }
     }

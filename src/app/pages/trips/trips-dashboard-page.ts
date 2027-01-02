@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject } from '@angular/core';
+import { Component, computed, effect, inject, resource } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth-service';
 import { TripsService } from '../../core/trips-service';
@@ -23,6 +23,12 @@ export class TripsDashboardPage {
     }
     const [tripName, ...others] = new Set(this.tripsService.trips().map(({ name }) => name.trim()));
     return others.length === 0 && tripName ? tripName : null;
+  });
+
+  /** Set if a magic link gave this login, which then has no other trip. */
+  protected readonly linkedLegID = resource({
+    params: () => this.authService.user() ?? undefined,
+    loader: () => this.authService.readLinkedLegID(),
   });
 
   protected readonly totalTrips = computed(() => this.tripsService.trips().length);

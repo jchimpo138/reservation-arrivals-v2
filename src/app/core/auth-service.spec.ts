@@ -1,12 +1,33 @@
 import { TestBed } from '@angular/core/testing';
 import { deleteApp } from 'firebase/app';
-import type { User } from 'firebase/auth';
+import type { IdTokenResult, User } from 'firebase/auth';
 import { terminate } from 'firebase/firestore';
 import { environment as emulatorEnv } from '../../environments/environment.emulator';
 import { AuthService } from './auth-service';
 import { createFirebaseClientServices, FIREBASE_SERVICES } from './firebase-client';
 
 describe('AuthService', () => {
+  it('knows the only trip that a login from a magic link may open', async () => {
+    const auth: { currentUser: Partial<User> | null } = { currentUser: null };
+    const signInWith = (claims: object) => {
+      auth.currentUser = { getIdTokenResult: async () => ({ claims }) as IdTokenResult };
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: FIREBASE_SERVICES,
+          useValue: { auth: Object.assign(auth, { onAuthStateChanged: () => () => undefined }) },
+        },
+      ],
+    });
+    const authService = TestBed.inject(AuthService);
+    expect(await authService.readLinkedLegID()).toBeNull();
+    signInWith({ link: { id: 'hash', legID: '904218' } });
+    expect(await authService.readLinkedLegID()).toBe('904218');
+    signInWith({ ownLink: true }); // The owner was signed in already, and keeps every trip
+    expect(await authService.readLinkedLegID()).toBeNull();
+  });
+
   it('resolves waitUntilReady() and invokes registered beforeSignOut callbacks during signOut', async () => {
     const services = createFirebaseClientServices(emulatorEnv, 'auth-service-unit-app');
     TestBed.configureTestingModule({

@@ -6,7 +6,7 @@ import {
 } from '../../shared/flight-info.schema';
 import { buildSeedTrips } from '../../shared/trip-fixtures';
 import { hashEmail } from './emailHash';
-import { requireSession } from './session';
+import { isFromLink, requireSession } from './session';
 import { SITE_ORIGINS } from './siteOrigins';
 import { createVisitorTrip } from './visitorTrip';
 import { wakeable } from './wakeable';
@@ -20,16 +20,23 @@ interface ReviewerClaimDoc {
 
 /**
  * Creates the demo trips of an account that has none coming up: all six for a reviewer at their
- * first sign-in, none for resort staff, and one for any other visitor.
+ * first sign-in, none for resort staff, and one for any other visitor. None for a magic link either,
+ * as that only opens the trip it was made for.
  */
 export const ensureReviewerTrips = onCall(
   { cors: SITE_ORIGINS },
   wakeable(async (request): Promise<EnsureReviewerTripsResponse> => {
-    const { uid, token } = await requireSession(request);
+    const session = await requireSession(request);
+    const { uid, token } = session;
     const rawEmail = token.email;
     const emailVerified = token.email_verified === true;
 
-    if (typeof rawEmail !== 'string' || rawEmail.trim().length === 0 || !emailVerified) {
+    if (
+      isFromLink(session) ||
+      typeof rawEmail !== 'string' ||
+      rawEmail.trim().length === 0 ||
+      !emailVerified
+    ) {
       return { provisioned: false };
     }
 

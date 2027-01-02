@@ -167,6 +167,18 @@ export interface SetAccountDisabledResponse {
   legIDs: string[];
 }
 
+/**
+ * Names the magic link that a login came from, and the only trip that it may open. The functions and
+ * firestore.rules check it, and the site only asks for that trip.
+ */
+export const LINK_CLAIM = 'link';
+
+export interface LinkClaim {
+  /** The link's document, which is gone once the link is cancelled. */
+  id: string;
+  legID: string;
+}
+
 export interface RedeemMagicLinkRequest {
   code: string;
   confirmSwitch?: boolean;

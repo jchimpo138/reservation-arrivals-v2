@@ -8,6 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import type { User } from 'firebase/auth';
 import type { Unsubscribe } from 'firebase/firestore';
 import {
   formatLocalIsoDate,
@@ -46,10 +47,11 @@ export class TripsService {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly uid = computed(() => this.authService.user()?.uid ?? null);
-  // Starts over the moment the account changes, so one account never sees another's trips
-  private readonly state = linkedSignal<string | null, TripsState>({
-    source: this.uid,
-    computation: (uid) => (uid === null ? SIGNED_OUT : LOADING),
+  // Starts over at each sign-in, so one account never sees another's trips. Signing in again to the same
+  // account counts too, as another magic link opens another trip
+  private readonly state = linkedSignal<User | null, TripsState>({
+    source: this.authService.user,
+    computation: (user) => (user === null ? SIGNED_OUT : LOADING),
   });
   private readonly nowMsSignal = signal(Date.now());
 
@@ -86,9 +88,9 @@ export class TripsService {
       this.teardownListener();
     });
 
-    // Keeps the Firestore listener on the signed-in account's trips
+    // Keeps the Firestore listener on the trips that the login may open
     effect(() => {
-      const uid = this.uid();
+      const uid = this.authService.user()?.uid ?? null;
       untracked(() => {
         if (uid === null) {
           this.teardownListener();

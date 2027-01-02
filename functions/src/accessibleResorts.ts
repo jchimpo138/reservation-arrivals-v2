@@ -3,7 +3,7 @@ import { HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import type { AccountRole } from '../../shared/flight-info.schema';
 import { RESORTS } from '../../shared/resorts';
 import { hashEmail } from './emailHash';
-import { requireSession } from './session';
+import { OWN_LINK_CLAIM, requireSession } from './session';
 
 export interface Access {
   readonly uid: string;
@@ -11,9 +11,6 @@ export interface Access {
   /** Whose arrivals the caller may see: all for an admin, their own for staff, none for a guest. */
   readonly resorts: ReadonlyArray<(typeof RESORTS)[number]>;
 }
-
-/** Marks the login token of a magic link that its owner opened while they were already signed in. */
-export const OWN_LINK_CLAIM = 'ownLink';
 
 /**
  * Whether the account's owner signed in: with Google, or through a magic link that they opened while

@@ -23,7 +23,7 @@ import { logFailedSave } from './logFailedSave';
 import { logSend } from './logSend';
 import { checkSendLimit } from './sendLimit';
 import { sendWithRetry } from './sendWithRetry';
-import { requireSession } from './session';
+import { ownTripRef, requireSession } from './session';
 import { SITE_ORIGINS } from './siteOrigins';
 import { postFlightInfoUpstream, shouldUseDryRun, simulateDryRunUpstream } from './upstreamClient';
 import { wakeable } from './wakeable';
@@ -44,7 +44,7 @@ export const submitFlightInfo = onCall(
     timeoutSeconds: 60,
   },
   wakeable(async (request): Promise<SubmitFlightInfoResponse> => {
-    const { uid } = await requireSession(request);
+    const session = await requireSession(request);
     const rawData =
       typeof request.data === 'object' && request.data !== null
         ? (request.data as Record<string, unknown>)
@@ -73,7 +73,7 @@ export const submitFlightInfo = onCall(
     const mode: SubmissionMode = isDryRun ? 'dry_run' : 'live';
 
     const db = getFirestore();
-    const tripRef = db.collection('users').doc(uid).collection('trips').doc(legID);
+    const tripRef = ownTripRef(session, legID);
     const submissionId = randomUUID();
 
     // 1. Lock Transaction: verify ownership, active trip eligibility, check-out upper date bound,

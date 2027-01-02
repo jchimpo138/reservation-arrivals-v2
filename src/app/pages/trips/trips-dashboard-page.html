@@ -52,6 +52,13 @@
         </div>
       </header>
 
+      @if (linkedLegID.hasValue() && linkedLegID.value()) {
+        <p class="banner banner-info">
+          You opened a magic link, which only shows the trip it was made for. To see all your trips,
+          sign out and sign in with Google.
+        </p>
+      }
+
       @for (group of groups(); track group.id) {
         <section [attr.aria-labelledby]="group.id">
           <h2 [id]="group.id">{{ group.heading }} ({{ group.trips.length }})</h2>
